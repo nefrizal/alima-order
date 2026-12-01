@@ -1596,12 +1596,13 @@ function renderRingkasanOrder_(d){
   const row=(k,v)=>(v===''||v==null)?'':`<tr><td style="color:var(--inks);padding:3px 10px 3px 0;vertical-align:top;white-space:nowrap;">${escRingkasan_(k)}</td><td style="padding:3px 0;font-weight:600;color:var(--ink);white-space:pre-wrap;">${escRingkasan_(v)}</td></tr>`;
   const sec=t=>`<tr><td colspan="2" style="padding:8px 0 3px;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--or);">${t}</td></tr>`;
   const cust=(document.getElementById('f-cid-search')?.value||'').trim()||d.customer_id;
-  let menuRows='';
+  const menuPairs=[];
   document.querySelectorAll('#menu-dynamic-grid [data-field],#pilihan-lain-grid [data-field]').forEach(el=>{
     const v=(el.value||'').trim(); if(!v) return;
     const lbl=el.closest('.fld')?.querySelector('label')?.textContent?.trim()||el.dataset.field;
-    menuRows+=row(lbl,v);
+    menuPairs.push([lbl,v]);
   });
+  const menuRows=urutkanMenuPerGroup_(menuPairs).map(([k,v])=>row(k,v)).join('');
   let h=sec('Order')+row('No. Order',d.no_order)+row('Customer',cust)+row('Sales',d.sales)
     +row('Produk / Paket',[d.produk,d.paket].filter(Boolean).join(' / '))
     +row('Qty',Number(d.qty||0).toLocaleString('id-ID')+' pax')+row('Harga Jual',rp(d.harga_jual));
@@ -2090,16 +2091,44 @@ function renderGrafikChart(j){
   `;
 }
 
+// Urutkan item menu per group (= kolom di sheet ListMenu) sesuai MENU_ORDER. Isian "Pilihan 1-5"
+// dicari group asalnya (kolom ListMenu yg memuat item tsb) supaya tampil berurutan bersama group-nya,
+// mis. lauk utama tambahan di Pilihan 2 tampil tepat setelah Lauk Utama. Input/output: [[label, nilai], ...]
+let MENU_GROUP_IDX_ = null, MENU_GROUP_SRC_ = null;
+function urutkanMenuPerGroup_(pairs){
+  const src = MENU_DATA || EMBEDDED_MENU;
+  const isPilihan = k => /^pilihan \d+$/.test(k);
+  if(MENU_GROUP_SRC_ !== src){
+    MENU_GROUP_IDX_ = {};
+    Object.entries(src||{}).forEach(([k, arr]) => {
+      if(isPilihan(k)) return;
+      (arr||[]).forEach(v => { const n = String(v).trim().toLowerCase(); if(n && !(n in MENU_GROUP_IDX_)) MENU_GROUP_IDX_[n] = k; });
+    });
+    MENU_GROUP_SRC_ = src;
+  }
+  const normKey = lbl => { const k = String(lbl||'').trim().toLowerCase(); return (k==='kemasan'||k==='kotak') ? 'packaging' : k; };
+  const judul = k => k==='packaging' ? 'Kemasan' : k.replace(/\b\w/g, c => c.toUpperCase());
+  return pairs.map(([lbl, v], i) => {
+    let grp = normKey(lbl), label = lbl;
+    if(isPilihan(grp)){
+      const asal = MENU_GROUP_IDX_[String(v||'').trim().toLowerCase()];
+      if(asal){ grp = normKey(asal); label = judul(grp); }
+    }
+    const idx = MENU_ORDER.indexOf(grp);
+    return { lbl: label, v, i, urut: idx < 0 ? 999 : idx };
+  }).sort((a,b) => a.urut - b.urut || a.i - b.i).map(x => [x.lbl, x.v]);
+}
+
 function openOrderDetail(no){
   const o = allOrders.find(x => String(x.no_order) === String(no));
   if(!o){ toast('Data order tidak ditemukan (coba refresh).','err'); return; }
 
-  const menuFields = [
+  const menuFields = urutkanMenuPerGroup_([
     ['Nasi',o.nasi],['Lauk Utama',o.lauk_utama],['Tambahan',o.tambahan],['Sayur',o.sayur],
     ['Sambal',o.sambal],['Kerupuk',o.kerupuk],['Buah',o.buah],['Air Mineral',o.air_mineral],
     ['Kemasan',o.kemasan],['Pilihan 1',o.pilihan_lain_1],['Pilihan 2',o.pilihan_lain_2],['Pilihan 3',o.pilihan_lain_3],
     ['Pilihan 4',o.pilihan_lain_4],['Pilihan 5',o.pilihan_lain_5],['Puding',o.puding],['Snack',o.snack],['Minuman',o.minuman]
-  ].filter(([,v]) => v && v!=='—');
+  ].filter(([,v]) => v && v!=='—'));
 
   const tot = Number(o.jumlah_total)||0;
   const bc={Baru:'bb',Proses:'bp',Selesai:'bs',Batal:'bx'};
