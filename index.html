@@ -184,9 +184,12 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div class="sec">
     <div class="stitle">🔍 Edit Order Lama (opsional)</div>
     <div style="display:flex;gap:8px;align-items:flex-end;">
-      <div class="fld" style="flex:1;margin:0;">
+      <div class="fld" style="flex:1;margin:0;position:relative;">
         <label>Nomor Order</label>
-        <input id="edit-search-no" type="text" placeholder="Contoh: 010401" onkeydown="if(event.key==='Enter'){event.preventDefault();cariOrderUntukEdit();}">
+        <input id="edit-search-no" type="text" placeholder="Klik / ketik no. order, customer, paket…" autocomplete="off"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();hideEditOrderDD();cariOrderUntukEdit();}"
+          onfocus="showEditOrderDD()" onclick="showEditOrderDD()" oninput="showEditOrderDD()" onblur="setTimeout(hideEditOrderDD,200)">
+        <div id="edit-order-dd" style="display:none;position:absolute;top:100%;left:0;right:0;background:#fff;border:1.5px solid var(--or);border-radius:0 0 8px 8px;max-height:280px;overflow-y:auto;z-index:100;box-shadow:var(--sh);"></div>
       </div>
       <button onclick="cariOrderUntukEdit()" class="bico" style="height:40px;padding:0 16px;">🔍 Cari</button>
     </div>
@@ -3303,6 +3306,58 @@ let PENDING_ORDER_DATA = null;
 // ══ MODE EDIT ORDER (gabungan dgn fitur Order, gantikan tab Revisi lama) ══
 let EDIT_MODE_NO_ORDER = null;
 let EDIT_MODE_ORIGINAL_DATA = null;
+
+// Pop up daftar order (tanggal kirim hari ini ke depan = yg bisa diedit) di kolom "Edit Order Lama".
+// Sumber: allOrders (getOrders memang hanya kirim order hari ini ke depan). Bisa difilter ketik
+// no. order / nama customer / paket; klik salah satu → langsung dimuat utk diedit.
+let EDIT_DD_LOADING_ = false;
+async function showEditOrderDD(){
+  const dd = document.getElementById('edit-order-dd');
+  if(!dd) return;
+  if(!allOrders.length){
+    if(EDIT_DD_LOADING_) return;
+    EDIT_DD_LOADING_ = true;
+    dd.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:var(--inks);">⏳ Memuat daftar order…</div>';
+    dd.style.display = 'block';
+    try{ await loadOrders(); } finally { EDIT_DD_LOADING_ = false; }
+    if(document.activeElement !== document.getElementById('edit-search-no')) return; // user sudah pindah
+  }
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const namaCust = o => {
+    const c = CUSTOMERS.find(x => String(x.id) === String(o.customer_id));
+    return c ? (c.nama + (c.nama_instansi ? ' — ' + c.nama_instansi : '')) : (o.nama_penerima || o.customer_id || '—');
+  };
+  const q = (document.getElementById('edit-search-no').value || '').trim().toLowerCase();
+  const semua = allOrders
+    .filter(o => o.no_order && o.status !== 'Batal')
+    .map(o => ({ o, nama: namaCust(o), tgl: String(o.tanggal_kirim || o.tgl_kirim || '').slice(0,10) }))
+    .filter(x => !q || [x.o.no_order, x.nama, x.o.paket, x.o.produk].some(v => String(v||'').toLowerCase().includes(q)))
+    .sort((a,b) => (a.tgl + (a.o.jam_sampai||'')).localeCompare(b.tgl + (b.o.jam_sampai||'')));
+  if(!semua.length){
+    dd.innerHTML = `<div style="padding:10px 12px;font-size:12px;color:var(--inks);">${q ? 'Tidak ada order yang cocok.' : 'Belum ada order hari ini ke depan.'}</div>`;
+    dd.style.display = 'block';
+    return;
+  }
+  const tampil = semua.slice(0, 50);
+  dd.innerHTML = tampil.map(({o, nama, tgl}) => `
+    <div onmousedown="event.preventDefault()" onclick="pilihOrderUntukEdit_('${esc(o.no_order)}')"
+      style="padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--bdr);font-size:13px;"
+      onmouseover="this.style.background='var(--orl)'" onmouseout="this.style.background=''">
+      <strong>${esc(o.no_order)}</strong> · ${esc(nama)}
+      <br><span style="color:var(--inks);font-size:11px;">🍱 ${esc(o.paket||'—')}${o.qty?' · '+esc(o.qty)+' pax':''}${tgl?' · 📅 '+esc(fd(tgl)):''}${o.jam_sampai?' '+esc(o.jam_sampai):''}</span>
+    </div>`).join('') + (semua.length > tampil.length
+      ? `<div style="padding:8px 12px;font-size:11px;color:var(--inks);text-align:center;background:var(--sur);">+${semua.length-tampil.length} order lain — ketik lebih spesifik</div>` : '');
+  dd.style.display = 'block';
+}
+function hideEditOrderDD(){
+  const dd = document.getElementById('edit-order-dd');
+  if(dd) dd.style.display = 'none';
+}
+function pilihOrderUntukEdit_(no){
+  document.getElementById('edit-search-no').value = no;
+  hideEditOrderDD();
+  cariOrderUntukEdit();
+}
 
 async function cariOrderUntukEdit(){
   const no = document.getElementById('edit-search-no').value.trim();
