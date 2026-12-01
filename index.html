@@ -723,8 +723,11 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       Order akan tetap disimpan. Notifikasi ke <strong>Sales</strong> akan selalu terkirim.<br><br>
       Kirim juga notifikasi WA konfirmasi order ke <strong>Customer</strong>?
     </p>
-    <button class="bsub" onclick="prosesSimpanOrder(true)" style="margin-bottom:10px;">✅ Ya, Kirim ke Customer</button>
-    <button class="bsub" onclick="prosesSimpanOrder(false)" style="background:var(--inks);">🚫 Tidak, Cukup ke Sales</button>
+    <div id="notif-order-detail" style="background:var(--orl);border:1px solid #f7d4bc;border-radius:10px;padding:8px 12px;"></div>
+    <div style="display:flex;gap:10px;position:sticky;bottom:-24px;background:var(--card);padding:14px 0 24px;margin-bottom:-24px;">
+      <button class="bsub" onclick="prosesSimpanOrder(true)" style="flex:1;margin:0;font-size:14px;padding:12px 8px;">✅ Ya, Kirim ke Customer</button>
+      <button class="bsub" onclick="prosesSimpanOrder(false)" style="flex:1;margin:0;font-size:14px;padding:12px 8px;background:var(--inks);">🚫 Tidak, Cukup ke Sales</button>
+    </div>
   </div>
 </div>
 
@@ -3351,6 +3354,33 @@ function updateSubmitButtonLabel(){
     : '💾 Simpan Order Baru & Kirim Notifikasi WA';
 }
 
+// Rincian order yg ditampilkan di modal konfirmasi notifikasi sebelum order disimpan.
+function escRingkasan_(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderRingkasanOrder_(d){
+  const rp=v=>'Rp '+Number(v||0).toLocaleString('id-ID');
+  const row=(k,v)=>(v===''||v==null)?'':`<tr><td style="color:var(--inks);padding:3px 10px 3px 0;vertical-align:top;white-space:nowrap;">${escRingkasan_(k)}</td><td style="padding:3px 0;font-weight:600;color:var(--ink);white-space:pre-wrap;">${escRingkasan_(v)}</td></tr>`;
+  const sec=t=>`<tr><td colspan="2" style="padding:8px 0 3px;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--or);">${t}</td></tr>`;
+  const cust=(document.getElementById('f-cid-search')?.value||'').trim()||d.customer_id;
+  let menuRows='';
+  document.querySelectorAll('#menu-dynamic-grid [data-field],#pilihan-lain-grid [data-field]').forEach(el=>{
+    const v=(el.value||'').trim(); if(!v) return;
+    const lbl=el.closest('.fld')?.querySelector('label')?.textContent?.trim()||el.dataset.field;
+    menuRows+=row(lbl,v);
+  });
+  let h=sec('Order')+row('No. Order',d.no_order)+row('Customer',cust)+row('Sales',d.sales)
+    +row('Produk / Paket',[d.produk,d.paket].filter(Boolean).join(' / '))
+    +row('Qty',Number(d.qty||0).toLocaleString('id-ID')+' pax')+row('Harga Jual',rp(d.harga_jual));
+  if(menuRows) h+=sec('Menu')+menuRows;
+  h+=sec('Pengiriman')+row('Tanggal Kirim',d.tgl_kirim)+row('Jam Sampai',d.jam_sampai)
+    +row('Penerima',d.penerima)+row('HP Penerima',d.hp_penerima)+row('Alamat',d.alamat);
+  h+=sec('Biaya')+row('Jumlah',rp(d.jumlah))+row('Delivery',rp(d.delivery));
+  if(d.peralatan_biaya) h+=row('Peralatan',rp(d.peralatan_biaya));
+  if(d.pramusaji_biaya) h+=row('Pramusaji',rp(d.pramusaji_biaya));
+  h+=row('Total',rp(d.jumlah_total));
+  if(d.keterangan) h+=sec('Keterangan')+row('Catatan',d.keterangan);
+  return `<table style="width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.5;">${h}</table>`;
+}
+
 async function submitOrder(){
   const btn=document.getElementById('btn-sub');
   if(btn.disabled) return; // cegah submit dobel (double-tap / klik cepat berulang)
@@ -3419,6 +3449,7 @@ async function submitOrder(){
     // Tombol TETAP disabled sampai modal ini selesai diproses (Ya/Tidak/Batal),
     // supaya tidak bisa submit dobel selagi modal terbuka.
     PENDING_ORDER_DATA = d;
+    document.getElementById('notif-order-detail').innerHTML = renderRingkasanOrder_(d);
     document.getElementById('notif-confirm-modal').classList.remove('hide');
   }catch(e){
     toast('Gagal menyiapkan order: '+e.message,'err');
