@@ -2223,15 +2223,14 @@ async function sendWAKlien(o){
   const sapaNama = sapa ? `${sapa} ${nama}` : nama;
 
   // Komposisi menu
-  const mf = {
-    'Nasi':o.nasi,'Lauk Utama':o.lauk_utama,'Tambahan':o.tambahan,
-    'Sayur':o.sayur,'Sambal':o.sambal,'Kerupuk':o.kerupuk,
-    'Buah':o.buah,'Air Mineral':o.air_mineral,'Kemasan':o.kemasan,
-    'Puding':o.puding,'Snack':o.snack,'Minuman':o.minuman,
-    'Lain-1':o.lain1,'Lain-2':o.lain2,'Lain-3':o.lain3
-  };
-  const menuList = Object.entries(mf)
-    .filter(([,v])=>v&&v!=='—')
+  // Diurutkan per group ListMenu (Pilihan 1-5 ikut group asalnya)
+  const menuList = urutkanMenuPerGroup_([
+    ['Nasi',o.nasi],['Lauk Utama',o.lauk_utama],['Tambahan',o.tambahan],
+    ['Sayur',o.sayur],['Sambal',o.sambal],['Kerupuk',o.kerupuk],
+    ['Buah',o.buah],['Air Mineral',o.air_mineral],['Kemasan',o.kemasan],
+    ['Pilihan 1',o.lain1],['Pilihan 2',o.lain2],['Pilihan 3',o.lain3],['Pilihan 4',o.lain4],['Pilihan 5',o.lain5],
+    ['Puding',o.puding],['Snack',o.snack],['Minuman',o.minuman]
+  ].filter(([,v])=>v&&v!=='—'))
     .map(([k,v])=>`  • ${k}: ${v}`)
     .join('\n');
 

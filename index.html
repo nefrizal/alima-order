@@ -6519,15 +6519,14 @@ async function sendWAKlien(o){
   const sapaNama = sapa ? `${sapa} ${nama}` : nama;
 
   // Komposisi menu
-  const mf = {
-    'Nasi':o.nasi,'Lauk Utama':o.lauk_utama,'Tambahan':o.tambahan,
-    'Sayur':o.sayur,'Sambal':o.sambal,'Kerupuk':o.kerupuk,
-    'Buah':o.buah,'Air Mineral':o.air_mineral,'Kemasan':o.kemasan,
-    'Puding':o.puding,'Snack':o.snack,'Minuman':o.minuman,
-    'Lain-1':o.lain1,'Lain-2':o.lain2,'Lain-3':o.lain3
-  };
-  const menuList = Object.entries(mf)
-    .filter(([,v])=>v&&v!=='—')
+  // Diurutkan per group ListMenu (Pilihan 1-5 ikut group asalnya)
+  const menuList = urutkanMenuPerGroup_([
+    ['Nasi',o.nasi],['Lauk Utama',o.lauk_utama],['Tambahan',o.tambahan],
+    ['Sayur',o.sayur],['Sambal',o.sambal],['Kerupuk',o.kerupuk],
+    ['Buah',o.buah],['Air Mineral',o.air_mineral],['Kemasan',o.kemasan],
+    ['Pilihan 1',o.lain1],['Pilihan 2',o.lain2],['Pilihan 3',o.lain3],['Pilihan 4',o.lain4],['Pilihan 5',o.lain5],
+    ['Puding',o.puding],['Snack',o.snack],['Minuman',o.minuman]
+  ].filter(([,v])=>v&&v!=='—'))
     .map(([k,v])=>`  • ${k}: ${v}`)
     .join('\n');
 
@@ -8758,13 +8757,14 @@ function wrapTeksPrint_(str, maxChars){
 // Susun daftar baris struk: {text, bold, center} — SEMUA baris pakai font
 // double-height+width (sama besar dengan header) supaya mudah dibaca semua.
 function bangunBarisStruk_(o){
-  const menuFields = [
-    ['Nasi',o.nasi],['Lauk',o.lauk_utama],['Tambahan',o.tambahan],['Sayur',o.sayur],
-    ['Sambal',o.sambal],['Kerupuk',o.kerupuk],['Buah',o.buah],['Air',o.air_mineral],
+  // Diurutkan per group ListMenu (label tidak ikut dicetak, hanya dipakai utk menentukan group)
+  const menuFields = urutkanMenuPerGroup_([
+    ['Nasi',o.nasi],['Lauk Utama',o.lauk_utama],['Tambahan',o.tambahan],['Sayur',o.sayur],
+    ['Sambal',o.sambal],['Kerupuk',o.kerupuk],['Buah',o.buah],['Air Mineral',o.air_mineral],
     ['Kemasan',o.kemasan],['Pilihan 1',o.pilihan_lain_1],['Pilihan 2',o.pilihan_lain_2],
     ['Pilihan 3',o.pilihan_lain_3],['Pilihan 4',o.pilihan_lain_4],['Pilihan 5',o.pilihan_lain_5],
     ['Puding',o.puding],['Snack',o.snack],['Minuman',o.minuman]
-  ].filter(([,v]) => v && v!=='—');
+  ].filter(([,v]) => v && v!=='—'));
 
   const W = 14; // lebar maks per baris (karakter) — dipotong pendek krn font double-width
 
