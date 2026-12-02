@@ -423,6 +423,20 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-peng-harian-chart" style="display:none;"></div>
   </div>
 
+  <div class="gf-sec" data-gf="gf_saldo">
+  <div class="stitle" style="margin-top:20px;">🏦 Saldo Awal: Bank &amp; Tunai (15 Hari Terakhir) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['saldo'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· diisi finance tiap pagi · hanya bulan berjalan</span></div>
+  <div id="gf-saldo-form" style="display:none;background:var(--orl);border:1px solid #f7d4bc;border-radius:10px;padding:10px 12px;margin-bottom:10px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+      <div class="fld" style="margin:0;flex:1;min-width:120px;"><label>Tanggal</label><input id="gf-saldo-tgl" type="date" onchange="isiFormSaldoAwal_()"></div>
+      <div class="fld" style="margin:0;flex:1;min-width:120px;"><label>Saldo Bank (Rp)</label><input id="gf-saldo-bank" type="number" inputmode="numeric" min="0" placeholder="0"></div>
+      <div class="fld" style="margin:0;flex:1;min-width:120px;"><label>Saldo Tunai (Rp)</label><input id="gf-saldo-tunai" type="number" inputmode="numeric" min="0" placeholder="0"></div>
+      <button id="gf-saldo-btn" class="bico" onclick="simpanSaldoAwal_()" style="height:40px;padding:0 16px;">💾 Simpan</button>
+    </div>
+    <div id="gf-saldo-note" style="font-size:11px;color:var(--inks);margin-top:6px;"></div>
+  </div>
+  <div id="gf-saldo-chart"><div class="empty"><div class="eico">🏦</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
+  </div>
+
   <div class="gf-sec" data-gf="gf_lauk">
   <div class="stitle" style="margin-top:20px;">🍗 Top 12 Bahan Baku: Teori (Order) vs Dibeli <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['lauk'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik baris = rincian</span></div>
   <div style="display:flex;align-items:center;gap:8px;margin:4px 0 8px;flex-wrap:wrap;">
@@ -3957,6 +3971,114 @@ function gfCacheHapus_(){ try{ Object.keys(localStorage).filter(x => x.indexOf('
 // server menghitung ulang (bukan snapshot jam 13:00), otomatis juga mengambil.
 let GF_AMBIL_ = false;
 
+// ── SALDO AWAL: saldo Bank & Tunai yg diisi finance tiap pagi (server: Script Properties, hanya bulan berjalan).
+// Grafik batang berkelompok per hari (Bank | Tunai), 15 hari terakhir dalam bulan berjalan.
+let SALDO_AWAL_ = null;
+const SALDO_WARNA_ = { bank: '#1565C0', tunai: '#2E9E5B' };
+function bisaIsiSaldoAwal_(){ return !!CURRENT_USER && ['finance','admin'].includes(CURRENT_USER.role); }
+async function loadSaldoAwal_(){
+  const el = document.getElementById('gf-saldo-chart'); if(!el) return;
+  if(!SALDO_AWAL_) el.innerHTML = '<div class="swrap"><div class="sp"></div>Memuat…</div>';
+  try{
+    const j = await gasFetch(APP.GAS_URL + '?action=getSaldoAwal&t=' + Date.now());
+    if(!j.success) throw new Error(j.message || 'Gagal memuat');
+    SALDO_AWAL_ = { today: j.today, bulan: j.bulan, data: j.data || {} };
+    renderSaldoAwal_();
+  }catch(e){
+    el.innerHTML = `<div class="empty"><div class="eico">⚠️</div><p>Gagal memuat Saldo Awal: ${String(e.message||e).replace(/</g,'&lt;')}</p></div>`;
+  }
+}
+function tglGeser_(ymd, n){ const d = new Date(ymd+'T00:00:00'); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function renderSaldoAwal_(){
+  const S = SALDO_AWAL_, el = document.getElementById('gf-saldo-chart'); if(!S || !el) return;
+  // Form isian (finance/admin saja)
+  const form = document.getElementById('gf-saldo-form');
+  if(form){
+    form.style.display = bisaIsiSaldoAwal_() ? '' : 'none';
+    const tg = document.getElementById('gf-saldo-tgl');
+    tg.min = S.bulan + '-01'; tg.max = S.today;
+    if(!tg.value || tg.value < tg.min || tg.value > tg.max) tg.value = S.today;
+    isiFormSaldoAwal_();
+  }
+  // 15 hari terakhir, dibatasi awal bulan berjalan
+  const hari = []; for(let i=14; i>=0; i--){ const h = tglGeser_(S.today, -i); if(h.slice(0,7) === S.bulan) hari.push(h); }
+  const D = S.data || {}, adaData = hari.some(h => D[h]);
+  if(!adaData){
+    el.innerHTML = `<div class="empty"><div class="eico">🏦</div><p>Belum ada Saldo Awal bulan ini${bisaIsiSaldoAwal_() ? ' — isi lewat form di atas.' : '.'}</p></div>`;
+    return;
+  }
+  const maxV = Math.max(1, ...hari.map(h => D[h] ? Math.max(Number(D[h].bank)||0, Number(D[h].tunai)||0) : 0));
+  const NICE = [100000,200000,250000,500000,1000000,2000000,2500000,5000000,10000000,20000000,25000000,50000000,100000000,200000000,250000000,500000000,1000000000];
+  const numGrid = 4, step = NICE.find(n => n*numGrid >= maxV) || Math.ceil(maxV/numGrid/1e9)*1e9, top = step*numGrid;
+  const barMaxH = 160, leftM = 54, bW = 16, gapBar = 2, gW = 46, x0 = leftM + 10;
+  const totalW = x0 + hari.length*gW + 10, chartH = barMaxH + 46;
+  const yv = v => 20 + barMaxH - (v/top)*barMaxH;
+  let svg = '';
+  for(let g=0; g<=numGrid; g++){
+    const y = yv(g*step);
+    svg += `<line x1="${leftM}" y1="${y}" x2="${totalW-6}" y2="${y}" stroke="#EDE3D8"/><text x="${leftM-6}" y="${y+3}" font-size="9" fill="#9C8672" text-anchor="end">${formatRupiahSingkat_(g*step)}</text>`;
+  }
+  const isi = bisaIsiSaldoAwal_();
+  hari.forEach((h, i) => {
+    const gx = x0 + i*gW + (gW - (bW*2 + gapBar))/2, e = D[h];
+    const dt = new Date(h+'T00:00:00'), lbl = dt.getDate() + ' ' + dt.toLocaleDateString('id-ID',{month:'short'});
+    svg += `<text x="${gx + bW + gapBar/2}" y="${barMaxH+36}" font-size="9" fill="${h===S.today?'#C8521A':'#5C4A35'}" font-weight="${h===S.today?'700':'400'}" text-anchor="middle">${lbl}</text>`;
+    if(!e) return;
+    const bank = Number(e.bank)||0, tunai = Number(e.tunai)||0;
+    const tip = `${fd(h)}&#10;Bank: ${cfRp_(bank)}&#10;Tunai: ${cfRp_(tunai)}&#10;Total: ${cfRp_(bank+tunai)}${e.oleh ? '&#10;Diisi: ' + String(e.oleh).replace(/[<&"]/g,'') : ''}${isi ? '&#10;(klik untuk ubah)' : ''}`;
+    [[bank, SALDO_WARNA_.bank, 0], [tunai, SALDO_WARNA_.tunai, bW + gapBar]].forEach(([v, c, dx]) => {
+      if(v <= 0) return;
+      const hgt = Math.max(1, (v/top)*barMaxH), y = barMaxH - hgt + 20, r = Math.min(4, hgt);
+      // batang: ujung atas membulat 4px, dasar rata di garis 0
+      svg += `<path d="M${gx+dx},${y+hgt} V${y+r} Q${gx+dx},${y} ${gx+dx+r},${y} H${gx+dx+bW-r} Q${gx+dx+bW},${y} ${gx+dx+bW},${y+r} V${y+hgt} Z" fill="${c}" style="pointer-events:none;"/>`;
+    });
+    const yTop = yv(Math.max(bank, tunai));
+    svg += `<text x="${gx + bW + gapBar/2}" y="${yTop-4}" font-size="8" font-weight="700" fill="#5C4A35" text-anchor="middle" style="pointer-events:none;">${formatRupiahSingkat_(bank+tunai)}</text>`;
+    // area sentuh/hover selebar kolom (lebih besar dari batang)
+    svg += `<rect x="${x0 + i*gW}" y="14" width="${gW}" height="${barMaxH+30}" fill="transparent" style="cursor:${isi?'pointer':'default'};"${isi ? ` onclick="pilihTglSaldoAwal_('${h}')"` : ''}><title>${tip}</title></rect>`;
+  });
+  svg += `<line x1="${leftM}" y1="${barMaxH+20}" x2="${totalW-6}" y2="${barMaxH+20}" stroke="#C9B8A6"/>`;
+  const akhir = [...hari].reverse().find(h => D[h]), ea = D[akhir];
+  el.innerHTML = `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--inkm);margin-bottom:4px;">
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${SALDO_WARNA_.bank};vertical-align:-1px;"></span> Bank</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${SALDO_WARNA_.tunai};vertical-align:-1px;"></span> Tunai</span>
+      <span style="color:var(--inks);">angka di atas batang = total · ${isi ? 'sentuh batang = ubah isian' : 'sentuh batang = rincian'}</span>
+    </div>
+    <div style="font-size:12px;margin-bottom:4px;">Terakhir (${fd(akhir)}): Bank <b>${cfRp_(Number(ea.bank)||0)}</b> · Tunai <b>${cfRp_(Number(ea.tunai)||0)}</b> · Total <b>${cfRp_((Number(ea.bank)||0)+(Number(ea.tunai)||0))}</b></div>
+    <div style="overflow-x:auto;"><svg width="${totalW}" height="${chartH}" style="display:block;">${svg}</svg></div>`;
+}
+function isiFormSaldoAwal_(){
+  const S = SALDO_AWAL_; if(!S) return;
+  const tgl = document.getElementById('gf-saldo-tgl').value, e = (S.data||{})[tgl];
+  document.getElementById('gf-saldo-bank').value = e ? (Number(e.bank)||0) : '';
+  document.getElementById('gf-saldo-tunai').value = e ? (Number(e.tunai)||0) : '';
+  document.getElementById('gf-saldo-note').innerHTML = e
+    ? `Sudah diisi${e.oleh ? ' oleh <b>' + String(e.oleh).replace(/</g,'&lt;') + '</b>' : ''} — simpan lagi untuk mengubah.`
+    : (tgl === S.today ? '⚠️ Saldo Awal hari ini belum diisi.' : 'Belum ada isian untuk tanggal ini.');
+}
+function pilihTglSaldoAwal_(h){
+  document.getElementById('gf-saldo-tgl').value = h;
+  isiFormSaldoAwal_();
+  document.getElementById('gf-saldo-bank').focus();
+}
+async function simpanSaldoAwal_(){
+  const btn = document.getElementById('gf-saldo-btn'); if(btn.disabled) return;
+  const tanggal = document.getElementById('gf-saldo-tgl').value;
+  const bank = document.getElementById('gf-saldo-bank').value.trim(), tunai = document.getElementById('gf-saldo-tunai').value.trim();
+  if(!tanggal) return toast('Pilih tanggal.','err');
+  if(bank === '' || tunai === '') return toast('Isi saldo Bank dan Tunai (isi 0 kalau kosong).','err');
+  btn.disabled = true;
+  try{
+    const qs = new URLSearchParams({ action:'simpanSaldoAwal', tanggal, bank, tunai }).toString();
+    const j = await gasFetch(APP.GAS_URL + '?' + qs + '&t=' + Date.now());
+    if(!j.success) throw new Error(j.message || 'Gagal menyimpan');
+    SALDO_AWAL_ = { today: j.today, bulan: j.bulan, data: j.data || {} };
+    renderSaldoAwal_();
+    toast('Saldo Awal tersimpan ✓','ok');
+  }catch(e){ toast('Gagal simpan Saldo Awal: ' + e.message,'err'); }
+  finally{ btn.disabled = false; }
+}
+
 // ── Semua grafik yang bisa digeser horizontal default-nya tampil dari PALING KANAN (data terbaru).
 // Berlaku utk setiap kontainer overflow-x yang berisi <svg> grafik, di tab Grafik & popup grafik.
 function gfGeserKanan_(root){
@@ -3990,6 +4112,7 @@ function gfMuatGrup_(grup){
   }
   else if(grup === 'cash'){ if(g('gf_posisi') || g('gf_piutang') || g('gf_laba')) loadCashflow_(false, a); }
   else if(grup === 'lauk'){ if(g('gf_lauk')) loadGrafikLauk(false, a); }
+  else if(grup === 'saldo'){ if(g('gf_saldo')) loadSaldoAwal_(); }
 }
 // ambil=false (buka tab) → tampilkan cache saja; ambil=true (tombol "↻ Refresh Grafik") → ambil dari server
 function loadGrafikSemua_(ambil){
@@ -4000,7 +4123,7 @@ function loadGrafikSemua_(ambil){
   if(gfBoleh_('gf_harian')) loadGrafikHarian(GF_AMBIL_);
   // dua grafik teratas langsung; sisanya menunggu mendekati layar (rootMargin 400px)
   gfMuatGrup_('jual');
-  const peta = { gf_bpp:'beli', gf_nonbpp:'beli', gf_sisa:'beli', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_lauk:'lauk' };
+  const peta = { gf_bpp:'beli', gf_nonbpp:'beli', gf_sisa:'beli', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_lauk:'lauk', gf_saldo:'saldo' };
   const secs = Array.from(document.querySelectorAll('#panel-grafik .gf-sec')).filter(el => peta[el.dataset.gf] && gfBoleh_(el.dataset.gf));
   if(!('IntersectionObserver' in window)){ secs.forEach(el => gfMuatGrup_(peta[el.dataset.gf])); return; }
   GF_OBS_ = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ gfMuatGrup_(peta[e.target.dataset.gf]); GF_OBS_.unobserve(e.target); } }), { rootMargin: '400px 0px' });
@@ -4008,7 +4131,7 @@ function loadGrafikSemua_(ambil){
 }
 
 // Tombol ↻ per grafik: hitung ulang data grafik itu saja (tanpa menunggu jam 13:00). Sumber data yang dipakai bersama ikut diperbarui.
-const GF_LOADER_ = { jual: p => loadGrafik(p), beli: p => loadGrafikPengeluaran(p), cash: p => loadCashflow_(p), lauk: p => loadGrafikLauk(p), harian: () => loadGrafikHarian(true) };
+const GF_LOADER_ = { jual: p => loadGrafik(p), beli: p => loadGrafikPengeluaran(p), cash: p => loadCashflow_(p), lauk: p => loadGrafikLauk(p), harian: () => loadGrafikHarian(true), saldo: () => loadSaldoAwal_() };
 async function refreshGf_(sumber, btn){
   if(btn){ if(btn.disabled) return; btn.disabled = true; btn.classList.add('spin'); }
   try{ for(const k of sumber){ await GF_LOADER_[k](true); } }
