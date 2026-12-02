@@ -183,10 +183,11 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <!-- Cari & Edit Order -->
   <div class="sec">
     <div class="stitle">🔍 Edit Order Lama (opsional)</div>
+    <div style="font-size:11px;color:var(--inks);margin:-4px 0 8px;line-height:1.5;">Khusus order yang sudah dieksekusi (tanggal kirim sebelum hari ini) &amp; belum lunas. Order hari ini ke depan direvisi lewat tab Jadwal → ketuk order → ketuk no. order.</div>
     <div style="display:flex;gap:8px;align-items:flex-end;">
       <div class="fld" style="flex:1;margin:0;position:relative;">
         <label>Nomor Order</label>
-        <input id="edit-search-no" type="text" placeholder="Klik / ketik no. order, customer, paket…" autocomplete="off"
+        <input id="edit-search-no" type="text" placeholder="Klik / ketik no. order, customer, paket (order piutang)…" autocomplete="off"
           onkeydown="if(event.key==='Enter'){event.preventDefault();hideEditOrderDD();cariOrderUntukEdit();}"
           onfocus="showEditOrderDD()" onclick="showEditOrderDD()" oninput="showEditOrderDD()" onblur="setTimeout(hideEditOrderDD,200)">
         <div id="edit-order-dd" style="display:none;position:absolute;top:100%;left:0;right:0;background:#fff;border:1.5px solid var(--or);border-radius:0 0 8px 8px;max-height:280px;overflow-y:auto;z-index:100;box-shadow:var(--sh);"></div>
@@ -3307,34 +3308,40 @@ let PENDING_ORDER_DATA = null;
 let EDIT_MODE_NO_ORDER = null;
 let EDIT_MODE_ORIGINAL_DATA = null;
 
-// Pop up daftar order (tanggal kirim hari ini ke depan = yg bisa diedit) di kolom "Edit Order Lama".
-// Sumber: allOrders (getOrders memang hanya kirim order hari ini ke depan). Bisa difilter ketik
-// no. order / nama customer / paket; klik salah satu → langsung dimuat utk diedit.
-let EDIT_DD_LOADING_ = false;
+// Pop up daftar order di kolom "Edit Order Lama": khusus order yg SUDAH dieksekusi (tanggal kirim
+// sebelum hari ini) & belum lunas — aturan sama dgn Piutang di Cashflow (server: getPiutangOrders).
+// Order hari ini ke depan direvisi lewat Detail Order di tab Jadwal (ketuk no. order).
+// Bisa difilter ketik no. order / nama customer / paket; klik salah satu → langsung dimuat utk diedit.
+let PIUTANG_EDIT_LIST_ = null, EDIT_DD_LOADING_ = false;
 async function showEditOrderDD(){
   const dd = document.getElementById('edit-order-dd');
   if(!dd) return;
-  if(!allOrders.length){
+  if(!PIUTANG_EDIT_LIST_){
     if(EDIT_DD_LOADING_) return;
     EDIT_DD_LOADING_ = true;
-    dd.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:var(--inks);">⏳ Memuat daftar order…</div>';
+    dd.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:var(--inks);">⏳ Memuat daftar order piutang…</div>';
     dd.style.display = 'block';
-    try{ await loadOrders(); } finally { EDIT_DD_LOADING_ = false; }
-    if(document.activeElement !== document.getElementById('edit-search-no')) return; // user sudah pindah
+    try{
+      const j = await gasFetch(APP.GAS_URL + '?action=getPiutangOrders&t=' + Date.now());
+      if(!j.success) throw new Error(j.message || 'Gagal memuat');
+      PIUTANG_EDIT_LIST_ = j.data || [];
+    }catch(e){
+      dd.innerHTML = `<div style="padding:10px 12px;font-size:12px;color:var(--red);">❌ Gagal memuat daftar: ${String(e.message||e).replace(/</g,'&lt;')}</div>`;
+      return;
+    }finally{ EDIT_DD_LOADING_ = false; }
+    if(document.activeElement !== document.getElementById('edit-search-no')) { hideEditOrderDD(); return; } // user sudah pindah
   }
   const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const namaCust = o => {
     const c = CUSTOMERS.find(x => String(x.id) === String(o.customer_id));
-    return c ? (c.nama + (c.nama_instansi ? ' — ' + c.nama_instansi : '')) : (o.nama_penerima || o.customer_id || '—');
+    return c ? (c.nama + (c.nama_instansi ? ' — ' + c.nama_instansi : '')) : (o.customer || o.customer_id || '—');
   };
   const q = (document.getElementById('edit-search-no').value || '').trim().toLowerCase();
-  const semua = allOrders
-    .filter(o => o.no_order && o.status !== 'Batal')
-    .map(o => ({ o, nama: namaCust(o), tgl: String(o.tanggal_kirim || o.tgl_kirim || '').slice(0,10) }))
-    .filter(x => !q || [x.o.no_order, x.nama, x.o.paket, x.o.produk].some(v => String(v||'').toLowerCase().includes(q)))
-    .sort((a,b) => (a.tgl + (a.o.jam_sampai||'')).localeCompare(b.tgl + (b.o.jam_sampai||'')));
+  const semua = PIUTANG_EDIT_LIST_
+    .map(o => ({ o, nama: namaCust(o), tgl: String(o.tanggal_kirim||'').slice(0,10) }))
+    .filter(x => !q || [x.o.no_order, x.nama, x.o.paket].some(v => String(v||'').toLowerCase().includes(q)));
   if(!semua.length){
-    dd.innerHTML = `<div style="padding:10px 12px;font-size:12px;color:var(--inks);">${q ? 'Tidak ada order yang cocok.' : 'Belum ada order hari ini ke depan.'}</div>`;
+    dd.innerHTML = `<div style="padding:10px 12px;font-size:12px;color:var(--inks);">${q ? 'Tidak ada order piutang yang cocok.' : '✅ Tidak ada order lama yang belum lunas.'}</div>`;
     dd.style.display = 'block';
     return;
   }
@@ -3344,7 +3351,7 @@ async function showEditOrderDD(){
       style="padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--bdr);font-size:13px;"
       onmouseover="this.style.background='var(--orl)'" onmouseout="this.style.background=''">
       <strong>${esc(o.no_order)}</strong> · ${esc(nama)}
-      <br><span style="color:var(--inks);font-size:11px;">🍱 ${esc(o.paket||'—')}${o.qty?' · '+esc(o.qty)+' pax':''}${tgl?' · 📅 '+esc(fd(tgl)):''}${o.jam_sampai?' '+esc(o.jam_sampai):''}</span>
+      <br><span style="color:var(--inks);font-size:11px;">🍱 ${esc(o.paket||'—')}${o.qty?' · '+esc(o.qty)+' pax':''}${tgl?' · 📅 '+esc(fd(tgl)):''}</span>
     </div>`).join('') + (semua.length > tampil.length
       ? `<div style="padding:8px 12px;font-size:11px;color:var(--inks);text-align:center;background:var(--sur);">+${semua.length-tampil.length} order lain — ketik lebih spesifik</div>` : '');
   dd.style.display = 'block';
@@ -3359,13 +3366,15 @@ function pilihOrderUntukEdit_(no){
   cariOrderUntukEdit();
 }
 
-async function cariOrderUntukEdit(){
+// asal 'jadwal' = revisi dari Detail Order tab Jadwal (order hari ini ke depan);
+// selain itu = Edit Order Lama (khusus order piutang: sudah lewat & belum lunas).
+async function cariOrderUntukEdit(asal){
   const no = document.getElementById('edit-search-no').value.trim();
   const stat = document.getElementById('edit-search-status');
   if(!no) return toast('Isi nomor order dulu.','err');
   stat.textContent = '⏳ Mencari…';
   try{
-    const j = await gasFetch(APP.GAS_URL + '?action=getOrderByNo&no=' + encodeURIComponent(no) + '&hari_ini_saja=1&t=' + Date.now());
+    const j = await gasFetch(APP.GAS_URL + '?action=getOrderByNo&no=' + encodeURIComponent(no) + (asal==='jadwal' ? '&hari_ini_saja=1' : '&piutang_saja=1') + '&t=' + Date.now());
     if(!j.success) throw new Error(j.message || 'Tidak ditemukan');
 
     await muatDataKeForm(j.data);
@@ -3391,6 +3400,7 @@ async function cariOrderUntukEdit(){
 }
 
 function batalEditOrder(){
+  PIUTANG_EDIT_LIST_ = null; // dipanggil juga setelah revisi tersimpan → daftar piutang dimuat ulang saat dibuka lagi
   if(REV_POP_) tutupRevPop_(false); // dipanggil juga setelah revisi tersimpan → pop up ikut tertutup
   EDIT_MODE_NO_ORDER = null;
   EDIT_MODE_ORIGINAL_DATA = null;
@@ -5937,7 +5947,7 @@ function revisiDariDetail_(no){
   document.getElementById('rev-pop-no').textContent = no;
   p.scrollTop = 0;
   document.getElementById('edit-search-no').value = no;
-  cariOrderUntukEdit();
+  cariOrderUntukEdit('jadwal');
 }
 // tutup pop up revisi; batal=true → keluar dari mode edit & kosongkan form
 function tutupRevPop_(batal){
