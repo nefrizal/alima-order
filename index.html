@@ -3972,7 +3972,7 @@ function gfCacheHapus_(){ try{ Object.keys(localStorage).filter(x => x.indexOf('
 let GF_AMBIL_ = false;
 
 // ── SALDO AWAL: saldo Bank & Tunai yg diisi finance tiap pagi (server: Script Properties, hanya bulan berjalan).
-// Grafik batang berkelompok per hari (Bank | Tunai), 15 hari terakhir dalam bulan berjalan.
+// Grafik batang bertingkat per hari (bawah Bank, atas Tunai), 15 hari terakhir dalam bulan berjalan.
 let SALDO_AWAL_ = null;
 const SALDO_WARNA_ = { bank: '#1565C0', tunai: '#2E9E5B' };
 function bisaIsiSaldoAwal_(){ return !!CURRENT_USER && ['finance','admin'].includes(CURRENT_USER.role); }
@@ -4007,10 +4007,10 @@ function renderSaldoAwal_(){
     el.innerHTML = `<div class="empty"><div class="eico">🏦</div><p>Belum ada Saldo Awal bulan ini${bisaIsiSaldoAwal_() ? ' — isi lewat form di atas.' : '.'}</p></div>`;
     return;
   }
-  const maxV = Math.max(1, ...hari.map(h => D[h] ? Math.max(Number(D[h].bank)||0, Number(D[h].tunai)||0) : 0));
+  const maxV = Math.max(1, ...hari.map(h => D[h] ? (Number(D[h].bank)||0) + (Number(D[h].tunai)||0) : 0)); // batang bertingkat → skala = total
   const NICE = [100000,200000,250000,500000,1000000,2000000,2500000,5000000,10000000,20000000,25000000,50000000,100000000,200000000,250000000,500000000,1000000000];
   const numGrid = 4, step = NICE.find(n => n*numGrid >= maxV) || Math.ceil(maxV/numGrid/1e9)*1e9, top = step*numGrid;
-  const barMaxH = 160, leftM = 54, bW = 16, gapBar = 2, gW = 46, x0 = leftM + 10;
+  const barMaxH = 160, leftM = 54, bW = 26, gapBar = 2, gW = 46, x0 = leftM + 10;
   const totalW = x0 + hari.length*gW + 10, chartH = barMaxH + 46;
   const yv = v => 20 + barMaxH - (v/top)*barMaxH;
   let svg = '';
@@ -4020,20 +4020,25 @@ function renderSaldoAwal_(){
   }
   const isi = bisaIsiSaldoAwal_();
   hari.forEach((h, i) => {
-    const gx = x0 + i*gW + (gW - (bW*2 + gapBar))/2, e = D[h];
+    const gx = x0 + i*gW + (gW - bW)/2, e = D[h];
     const dt = new Date(h+'T00:00:00'), lbl = dt.getDate() + ' ' + dt.toLocaleDateString('id-ID',{month:'short'});
-    svg += `<text x="${gx + bW + gapBar/2}" y="${barMaxH+36}" font-size="9" fill="${h===S.today?'#C8521A':'#5C4A35'}" font-weight="${h===S.today?'700':'400'}" text-anchor="middle">${lbl}</text>`;
+    svg += `<text x="${gx + bW/2}" y="${barMaxH+36}" font-size="9" fill="${h===S.today?'#C8521A':'#5C4A35'}" font-weight="${h===S.today?'700':'400'}" text-anchor="middle">${lbl}</text>`;
     if(!e) return;
     const bank = Number(e.bank)||0, tunai = Number(e.tunai)||0;
     const tip = `${fd(h)}&#10;Bank: ${cfRp_(bank)}&#10;Tunai: ${cfRp_(tunai)}&#10;Total: ${cfRp_(bank+tunai)}${e.oleh ? '&#10;Diisi: ' + String(e.oleh).replace(/[<&"]/g,'') : ''}${isi ? '&#10;(klik untuk ubah)' : ''}`;
-    [[bank, SALDO_WARNA_.bank, 0], [tunai, SALDO_WARNA_.tunai, bW + gapBar]].forEach(([v, c, dx]) => {
-      if(v <= 0) return;
-      const hgt = Math.max(1, (v/top)*barMaxH), y = barMaxH - hgt + 20, r = Math.min(4, hgt);
-      // batang: ujung atas membulat 4px, dasar rata di garis 0
-      svg += `<path d="M${gx+dx},${y+hgt} V${y+r} Q${gx+dx},${y} ${gx+dx+r},${y} H${gx+dx+bW-r} Q${gx+dx+bW},${y} ${gx+dx+bW},${y+r} V${y+hgt} Z" fill="${c}" style="pointer-events:none;"/>`;
+    // Batang BERTINGKAT: bawah = kas di Bank, atas = kas Tunai. Celah 2px antar segmen;
+    // hanya segmen paling atas yang ujungnya membulat 4px, dasar rata di garis 0.
+    const seg = [[bank, SALDO_WARNA_.bank], [tunai, SALDO_WARNA_.tunai]].filter(([v]) => v > 0);
+    let dasar = barMaxH + 20; // y dasar segmen berikutnya
+    seg.forEach(([v, c], si) => {
+      const atas = si === seg.length - 1;
+      const hgt = Math.max(1, (v/top)*barMaxH - (si > 0 ? gapBar : 0)), y = dasar - (si > 0 ? gapBar : 0) - hgt;
+      const r = atas ? Math.min(4, hgt) : 0, yb = y + hgt;
+      svg += `<path d="M${gx},${yb} V${y+r} Q${gx},${y} ${gx+r},${y} H${gx+bW-r} Q${gx+bW},${y} ${gx+bW},${y+r} V${yb} Z" fill="${c}" style="pointer-events:none;"/>`;
+      dasar = y;
     });
-    const yTop = yv(Math.max(bank, tunai));
-    svg += `<text x="${gx + bW + gapBar/2}" y="${yTop-4}" font-size="8" font-weight="700" fill="#5C4A35" text-anchor="middle" style="pointer-events:none;">${formatRupiahSingkat_(bank+tunai)}</text>`;
+    const yTop = yv(bank + tunai);
+    svg += `<text x="${gx + bW/2}" y="${yTop-4}" font-size="8" font-weight="700" fill="#5C4A35" text-anchor="middle" style="pointer-events:none;">${formatRupiahSingkat_(bank+tunai)}</text>`;
     // area sentuh/hover selebar kolom (lebih besar dari batang)
     svg += `<rect x="${x0 + i*gW}" y="14" width="${gW}" height="${barMaxH+30}" fill="transparent" style="cursor:${isi?'pointer':'default'};"${isi ? ` onclick="pilihTglSaldoAwal_('${h}')"` : ''}><title>${tip}</title></rect>`;
   });
