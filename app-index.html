@@ -2147,7 +2147,9 @@ function openOrderDetail(no){
     </div>
     <div style="margin-top:12px;font-size:12px;color:var(--inkm);line-height:1.8;">
       <strong>${o.nama_penerima||o.customer_id||'—'}</strong><br>
-      📱 ${o.no_hp_penerima||'—'}<br>
+      📱 ${o.no_hp_penerima
+        ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a>`
+        : '—'}<br>
       📍 ${o.alamat_pengiriman||'—'}
       ${o.koordinat?`<br>🗺️ ${o.koordinat}`:''}
     </div>
