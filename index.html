@@ -4616,9 +4616,11 @@ function renderPengGabung_(M, pct){
   const totD = h => kat.reduce((t,k)=> t + ((dHall[h]&&dHall[h][k])||0), 0);
   const totM = b => kat.reduce((t,k)=> t + ((dM[b]&&dM[b][k])||0), 0);
   let maxM = 1; bulanList.forEach(b => { maxM = Math.max(maxM, totM(b)); });
-  let maxH = 1; hari.forEach(h => { maxH = Math.max(maxH, totD(h), adaRencana ? (rencana[h]||0) : 0); });
-  const stepM = 25000000, topM = Math.max(stepM, Math.ceil(maxM/stepM)*stepM), numGrid = bulanList.length ? topM/stepM : 4;
+  // Garis grid HANYA untuk sumbu % (per 5%, 0–70% → 14 garis). Sumbu Rp kiri & kanan cuma angka + tanda kecil di garis sumbu, tanpa grid.
   const NICE = [50000,100000,200000,250000,500000,1000000,2000000,2500000,5000000,10000000,20000000,25000000,50000000];
+  const numGrid = 14, rawM = maxM/5, stepM = NICE.find(n => n >= rawM) || Math.ceil(rawM/25000000)*25000000, topM = Math.max(stepM, Math.ceil(maxM/stepM)*stepM);
+  // Sumbu Rp kanan (harian) dikunci 0–25 jt, tanda per 5 jt; batang yg lebih dari 25 jt dipotong di batas atas (tooltip/label tetap angka asli).
+  const topH = 25000000, stepH = 5000000;
   // akumulasi harian (dari awal rentang data harian = awal bulan), lalu ambil 15 hari terakhir
   let sp = 0, sa = 0, so = 0; const cumP = {}, cumA = {}, cumO = {};
   const nOm = hariIni ? hariAll.filter(h => h < hariIni).length : hariAll.length;
@@ -4631,20 +4633,9 @@ function renderPengGabung_(M, pct){
   const garisH = adaRencana && garisA;
   const allP = []; bulanList.forEach(b => { if(pct && pct[b] > 0) allP.push(pct[b]); });
   if(garisA) hari.forEach(h => { if(idxOm(h)){ const a = pctH(cumA,h); if(a != null) allP.push(a); if(garisH){ const pp = pctH(cumP,h); if(pp != null) allP.push(pp); } } });
-  const maxP = Math.max(5, ...allP), NICE_P = [2,5,10,20,25,50,100], stepP = NICE_P.find(n => n*numGrid >= maxP) || 200, topP = stepP*numGrid;
-  const barMaxH = 160, leftM = 54, mW = 66, mBar = 46, hBar = adaRencana ? 17 : 22, hW = adaRencana ? 44 : 32, lebarG = adaRencana ? hBar*2+2 : hBar;
-  // Jaga garis "Rasio BPP bulan berjalan · harian" SELALU di atas batang harian: skala Rp kanan diperbesar
-  // sampai puncak batang (+ label nominal) tiap hari berada di bawah garis — termasuk di tepi batang (interpolasi ke hari tetangga).
-  if(garisA){
-    const fE = (lebarG/2)/hW, lpx = h => { if(!idxOm(h)) return null; const v = pctH(cumA,h); return v == null ? null : Math.min(v, topP)/topP*barMaxH; };
-    hari.forEach((h, i) => {
-      const p = lpx(h); if(p == null) return;
-      let m = p; [hari[i-1], hari[i+1]].forEach(n => { const q = n ? lpx(n) : null; if(q != null) m = Math.min(m, p + fE*(q - p)); });
-      const V = Math.max(totD(h), adaRencana ? (rencana[h]||0) : 0); if(V <= 0) return;
-      maxH = Math.max(maxH, V*barMaxH / Math.max(m - 14, barMaxH*0.25));
-    });
-  }
-  const rawH = maxH/numGrid, stepH = NICE.find(n => n >= rawH) || Math.ceil(rawH/25000000)*25000000, topH = stepH*numGrid;
+  // Sumbu % tetap 0–70% (nilai di atas 70% dipotong di batas atas grafik; tooltip tetap angka asli)
+  const topP = 70, stepP = topP/numGrid, fpAx = v => (Math.round(v*10)/10).toLocaleString('id-ID') + '%';
+  const barMaxH = 224, leftM = 54, mW = 66, mBar = 46, hBar = adaRencana ? 17 : 22, hW = adaRencana ? 44 : 32, lebarG = adaRencana ? hBar*2+2 : hBar;
   const xM0 = leftM + 10, blokM = bulanList.length*mW, gap = (bulanList.length && hari.length) ? 50 : 0;
   const xH0 = xM0 + blokM + gap, xEnd = xH0 + hari.length*hW, rightM = hari.length ? 48 : 0, totalW = xEnd + rightM + 10, chartH = barMaxH + 50;
   const yv = (v, top) => 20 + barMaxH - (v/top)*barMaxH;
@@ -4653,11 +4644,16 @@ function renderPengGabung_(M, pct){
   for(let g=0; g<=numGrid; g++){
     const y = yv(g, numGrid);
     grid += `<line x1="${leftM}" y1="${y}" x2="${xEnd + (hari.length ? 6 : 0)}" y2="${y}" stroke="#EDE3D8"/>`;
-    if(bulanList.length) grid += `<text x="${leftM-6}" y="${y+3}" font-size="9" fill="#9C8672" text-anchor="end">${formatRupiahSingkat_(g*stepM)}</text>`;
-    if(hari.length) grid += `<text x="${xEnd+10}" y="${y+3}" font-size="9" fill="#1565C0" text-anchor="start">${formatRupiahSingkat_(g*stepH)}</text>`;
-    if(allP.length) grid += `<text x="${bulanList.length && hari.length ? xAxP : xEnd + (hari.length ? 0 : 0)}" y="${y+3}" font-size="9" fill="#C8521A" text-anchor="${bulanList.length && hari.length ? 'middle' : 'start'}">${g*stepP}%</text>`;
+    if(allP.length) grid += `<text x="${bulanList.length && hari.length ? xAxP : xEnd + (hari.length ? 0 : 0)}" y="${y+3}" font-size="9" fill="#C8521A" text-anchor="${bulanList.length && hari.length ? 'middle' : 'start'}">${fpAx(g*stepP)}</text>`;
   }
-  if(hari.length) grid += `<line x1="${xEnd+6}" y1="20" x2="${xEnd+6}" y2="${barMaxH+20}" stroke="#B9CFEA"/>`;
+  if(hari.length){
+    grid += `<line x1="${xEnd+6}" y1="20" x2="${xEnd+6}" y2="${barMaxH+20}" stroke="#B9CFEA"/>`;
+    for(let v=0; v<=topH; v+=stepH){ const y = yv(v, topH); grid += `<line x1="${xEnd+3}" y1="${y}" x2="${xEnd+9}" y2="${y}" stroke="#90B4E0"/><text x="${xEnd+12}" y="${y+3}" font-size="9" fill="#1565C0" text-anchor="start">${formatRupiahSingkat_(v)}</text>`; }
+  }
+  if(bulanList.length){
+    grid += `<line x1="${leftM}" y1="20" x2="${leftM}" y2="${barMaxH+20}" stroke="#D8C9B8"/>`;
+    for(let v=0; v<=topM; v+=stepM){ const y = yv(v, topM); grid += `<line x1="${leftM-3}" y1="${y}" x2="${leftM+3}" y2="${y}" stroke="#C4B09A"/><text x="${leftM-6}" y="${y+3}" font-size="9" fill="#9C8672" text-anchor="end">${formatRupiahSingkat_(v)}</text>`; }
+  }
   if(bulanList.length && hari.length){
     grid += `<text x="${xM0 + blokM/2}" y="11" font-size="9" font-weight="700" fill="#9C8672" text-anchor="middle">BULANAN · sumbu kiri</text><text x="${xAxP}" y="11" font-size="9" font-weight="700" fill="#C8521A" text-anchor="middle">%</text><text x="${xH0 + hari.length*hW/2}" y="11" font-size="9" font-weight="700" fill="#1565C0" text-anchor="middle">HARIAN 15 hari · sumbu kanan</text>`;
   }
@@ -4675,7 +4671,7 @@ function renderPengGabung_(M, pct){
     bars += `<text x="${x+mBar/2}" y="${barMaxH+38}" font-size="10" fill="#5C4A35" text-anchor="middle">${formatBulanLabel_(b)}</text>`;
   });
   if(pct){
-    const pts = bulanList.map((b,bi) => pct[b] > 0 ? [xM0 + bi*mW + mBar/2, yv(pct[b], topP), pct[b], b] : null).filter(Boolean);
+    const pts = bulanList.map((b,bi) => pct[b] > 0 ? [xM0 + bi*mW + mBar/2, yv(Math.min(pct[b], topP), topP), pct[b], b] : null).filter(Boolean);
     if(pts.length){
       garis += `<polyline points="${pts.map(q => q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="#C8521A" stroke-width="2.4" style="pointer-events:none;"/>`;
       pts.forEach(q => { garis += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.2" fill="#fff" stroke="#C8521A" stroke-width="2"><title>Rasio BPP ${formatBulanLabel_(q[3])}: ${q[2].toFixed(1)}%</title></circle><text x="${q[0].toFixed(1)}" y="${(q[1]-7).toFixed(1)}" font-size="9" font-weight="700" fill="#C8521A" text-anchor="middle">${q[2].toFixed(1)}%</text>`; });
@@ -4686,14 +4682,15 @@ function renderPengGabung_(M, pct){
     const x = xH0 + hi*hW + 4; let st = 0;
     kat.forEach(k => {
       const v = (dHall[h]&&dHall[h][k]) || 0; if(v <= 0) return;
-      const hg = (v/topH)*barMaxH, y = barMaxH - st - hg + 20;
+      const hg = Math.min((v/topH)*barMaxH, barMaxH - st); if(hg <= 0) return;
+      const y = barMaxH - st - hg + 20;
       bars += `<rect x="${x}" y="${y}" width="${hBar}" height="${hg}" fill="${warna(k)}" rx="1" style="cursor:pointer;" onclick="bukaBelanjaHari_('${h}')"><title>${k} ${h}: ${cfRp_(v)} — klik utk detail belanja</title></rect>`;
       st += hg;
     });
     const t = totD(h);
     if(t > 0) bars += `<text x="${x+hBar/2}" y="${barMaxH - st + 20 - 3}" font-size="8" font-weight="700" fill="#5C4A35" text-anchor="middle" style="pointer-events:none;">${formatRupiahSingkat_(t)}</text>`;
     if(adaRencana && (rencana[h]||0) > 0){
-      const rh = (rencana[h]/topH)*barMaxH, rx = x + hBar + 2;
+      const rh = Math.min((rencana[h]/topH)*barMaxH, barMaxH), rx = x + hBar + 2;
       bars += `<rect x="${rx}" y="${barMaxH - rh + 20}" width="${hBar}" height="${rh}" fill="url(#pola-rencana2)" stroke="#7E57C2" stroke-width="1" rx="1" style="cursor:pointer;" onclick="bukaRencanaBelanja_('${h}')"><title>Rencana ${h}: ${cfRp_(rencana[h])} — klik utk rincian</title></rect>`;
       bars += `<text x="${rx+hBar/2}" y="${barMaxH - rh + 20 - 3}" font-size="8" font-weight="700" fill="#5E3FA3" text-anchor="middle" style="pointer-events:none;">${formatRupiahSingkat_(rencana[h])}</text>`;
     }
@@ -4727,7 +4724,7 @@ function renderPengGabung_(M, pct){
     <div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:12px;box-shadow:var(--sh);">
       <svg width="${totalW}" height="${chartH}" viewBox="0 0 ${totalW} ${chartH}">${grid}${bars}${garis}</svg>
     </div>
-    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Kiri = pengeluaran BPP per bulan (sumbu Rp kiri; klik warna = perbandingan bahan vs 2 bulan sebelumnya). Kanan = 15 hari terakhir (sumbu Rp kanan, skalanya sendiri; garis grid dipakai bersama). Garis % memakai sumbu % di tengah: rasio BPP bulanan (bulan berjalan = semua belanja BPP tercatat s.d. hari ini ÷ omset terlaksana s.d. hari ini) dan, di bagian harian, rasio BPP bulan berjalan per tanggal (belanja BPP sudah dicetak sejak awal bulan s.d. tanggal itu ÷ omset order H+1 s.d. tanggal itu). Batang berpola = rencana belanja${(j.rencanaTanpaHarga||[]).length ? ' (ada bahan tanpa harga — dihitung Rp 0)' : ''}.</div>
+    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Kiri = pengeluaran BPP per bulan (sumbu Rp kiri; klik warna = perbandingan bahan vs 2 bulan sebelumnya). Kanan = 15 hari terakhir (sumbu Rp kanan 0–25 jt; batang di atas 25 jt dipotong). Garis grid hanya untuk sumbu % (per 5%). Garis % memakai sumbu % di tengah: rasio BPP bulanan (bulan berjalan = semua belanja BPP tercatat s.d. hari ini ÷ omset terlaksana s.d. hari ini) dan, di bagian harian, rasio BPP bulan berjalan per tanggal (belanja BPP sudah dicetak sejak awal bulan s.d. tanggal itu ÷ omset order H+1 s.d. tanggal itu). Batang berpola = rencana belanja${(j.rencanaTanpaHarga||[]).length ? ' (ada bahan tanpa harga — dihitung Rp 0)' : ''}.</div>
     <div style="display:flex;flex-wrap:wrap;margin-top:8px;padding:0 4px;">${legend}</div>`;
   const nu = el.firstElementChild;
   if(nu){
