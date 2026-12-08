@@ -4619,7 +4619,6 @@ function renderPengGabung_(M, pct){
   let maxH = 1; hari.forEach(h => { maxH = Math.max(maxH, totD(h), adaRencana ? (rencana[h]||0) : 0); });
   const stepM = 25000000, topM = Math.max(stepM, Math.ceil(maxM/stepM)*stepM), numGrid = bulanList.length ? topM/stepM : 4;
   const NICE = [50000,100000,200000,250000,500000,1000000,2000000,2500000,5000000,10000000,20000000,25000000,50000000];
-  const rawH = maxH/numGrid, stepH = NICE.find(n => n >= rawH) || Math.ceil(rawH/25000000)*25000000, topH = stepH*numGrid;
   // akumulasi harian (dari awal rentang data harian = awal bulan), lalu ambil 15 hari terakhir
   let sp = 0, sa = 0, so = 0; const cumP = {}, cumA = {}, cumO = {};
   const nOm = hariIni ? hariAll.filter(h => h < hariIni).length : hariAll.length;
@@ -4634,6 +4633,18 @@ function renderPengGabung_(M, pct){
   if(garisA) hari.forEach(h => { if(idxOm(h)){ const a = pctH(cumA,h); if(a != null) allP.push(a); if(garisH){ const pp = pctH(cumP,h); if(pp != null) allP.push(pp); } } });
   const maxP = Math.max(5, ...allP), NICE_P = [2,5,10,20,25,50,100], stepP = NICE_P.find(n => n*numGrid >= maxP) || 200, topP = stepP*numGrid;
   const barMaxH = 160, leftM = 54, mW = 66, mBar = 46, hBar = adaRencana ? 17 : 22, hW = adaRencana ? 44 : 32, lebarG = adaRencana ? hBar*2+2 : hBar;
+  // Jaga garis "Rasio BPP bulan berjalan · harian" SELALU di atas batang harian: skala Rp kanan diperbesar
+  // sampai puncak batang (+ label nominal) tiap hari berada di bawah garis — termasuk di tepi batang (interpolasi ke hari tetangga).
+  if(garisA){
+    const fE = (lebarG/2)/hW, lpx = h => { if(!idxOm(h)) return null; const v = pctH(cumA,h); return v == null ? null : Math.min(v, topP)/topP*barMaxH; };
+    hari.forEach((h, i) => {
+      const p = lpx(h); if(p == null) return;
+      let m = p; [hari[i-1], hari[i+1]].forEach(n => { const q = n ? lpx(n) : null; if(q != null) m = Math.min(m, p + fE*(q - p)); });
+      const V = Math.max(totD(h), adaRencana ? (rencana[h]||0) : 0); if(V <= 0) return;
+      maxH = Math.max(maxH, V*barMaxH / Math.max(m - 14, barMaxH*0.25));
+    });
+  }
+  const rawH = maxH/numGrid, stepH = NICE.find(n => n >= rawH) || Math.ceil(rawH/25000000)*25000000, topH = stepH*numGrid;
   const xM0 = leftM + 10, blokM = bulanList.length*mW, gap = (bulanList.length && hari.length) ? 50 : 0;
   const xH0 = xM0 + blokM + gap, xEnd = xH0 + hari.length*hW, rightM = hari.length ? 48 : 0, totalW = xEnd + rightM + 10, chartH = barMaxH + 50;
   const yv = (v, top) => 20 + barMaxH - (v/top)*barMaxH;
