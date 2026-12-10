@@ -4966,7 +4966,7 @@ async function loadCashflow_(paksa, ambil){
   const lama = gfCacheGet_('cash');
   if(lama){ CF_DATA_ = lama; renderCashflowChart_(); renderPiutang_(); renderHutangTagihan_(); }
   else { ch.innerHTML = '<div class="swrap"><div class="sp"></div>Memuat…</div>'; pi.innerHTML = ''; }
-  if(!paksa && !ambil && lama) return; // ada cache → tampilkan saja, tanpa auto refresh
+  if(!paksa && !ambil && lama){ cfSegarkanNota_(); return; } // ada cache → tampilkan saja; nota supplier tetap diambil live
   try{
     const j = await gasFetch(APP.GAS_URL + '?action=getCashflow' + (paksa ? '&paksa=1' : '') + '&t=' + Date.now());
     if(!j.success) throw new Error(j.message);
@@ -5106,7 +5106,7 @@ function renderHutangTagihan_(){
       d,
       dp: sum(j.orders.filter(o => o.tgl >= d && o.bayar > 0), o=>o.bayar),
       gj: Math.max(0, omsetS(d) * effGaji(d.slice(0,7))),
-      nt: sum(nota.filter(n => (n.tgl||'') <= d), n=>n.total),
+      nt: sum(cfNotaSemua_().filter(n => (n.tgl||'') <= d && (n.status === 'Hutang' || (n.lunasTgl||'') > d)), n=>n.total),
       pt: sum(j.orders.filter(o => o.tgl < d && o.sisa > 0), o=>o.sisa),
       lb: LABA_KOTOR_PCT_ * sum(j.orders.filter(o => o.tgl >= d && o.tgl.slice(0,7) === d.slice(0,7)), o=>o.total)
     };
@@ -5175,21 +5175,61 @@ function bukaNotaHutang_(){
 }
 function bukaNotaSupplier_(i){
   const sp = CF_NOTA_SUP_[i]; if(!sp) return;
-  const n = cfNotaSemua_().filter(x => (x.supplier||'—') === sp.nama).sort((a,b)=>a.tgl<b.tgl?-1:1);
-  tampilCfModal_('🏭 ' + sp.nama + ' — nota (Hutang & Lunas)', []);
+  const n = cfNotaSemua_().filter(x => (x.supplier||'—') === sp.nama && cfNotaAktif_(x)).sort((a,b)=>a.tgl<b.tgl?-1:1);
+  CF_REOPEN_ = () => bukaNotaSupplier_(i);
+  tampilCfModal_('🏭 ' + sp.nama + ' — nota Hutang (+ dilunasi hari ini)', []);
   const r = v => Math.round(v).toLocaleString('id-ID'), td = 'style="padding:4px;border-bottom:1px solid var(--bdr);"', tdr = 'style="padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;"';
   document.getElementById('cf-modal-body').innerHTML = `<div style="margin-bottom:6px;"><a href="#" onclick="bukaNotaHutang_();return false;" style="font-size:12px;color:var(--blu);">← Kembali ke diagram</a></div><div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:left;">Status</th><th style="text-align:right;">Total</th></tr>
-    ${n.map(x=>`<tr><td ${td}>${fd(x.tgl)}</td><td ${td}>${x.no}</td><td ${td}>${cfStatusNota_(x.status)}</td><td ${tdr}>${r(x.total)}</td></tr>`).join('')}
+    ${n.map(x=>`<tr><td ${td}>${fd(x.tgl)}</td><td ${td}>${x.no}</td><td ${td}>${cfStatusNota_(x.status, x.no)}</td><td ${tdr}>${r(x.total)}</td></tr>`).join('')}
     <tr style="font-weight:700;"><td ${td} colspan="3">Total hutang (Rp)</td><td ${tdr}>${r(n.filter(x=>x.status==='Hutang').reduce((t,x)=>t+x.total,0))}</td></tr></table></div>`;
 }
 // Semua nota supplier + status (server: notaSupplier; fallback data lama: hanya nota Hutang)
 function cfNotaSemua_(){ const j = CF_DATA_ || {}; return (Array.isArray(j.notaSupplier) ? j.notaSupplier : (j.hutangNota||[]).map(n => Object.assign({status:'Hutang'}, n))).slice(); }
-function cfStatusNota_(st){ const h = st === 'Hutang'; return `<span style="border:1px solid ${h?'#C8521A':'#2E7D32'};color:${h?'#C8521A':'#2E7D32'};border-radius:10px;padding:0 6px;font-size:10px;white-space:nowrap;">${h?'Hutang':(st||'Lunas')}</span>`; }
+// Status nota sebagai badge; dengan no = bisa diklik untuk ubah Hutang ↔ Lunas
+function cfStatusNota_(st, no){
+  const h = st === 'Hutang', w = h ? '#C8521A' : '#2E7D32';
+  const gaya = `border:1px solid ${w};color:${w};border-radius:10px;padding:0 6px;font-size:10px;white-space:nowrap;`;
+  return no ? `<button onclick="cfUbahStatusNota_('${String(no).replace(/'/g,"\\'")}')" title="Klik untuk ubah status" style="${gaya}background:none;cursor:pointer;">${h?'Hutang ✎':'Lunas ✎'}</button>`
+            : `<span style="${gaya}">${h?'Hutang':'Lunas'}</span>`;
+}
+function cfHariIniNota_(){ const j = CF_DATA_ || {}; return j.notaToday || j.today || ''; }
+// Nota yang tampil di daftar "sekarang": semua yang Hutang + yang dilunasi HARI INI (hilang dari daftar setelah jam 24.00)
+function cfNotaAktif_(n){ return n.status === 'Hutang' || (!!n.lunasTgl && n.lunasTgl === cfHariIniNota_()); }
+function cfSetNotaLokal_(){ const j = CF_DATA_; if(!j) return; j.hutangNota = cfNotaSemua_().filter(n => n.status === 'Hutang'); gfCachePut_('cash', j); renderHutangTagihan_(); }
+// Grafik tampil dari cache browser → nota supplier tetap diambil live (perubahan status di Baca Nota / pop up langsung terlihat)
+async function cfSegarkanNota_(){
+  try{
+    const k = await gasFetch(APP.GAS_URL + '?action=getNotaSupplier&t=' + Date.now());
+    if(!k.success || !CF_DATA_) return;
+    Object.assign(CF_DATA_, {hutangNota:k.hutangNota, notaSupplier:k.notaSupplier, notaToday:k.notaToday});
+    cfSetNotaLokal_();
+  }catch(e){ console.warn(e); }
+}
+async function cfUbahStatusNota_(no){
+  const n = cfNotaSemua_().find(x => String(x.no) === String(no)); if(!n) return;
+  const baru = n.status === 'Hutang' ? 'Lunas' : 'Hutang';
+  if(!confirm('Ubah status nota ' + no + ' (' + (n.supplier||'—') + ', ' + cfRp_(n.total) + ') menjadi ' + baru + '?')) return;
+  try{
+    showOvl('Menyimpan…');
+    const j = await gasFetch(APP.GAS_URL + '?action=setStatusNota&nomor=' + encodeURIComponent(no) + '&status=' + baru + '&t=' + Date.now());
+    hideOvl();
+    if(!j.success) throw new Error(j.message);
+    (CF_DATA_.notaSupplier || []).filter(x => String(x.no) === String(no)).forEach(x => { x.status = baru; x.lunasTgl = baru === 'Lunas' ? cfHariIniNota_() : ''; });
+    if(!Array.isArray(CF_DATA_.notaSupplier)) CF_DATA_.notaSupplier = [Object.assign({}, n, {status:baru, lunasTgl: baru === 'Lunas' ? cfHariIniNota_() : ''})];
+    cfSetNotaLokal_();
+    try{ const b = (typeof BN_DAFTAR_ !== 'undefined' && BN_DAFTAR_) ? BN_DAFTAR_.find(x => String(x.nomor) === String(no)) : null; if(b) b.status_bayar = baru; }catch(_){}
+    toast('Nota ' + no + ' → ' + baru, 'ok');
+    if(CF_REOPEN_) CF_REOPEN_();
+  }catch(e){ try{ hideOvl(); }catch(_){} toast('Gagal ubah status: ' + e.message, 'err'); }
+}
 // Klik batang grafik harian Hutang/Piutang → rincian hutang supplier (nota berstatus Hutang) + piutang per tanggal itu
 function bukaHutPiutHari_(d){
   const j = CF_DATA_; if(!j) return;
   const isT = d === (CF_HT_.today || j.today);
-  const nota = cfNotaSemua_().filter(n => isT || (n.tgl||'') <= d).sort((a,b)=>a.tgl<b.tgl?-1:1);
+  // hari ini: nota Hutang + yang dilunasi hari ini (bisa diubah); tanggal lampau: status pada tanggal itu (dari Waktu Lunas)
+  const nota = cfNotaSemua_().filter(n => isT ? cfNotaAktif_(n) : ((n.tgl||'') <= d && (n.status === 'Hutang' || (n.lunasTgl||'') >= d)))
+    .map(n => Object.assign({}, n, {status: (isT || n.status === 'Hutang' || (n.lunasTgl||'') > d) ? n.status : 'Lunas', ubah: isT}))
+    .sort((a,b)=>a.tgl<b.tgl?-1:1);
   const pt = (isT ? (CF_HT_.tagihan||[]) : j.orders.filter(o => o.tgl < d && o.sisa > 0)).slice().sort((a,b)=>a.tgl<b.tgl?-1:1);
   CF_REOPEN_ = () => bukaHutPiutHari_(d);
   tampilCfModal_('📊 Hutang supplier & piutang — ' + fd(d) + (isT ? ' (hari ini)' : ''), pt);
@@ -5197,16 +5237,16 @@ function bukaHutPiutHari_(d){
   const per = {}; nota.forEach(n => { const k = n.supplier || '—'; (per[k] = per[k] || {nama:k, hutang:0, total:0, rows:[]}); per[k].total += n.total; if(n.status==='Hutang') per[k].hutang += n.total; per[k].rows.push(n); });
   const sup = Object.values(per).sort((a,b)=>(b.hutang-a.hutang)||(b.total-a.total)), tN = nota.filter(n=>n.status==='Hutang').reduce((t,n)=>t+n.total,0), tP = pt.reduce((t,o)=>t+o.sisa,0);
   const supHtml = sup.length ? `<div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:left;">Status</th><th style="text-align:right;">Total</th></tr>
-    ${sup.map(s => `<tr style="background:var(--card);font-weight:700;"><td ${td} colspan="3">${s.nama} <span style="font-weight:400;color:var(--inks);">(${s.rows.length} nota${s.hutang>0 ? ' · hutang Rp ' + r(s.hutang) : ''})</span></td><td ${tdr}>${r(s.total)}</td></tr>` + s.rows.map(n => `<tr><td ${td}>${fd(n.tgl)}</td><td ${td}>${n.no}</td><td ${td}>${cfStatusNota_(n.status)}</td><td ${tdr}>${r(n.total)}</td></tr>`).join('')).join('')}
+    ${sup.map(s => `<tr style="background:var(--card);font-weight:700;"><td ${td} colspan="3">${s.nama} <span style="font-weight:400;color:var(--inks);">(${s.rows.length} nota${s.hutang>0 ? ' · hutang Rp ' + r(s.hutang) : ''})</span></td><td ${tdr}>${r(s.total)}</td></tr>` + s.rows.map(n => `<tr><td ${td}>${fd(n.tgl)}</td><td ${td}>${n.no}</td><td ${td}>${cfStatusNota_(n.status, n.ubah ? n.no : '')}</td><td ${tdr}>${r(n.total)}</td></tr>`).join('')).join('')}
     <tr style="font-weight:700;"><td ${td} colspan="3">Total hutang supplier (status Hutang, Rp)</td><td ${tdr}>${r(tN)}</td></tr></table></div>`
-    : '<div style="font-size:12px;color:var(--inks);padding:6px 0;">✅ Tidak ada nota supplier.</div>';
+    : '<div style="font-size:12px;color:var(--inks);padding:6px 0;">✅ Tidak ada nota supplier berstatus Hutang.</div>';
   const body = document.getElementById('cf-modal-body');
   body.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
       <div style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;"><div style="font-size:10px;color:var(--inks);">Hutang supplier</div><div style="font-size:14px;font-weight:700;color:#E08A00;">${cfRp_(tN)}</div></div>
       <div style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;"><div style="font-size:10px;color:var(--inks);">Piutang</div><div style="font-size:14px;font-weight:700;color:#C0392B;">${cfRp_(tP)}</div></div></div>
-    <div style="font-weight:700;font-size:12px;margin:4px 0;color:#E08A00;">🏭 Nota supplier <span style="font-weight:400;font-size:10px;color:var(--inks);">(60 hari terakhir + semua yang masih Hutang)</span></div>${supHtml}
+    <div style="font-weight:700;font-size:12px;margin:4px 0;color:#E08A00;">🏭 Nota supplier <span style="font-weight:400;font-size:10px;color:var(--inks);">${isT ? '(Hutang + yang dilunasi hari ini · klik status untuk mengubah)' : '(status pada tanggal itu)'}</span></div>${supHtml}
     <div style="font-weight:700;font-size:12px;margin:12px 0 4px;color:#C0392B;">🧾 Piutang (acara sudah lewat, belum lunas)</div>${body.innerHTML}
-    ${isT ? '' : '<div style="font-size:10px;color:var(--inks);margin-top:6px;">Tanggal lampau direkonstruksi dari data sekarang: nota bertanggal ≤ tanggal itu dengan status saat ini; piutang = order dengan tanggal kirim sebelum tanggal itu yang masih ada sisa bayar.</div>'}`;
+    ${isT ? '' : '<div style="font-size:10px;color:var(--inks);margin-top:6px;">Tanggal lampau direkonstruksi dari data sekarang: nota bertanggal ≤ tanggal itu yang saat itu belum/baru dilunasi (dari Waktu Lunas); piutang = order dengan tanggal kirim sebelum tanggal itu yang masih ada sisa bayar.</div>'}`;
 }
 function bukaLabaPerkiraan_(){
   const rows = (CF_HT_.belumEks||[]).slice().sort((a,b)=>a.tgl<b.tgl?-1:1);
