@@ -463,7 +463,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
     </div>
 
   <div class="gf-sec" data-gf="gf_piutang">
-    <div class="stitle" style="margin-top:20px;">📊 Hutang, Piutang &amp; Perkiraan Laba Kotor <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash','beli'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik batang = daftar order</span></div>
+    <div class="stitle" style="margin-top:20px;">📊 Hutang, Piutang &amp; Perkiraan Laba Kotor <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash','beli'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik batang = rincian hutang supplier &amp; piutang</span></div>
     <div id="cf-hutang"></div>
   </div>
   </div>
@@ -5092,6 +5092,7 @@ function renderHutangTagihan_(){
   const belumEks = j.orders.filter(o => !o.selesai && o.tgl.slice(0,7) === bIni);
   const tBelum = sum(belumEks, o=>o.total), tLaba = tBelum * LABA_KOTOR_PCT_;
   CF_HT_.belumEks = belumEks;
+  CF_HT_.today = j.today;
   // ── Grafik HARIAN 15 hari berjalan: bar Hutang (DP + gaji + supplier) vs bar Piutang + Perkiraan laba (sumbu kiri, juta Rp) + garis % = (Piutang + laba) ÷ Hutang (sumbu kanan).
   // Riwayat harian direkonstruksi dari data order SAAT INI (pembayaran lama tidak punya jejak tanggal); titik HARI INI = angka kartu di atas.
   // 15 hari berjalan: 14 hari sebelum hari ini s.d. hari ini
@@ -5126,7 +5127,9 @@ function renderHutangTagihan_(){
   if(topP >= 100) svg += `<line x1="${leftM}" y1="${yP(100)}" x2="${W-rightM+6}" y2="${yP(100)}" stroke="#7E57C2" stroke-width="1" stroke-dasharray="4 3" opacity=".6"/><text x="${leftM+3}" y="${yP(100)-3}" font-size="8" fill="#7E57C2">100% = impas</text>`;
   seri.forEach((x,i) => {
     const gx = leftM + 8 + i*gW, isT = x.d === j.today;
-    const stack = (cx, parts, tip) => { let acc = 0; return parts.map(([v,c]) => { if(v <= 0) return ''; const h = v/topJ*barMaxH, y = 20 + barMaxH - acc - h; acc += h; return `<rect x="${cx}" y="${y}" width="${bW}" height="${h}" fill="${c}" rx="1"><title>${tip}</title></rect>`; }).join(''); };
+    const klik = `style="cursor:pointer;" onclick="bukaHutPiutHari_('${x.d}')"`;
+    svg += `<rect x="${gx-2}" y="20" width="${bW*2+5}" height="${barMaxH}" fill="transparent" ${klik}><title>${x.d} · klik = rincian hutang supplier & piutang</title></rect>`;
+    const stack = (cx, parts, tip) => { let acc = 0; return parts.map(([v,c]) => { if(v <= 0) return ''; const h = v/topJ*barMaxH, y = 20 + barMaxH - acc - h; acc += h; return `<rect x="${cx}" y="${y}" width="${bW}" height="${h}" fill="${c}" rx="1" ${klik}><title>${tip} · klik = rincian</title></rect>`; }).join(''); };
     svg += stack(gx, [[x.dp,'#1D6FA5'],[x.gj,'#7FB5DB'],[x.nt,'#E08A00']], `${x.d} · Hutang ${cfRp_(x.h)} (DP ${cfRp_(x.dp)} · gaji ${cfRp_(x.gj)} · supplier ${cfRp_(x.nt)})`);
     svg += stack(gx + bW + 1, [[x.pt,'#C0392B'],[x.lb,'#2E7D32']], `${x.d} · Piutang + laba ${cfRp_(x.k)} (piutang ${cfRp_(x.pt)} · perkiraan laba ${cfRp_(x.lb)})`);
     svg += `<text x="${gx + bW}" y="${barMaxH+38}" font-size="9" fill="${isT?'#C8521A':'#5C4A35'}" font-weight="${isT?'700':'400'}" text-anchor="middle">${x.d.slice(8)}${(i===0 || x.d.slice(8)==='01') ? '/' + x.d.slice(5,7) : ''}</text>`;
@@ -5178,6 +5181,29 @@ function bukaNotaSupplier_(i){
   document.getElementById('cf-modal-body').innerHTML = `<div style="margin-bottom:6px;"><a href="#" onclick="bukaNotaHutang_();return false;" style="font-size:12px;color:var(--blu);">← Kembali ke diagram</a></div><div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:right;">Total</th></tr>
     ${n.map(x=>`<tr><td ${td}>${fd(x.tgl)}</td><td ${td}>${x.no}</td><td ${tdr}>${r(x.total)}</td></tr>`).join('')}
     <tr style="font-weight:700;"><td ${td} colspan="2">Total (Rp)</td><td ${tdr}>${r(n.reduce((t,x)=>t+x.total,0))}</td></tr></table></div>`;
+}
+// Klik batang grafik harian Hutang/Piutang → rincian hutang supplier (nota berstatus Hutang) + piutang per tanggal itu
+function bukaHutPiutHari_(d){
+  const j = CF_DATA_; if(!j) return;
+  const isT = d === (CF_HT_.today || j.today);
+  const nota = (isT ? (CF_HT_.nota||[]) : (Array.isArray(j.hutangNota) ? j.hutangNota : []).filter(n => (n.tgl||'') <= d)).slice().sort((a,b)=>a.tgl<b.tgl?-1:1);
+  const pt = (isT ? (CF_HT_.tagihan||[]) : j.orders.filter(o => o.tgl < d && o.sisa > 0)).slice().sort((a,b)=>a.tgl<b.tgl?-1:1);
+  CF_REOPEN_ = () => bukaHutPiutHari_(d);
+  tampilCfModal_('📊 Hutang supplier & piutang — ' + fd(d) + (isT ? ' (hari ini)' : ''), pt);
+  const r = v => Math.round(v).toLocaleString('id-ID'), td = 'style="padding:4px;border-bottom:1px solid var(--bdr);"', tdr = 'style="padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;"';
+  const per = {}; nota.forEach(n => { const k = n.supplier || '—'; (per[k] = per[k] || {nama:k, total:0, rows:[]}); per[k].total += n.total; per[k].rows.push(n); });
+  const sup = Object.values(per).sort((a,b)=>b.total-a.total), tN = nota.reduce((t,n)=>t+n.total,0), tP = pt.reduce((t,o)=>t+o.sisa,0);
+  const supHtml = sup.length ? `<div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:right;">Total</th></tr>
+    ${sup.map(s => `<tr style="background:var(--card);font-weight:700;"><td ${td} colspan="2">${s.nama} <span style="font-weight:400;color:var(--inks);">(${s.rows.length} nota)</span></td><td ${tdr}>${r(s.total)}</td></tr>` + s.rows.map(n => `<tr><td ${td}>${fd(n.tgl)}</td><td ${td}>${n.no}</td><td ${tdr}>${r(n.total)}</td></tr>`).join('')).join('')}
+    <tr style="font-weight:700;"><td ${td} colspan="2">Total hutang supplier (Rp)</td><td ${tdr}>${r(tN)}</td></tr></table></div>`
+    : '<div style="font-size:12px;color:var(--inks);padding:6px 0;">✅ Tidak ada nota supplier berstatus Hutang.</div>';
+  const body = document.getElementById('cf-modal-body');
+  body.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;"><div style="font-size:10px;color:var(--inks);">Hutang supplier</div><div style="font-size:14px;font-weight:700;color:#E08A00;">${cfRp_(tN)}</div></div>
+      <div style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;"><div style="font-size:10px;color:var(--inks);">Piutang</div><div style="font-size:14px;font-weight:700;color:#C0392B;">${cfRp_(tP)}</div></div></div>
+    <div style="font-weight:700;font-size:12px;margin:4px 0;color:#E08A00;">🏭 Hutang ke supplier</div>${supHtml}
+    <div style="font-weight:700;font-size:12px;margin:12px 0 4px;color:#C0392B;">🧾 Piutang (acara sudah lewat, belum lunas)</div>${body.innerHTML}
+    ${isT ? '' : '<div style="font-size:10px;color:var(--inks);margin-top:6px;">Tanggal lampau direkonstruksi dari data sekarang: nota Hutang bertanggal ≤ tanggal itu; piutang = order dengan tanggal kirim sebelum tanggal itu yang masih ada sisa bayar.</div>'}`;
 }
 function bukaLabaPerkiraan_(){
   const rows = (CF_HT_.belumEks||[]).slice().sort((a,b)=>a.tgl<b.tgl?-1:1);
