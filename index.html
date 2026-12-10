@@ -4957,7 +4957,7 @@ function tutupBppBesar_(){ document.getElementById('gf-bpp-modal').classList.add
 let CF_DATA_ = null;
 const CF_KELAS_ = [
   {k:'lunas',    label:'Lunas',                         warna:'#1B7A4A'},
-  {k:'dp',       label:'DP diterima (acara belum dieksekusi)',     warna:'#1565C0'},
+  {k:'dp',       label:'DP diterima (order belum lunas)',     warna:'#1565C0'},
   {k:'piutang',  label:'Piutang (acara lewat, belum lunas)', warna:'#C0392B'},
   {k:'ke_depan', label:'Sisa tagihan (acara hari ini/ke depan)',   warna:'#B0A89E'}
 ];
@@ -5006,11 +5006,11 @@ function renderCashflowChart_(){
   el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${ringkas}</div>
     <div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:12px;box-shadow:var(--sh);"><svg width="${totalW}" height="${chartH}" viewBox="0 0 ${totalW} ${chartH}">${grid}${bars}</svg></div>
     <div style="display:flex;flex-wrap:wrap;margin-top:10px;padding:0 4px;">${legend}</div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Dasar: sheet Orders (Jumlah Total, Jumlah Bayar, Sisa Bayar), dikelompokkan per bulan tanggal kirim; order Batal tidak dihitung. Status order Selesai = Lunas. Piutang = acara sudah lewat tapi belum berstatus Selesai dan masih ada sisa bayar. Tinggi batang = total penjualan bulan itu.</div>`;
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Dasar: sheet Orders (Jumlah Total, Jumlah Bayar, Sisa Bayar), dikelompokkan per bulan tanggal kirim; order Batal tidak dihitung. Status order Selesai = Lunas. DP = uang yang sudah masuk pada order belum lunas. Piutang = acara sudah lewat tapi belum berstatus Selesai dan masih ada sisa bayar. Tinggi batang = total penjualan bulan itu.</div>`;
 }
 function cfFilter_(kelas, o, today){
   if(kelas==='lunas') return o.sisa<=0;
-  if(kelas==='dp') return o.sisa>0 && o.bayar>0 && !o.selesai;
+  if(kelas==='dp') return o.sisa>0 && o.total>o.sisa;
   if(kelas==='piutang') return o.sisa>0 && o.selesai;
   if(kelas==='ke_depan') return o.sisa>0 && !o.selesai;
   return false;
