@@ -17,7 +17,9 @@ test('tab bumbu: bahan dikelompokkan per bumbu, biaya per porsi = gram/10 × har
   const rows = g.susunTabBumbu_(data, cfg, hpg);
   const kalio = rows.filter(r => r.bumbu === 'Bumbu gulai / kalio');
   const bm = kalio.find(r => r.bahan === 'bawang merah');
-  assert.equal(bm.gramResep, 50); assert.equal(bm.gramPorsi, 5); assert.equal(bm.biayaPorsi, 5 * 2);
+  assert.equal(bm.gramPorsi, 5); assert.equal(bm.biayaPorsi, 5 * 2);
+  assert.equal(bm.takaranPorsi, '1 buah bawang merah'); // takaran resep 10 porsi ÷ 10
+  assert.equal(kalio.find(r => r.bahan === 'andaliman').takaranPorsi, '0.1 sdt andaliman');
   const cm = kalio.find(r => r.bahan === 'cabe merah');
   assert.equal(cm.biayaPorsi, 10 * 60);
   assert.ok(!kalio.some(r => r.bahan === 'air'), 'air diabaikan');
