@@ -5024,6 +5024,7 @@ function tampilCfModal_(judul, rows, kolomNilai, hariAcuan){
   const td = 'style="padding:4px;border-bottom:1px solid var(--bdr);"', tdr = 'style="padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;"';
   const r = v => Math.round(v).toLocaleString('id-ID');
   const lama = o => Math.max(0, Math.floor((new Date(hariAcuan) - new Date(o.tgl)) / 86400000));
+  if (hariAcuan) rows = rows.slice().sort((p, q) => lama(q) - lama(p) || (q.sisa || 0) - (p.sisa || 0)); // paling lama menunggu dulu
   const tdLama = o => { const h = lama(o), w = h > 60 ? '#C0392B' : h > 30 ? '#E8600A' : 'inherit'; return `<td ${tdr}><span style="color:${w};font-weight:${h > 30 ? 700 : 400};">${h} hari</span></td>`; };
   body.innerHTML = rows.length ? `<div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;">
     <tr><th ${th}>Order</th><th ${th}>Kirim</th>${hariAcuan ? `<th ${thr} title="Hari sejak tanggal kirim">Menunggu</th>` : ''}<th ${th}>Pelanggan</th><th ${thr}>Total</th><th ${thr}>Dibayar</th><th ${thr}>Sisa</th><th ${th}></th></tr>
