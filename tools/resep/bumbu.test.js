@@ -38,3 +38,32 @@ test('bahan tanpa harga beli: biaya kosong, dicatat, TOTAL tetap dari bahan yang
   assert.equal(kalio[kalio.length - 1].biayaPorsi, 10);
   assert.match(kalio[kalio.length - 1].catatan, /2 bahan/);
 });
+
+test('bumbu tambahan diambil dari resep menu: rendang, saus asam pedas, bumbu asam pedas (tanpa bahan utama & air)', () => {
+  const D = { bumbu: { 'Saus asam manis': [{ bahan: 'bawang putih', qty: 5, satuan: 'buah' }, { bahan: 'saus sambal', qty: 3, satuan: 'sdm' }, { bahan: 'cuka', qty: 1, satuan: 'sdm' }] },
+    menu: [
+      { nama: ['Rendang daging', 'Rendang ½ kg'], bahan: [{ bahan: 'daging', qty: 500, satuan: 'g' }, { bahan: 'santan kental', qty: 300, satuan: 'ml' }, { bahan: 'bawang merah', qty: 120, satuan: 'g' }] },
+      { nama: ['Daging asam pedas'], bahan: [{ bahan: 'daging rebus empuk', qty: 500, satuan: 'g' }, { bahan: 'cabai keriting', qty: 10, satuan: 'buah' }, { bahan: 'air rebusan', qty: 700, satuan: 'ml' }] }] };
+  const t = g.bumbuTambahan_(D);
+  assert.equal(t['Bumbu rendang'], undefined, 'rendang memakai resep KSM di tab gramasi, bukan Buku resep');
+  assert.deepEqual(t['Bumbu asam pedas (kuah)'].map(b => b.bahan), ['cabai keriting']);
+  const sap = t['Saus asam pedas'];
+  assert.equal(sap.find(b => b.bahan === 'saus sambal').qty, 6);
+  assert.equal(sap.find(b => b.bahan === 'cuka').qty, 2);
+  assert.equal(sap.find(b => b.bahan === 'rawit').qty, 10);
+  assert.equal(D.bumbu['Saus asam manis'].find(b => b.bahan === 'saus sambal').qty, 3, 'data asli tidak berubah');
+});
+
+test('bumbu dari resep KSM di tab gramasi: bahan utama dibuang, gram disetarakan ke 10 porsi', () => {
+  const gramasi = [
+    { menu: 'Rendang Daging', porsi: 20, bahan: 'daging sapi', gram: 2000 },
+    { menu: 'Rendang Daging', porsi: 20, bahan: 'Santan kara', gram: 600 },
+    { menu: 'Rendang Daging', porsi: 20, bahan: 'cabe merah', gram: 300 },
+    { menu: 'Ayam rendang', porsi: 10, bahan: 'cabe merah', gram: 99 }];
+  const kategori = { 'daging sapi': 'Lauk Utama', 'santan kara': 'Bumbu', 'cabe merah': 'Bumbu' };
+  const b = g.bumbuDariGramasi_(gramasi, 'rendang daging', kategori);
+  assert.deepEqual(b.map(x => [x.bahan, x.qty, x.satuan]), [['Santan kara', 300, 'g'], ['cabe merah', 150, 'g']]);
+  assert.deepEqual(g.bumbuDariGramasi_(gramasi, 'tidak ada', kategori), []);
+  // kategori kosong: bahan utama tetap dibuang dari namanya
+  assert.deepEqual(g.bumbuDariGramasi_(gramasi, 'Rendang Daging', {}).map(x => x.bahan), ['Santan kara', 'cabe merah']);
+});
