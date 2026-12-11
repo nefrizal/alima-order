@@ -5796,7 +5796,15 @@ function renderSalesGabung_(){
     <div style="display:flex;flex-wrap:wrap;margin-top:8px;padding:0 4px;">${legend}</div>`;
   const nu = el.firstElementChild;
   if(nu){
-    if(!SALES_SCROLL_SUDAH_ && hariList.length){ SALES_SCROLL_SUDAH_ = true; const geser = () => { nu.scrollLeft = nu.scrollWidth; }; geser(); requestAnimationFrame(geser); setTimeout(geser, 300); } // tampilan awal: geser ke kanan (bagian harian terlihat)
+    if(!SALES_SCROLL_SUDAH_ && (bulanList.length || hariList.length)){
+      // tampilan awal: batang BULAN BERJALAN di sisi paling kiri (lalu bulan depan & harian di kanannya).
+      // Bulan berjalan tidak ada di data → bulan terakhir sebelum bulan ini; tanpa data bulanan → geser ke kanan (harian).
+      SALES_SCROLL_SUDAH_ = true;
+      const bIni = todayStr.slice(0,7);
+      let bi = bulanList.indexOf(bIni); if(bi < 0) bi = bulanList.filter(b => b < bIni).length - 1;
+      const target = () => bulanList.length ? Math.max(0, xM0 + Math.max(0, bi)*mW - 8) : nu.scrollWidth;
+      const geser = () => { nu.scrollLeft = target(); }; geser(); requestAnimationFrame(geser); setTimeout(geser, 300);
+    }
     else if(sl) nu.scrollLeft = sl;
   }
 }
