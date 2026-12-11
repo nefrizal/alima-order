@@ -67,3 +67,20 @@ test('bumbu dari resep KSM di tab gramasi: bahan utama dibuang, gram disetarakan
   // kategori kosong: bahan utama tetap dibuang dari namanya
   assert.deepEqual(g.bumbuDariGramasi_(gramasi, 'Rendang Daging', {}).map(x => x.bahan), ['Santan kara', 'cabe merah']);
 });
+
+test('gramasi_usulan: biaya per porsi per bahan + total menu per porsi (di semua baris menu)', () => {
+  const rows = [
+    { menuDok: 'Capcay', menuTab: 'Capcay', porsi: 10, bahan: 'wortel', gram: 200, status: 'SIAP' },
+    { menuDok: 'Capcay', menuTab: 'Capcay', porsi: 10, bahan: 'kol', gram: 300, status: 'OK' },
+    { menuDok: 'Capcay', menuTab: 'Capcay', porsi: 10, bahan: 'kembang tahu', gram: '', status: 'BAHAN BELUM TERDAFTAR' },
+    { menuDok: 'Menu asing', menuTab: '', porsi: 10, bahan: 'wortel', gram: 100, status: 'MENU TIDAK ADA' }];
+  const hpg = n => ({ wortel: { perGram: 10 }, kol: { perGram: 5 } })[n] || { perGram: null, catatan: 'belum ada harga beli' };
+  const h = g.hargaiUsulan_(rows, hpg);
+  assert.equal(h[0].hargaGram, 10); assert.equal(h[0].biayaPorsi, 200);
+  assert.equal(h[1].biayaPorsi, 150);
+  assert.equal(h[2].biayaPorsi, '');
+  assert.equal(h[0].totalMenu, 350); assert.equal(h[2].totalMenu, 350);
+  assert.match(h[0].catatanHarga, /1 bahan/);
+  assert.equal(h[3].totalMenu, 100); assert.equal(h[3].catatanHarga, '');
+  assert.equal(rows[0].biayaPorsi, undefined, 'baris asli tidak diubah');
+});
