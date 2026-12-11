@@ -37,3 +37,28 @@ test('nama bahan resep → nama master lewat alias (untuk harga)', () => {
   assert.equal(f('saos tomat jerigen'), null);            // alias menunjuk nama yang belum ada di master
   assert.equal(f('kecap inggris'), null);
 });
+
+const ctx = {
+  alias: { 'serei': 'serai', 'royco': 'Masako sapi', 'air': '-', 'cuka': 'Cuka makan' },
+  masterSet: new Set(['serai', 'masako sapi', 'cabe merah', 'telur', 'tempe', 'cuka makan']),
+  perGram: n => ({ serai: { perGram: 20, catatan: 'Rp20/g' }, 'cabe merah': { perGram: 60, catatan: 'Rp60/g' },
+    telur: { perGram: 2000 / 60, catatan: 'patokan' }, tempe: { perGram: 16, catatan: 'Rp16/g' } })[n.toLowerCase()] || { perGram: null, catatan: 'belum ada harga beli' },
+  beli: n => ({ 'masako sapi': { harga: 1000, satuan: 'bks' }, tempe: { harga: 4000, satuan: 'kg' } })[n.toLowerCase()],
+  patokan: n => ({ telur: { perGram: 2000 / 60, gram: 60, per: 'butir' } })[n.toLowerCase()],
+  gramKonversi: (n, u) => (n.toLowerCase() === 'tempe' && u === 'bks') ? 250 : null
+};
+
+test('baris resep: nama lewat alias & tanpa keterangan kurung → harga per gram', () => {
+  assert.equal(g.hargaBarisResep_('serei', ctx).kali, 20);
+  assert.equal(g.hargaBarisResep_('cabe merah (iris)', ctx).kali, 60);
+  assert.equal(g.hargaBarisResep_('air', ctx).abaikan, true);
+});
+
+test('baris resep bersatuan (pcs/bks): kolom gram = jumlah satuan, harga per satuan', () => {
+  const t = g.hargaBarisResep_('telur ( pcs )', ctx);             // patokan per butir
+  assert.equal(Math.round(t.kali), 2000); assert.match(t.catatan, /per pcs/);
+  assert.equal(g.hargaBarisResep_('royco ( bks )', ctx).kali, 1000); // harga beli per bks
+  assert.equal(g.hargaBarisResep_('tempe (bks )', ctx).kali, 16 * 250); // via konversi_takaran: 1 bks = 250 g
+  const x = g.hargaBarisResep_('cuka (btl)', ctx);
+  assert.equal(x.kali, null); assert.match(x.catatan, /btl/);
+});
