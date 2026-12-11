@@ -5016,16 +5016,19 @@ function cfFilter_(kelas, o, today){
   return false;
 }
 let CF_REOPEN_ = null;
-function tampilCfModal_(judul, rows, kolomNilai){
+// hariAcuan (yyyy-mm-dd, opsional): tampilkan kolom "Menunggu" = hari sejak tanggal kirim sampai hariAcuan (piutang)
+function tampilCfModal_(judul, rows, kolomNilai, hariAcuan){
   const body = document.getElementById('cf-modal-body');
   document.getElementById('cf-modal-title').textContent = judul;
   const th = 'style="text-align:left;padding:4px;border-bottom:1px solid var(--bdr);white-space:nowrap;"', thr = th.replace('left','right');
   const td = 'style="padding:4px;border-bottom:1px solid var(--bdr);"', tdr = 'style="padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;"';
   const r = v => Math.round(v).toLocaleString('id-ID');
+  const lama = o => Math.max(0, Math.floor((new Date(hariAcuan) - new Date(o.tgl)) / 86400000));
+  const tdLama = o => { const h = lama(o), w = h > 60 ? '#C0392B' : h > 30 ? '#E8600A' : 'inherit'; return `<td ${tdr}><span style="color:${w};font-weight:${h > 30 ? 700 : 400};">${h} hari</span></td>`; };
   body.innerHTML = rows.length ? `<div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;">
-    <tr><th ${th}>Order</th><th ${th}>Kirim</th><th ${th}>Pelanggan</th><th ${thr}>Total</th><th ${thr}>Dibayar</th><th ${thr}>Sisa</th><th ${th}></th></tr>
-    ${rows.map(o=>`<tr><td ${td}><a href="#" onclick="bukaDetailInfo_('${String(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;white-space:nowrap;">${o.no}</a></td><td ${td}>${fd(o.tgl)}</td><td ${td}>${o.cust||'—'}</td><td ${tdr}>${r(o.total)}</td><td ${tdr}>${r(o.bayar)}</td><td ${tdr}>${r(o.sisa)}</td><td ${td}><a href="#" onclick="cfEditBayar_('${String(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;white-space:nowrap;">✏️ Ubah</a></td></tr>`).join('')}
-    <tr style="font-weight:700;"><td ${td} colspan="3">${rows.length} order</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.total,0))}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.bayar,0))}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.sisa,0))}</td></tr>
+    <tr><th ${th}>Order</th><th ${th}>Kirim</th>${hariAcuan ? `<th ${thr} title="Hari sejak tanggal kirim">Menunggu</th>` : ''}<th ${th}>Pelanggan</th><th ${thr}>Total</th><th ${thr}>Dibayar</th><th ${thr}>Sisa</th><th ${th}></th></tr>
+    ${rows.map(o=>`<tr><td ${td}><a href="#" onclick="bukaDetailInfo_('${String(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;white-space:nowrap;">${o.no}</a></td><td ${td}>${fd(o.tgl)}</td>${hariAcuan ? tdLama(o) : ''}<td ${td}>${o.cust||'—'}</td><td ${tdr}>${r(o.total)}</td><td ${tdr}>${r(o.bayar)}</td><td ${tdr}>${r(o.sisa)}</td><td ${td}><a href="#" onclick="cfEditBayar_('${String(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;white-space:nowrap;">✏️ Ubah</a></td></tr>`).join('')}
+    <tr style="font-weight:700;"><td ${td} colspan="${hariAcuan ? 4 : 3}">${rows.length} order${hariAcuan && rows.length ? ` · rata-rata ${Math.round(rows.reduce((s,o)=>s+lama(o),0)/rows.length)} hari` : ''}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.total,0))}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.bayar,0))}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.sisa,0))}</td></tr>
   </table></div><div id="cf-edit"></div>` : '<div class="empty"><div class="eico">📭</div><p>Tidak ada order.</p></div>';
   document.getElementById('cf-modal').classList.remove('hide');
 }
@@ -5232,7 +5235,7 @@ function bukaHutPiutHari_(d){
     .sort((a,b)=>a.tgl<b.tgl?-1:1);
   const pt = (isT ? (CF_HT_.tagihan||[]) : j.orders.filter(o => o.tgl < d && o.sisa > 0)).slice().sort((a,b)=>a.tgl<b.tgl?-1:1);
   CF_REOPEN_ = () => bukaHutPiutHari_(d);
-  tampilCfModal_('📊 Hutang supplier & piutang — ' + fd(d) + (isT ? ' (hari ini)' : ''), pt);
+  tampilCfModal_('📊 Hutang supplier & piutang — ' + fd(d) + (isT ? ' (hari ini)' : ''), pt, null, d);
   const r = v => Math.round(v).toLocaleString('id-ID'), td = 'style="padding:4px;border-bottom:1px solid var(--bdr);"', tdr = 'style="padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;"';
   const per = {}; nota.forEach(n => { const k = n.supplier || '—'; (per[k] = per[k] || {nama:k, hutang:0, total:0, rows:[]}); per[k].total += n.total; if(n.status==='Hutang') per[k].hutang += n.total; per[k].rows.push(n); });
   const sup = Object.values(per).sort((a,b)=>(b.hutang-a.hutang)||(b.total-a.total)), tN = nota.filter(n=>n.status==='Hutang').reduce((t,n)=>t+n.total,0), tP = pt.reduce((t,o)=>t+o.sisa,0);
@@ -5266,7 +5269,7 @@ function bukaGajiTerutang_(){
 function bukaHutangTagihan_(jenis, bulan){
   const rows = (CF_HT_[jenis]||[]).filter(o=>!bulan || o.tgl.slice(0,7)===bulan).sort((a,b)=>a.tgl<b.tgl?-1:1);
   CF_REOPEN_ = () => bukaHutangTagihan_(jenis, bulan);
-  tampilCfModal_((jenis==='hutang'?'📥 Hutang (DP diterima)':'🧾 Piutang belum diterima') + (bulan?' — '+formatBulanLabel_(bulan):''), rows);
+  tampilCfModal_((jenis==='hutang'?'📥 Hutang (DP diterima)':'🧾 Piutang belum diterima') + (bulan?' — '+formatBulanLabel_(bulan):''), rows, null, jenis==='hutang' ? null : (CF_DATA_ && CF_DATA_.today));
 }
 
 // Ubah status pembayaran order dari pop up cashflow
