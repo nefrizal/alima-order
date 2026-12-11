@@ -8623,7 +8623,41 @@ async function loadKebutuhanBahanOtomatis(){
     renderKboTable();
   }catch(e){ wrap.innerHTML = `<div class="empty" style="padding:12px;"><p style="font-size:12px;">Gagal memuat: ${e.message}</p></div>`; }
 }
+// Kolom Satuan Belanja Otomatis: admin bisa klik utk ubah satuan bahan (mis. telur kg → butir). Backend: ubahSatuanBahan.
+const SAT_BERAT_KBO_ = ['kg','kilo','kilogram','liter','ltr','l','gram','g','gr','ml'];
+const KBO_SATUAN_EDIT_ = []; // [{nama, satuan}] — indeks dipakai onclick (hindari escape nama di atribut HTML)
+function satuanKboSel_(nama, satuan){
+  if(!(CURRENT_USER && CURRENT_USER.role === 'admin')) return satuan || '';
+  const i = KBO_SATUAN_EDIT_.push({ nama, satuan: satuan || '' }) - 1;
+  return `<span onclick="event.stopPropagation();ubahSatuanKbo(${i})" title="Klik untuk ubah satuan" style="cursor:pointer;text-decoration:underline;text-decoration-style:dotted;">${satuan || '—'} ✎</span>`;
+}
+async function ubahSatuanKbo(i){
+  const { nama, satuan: satuanLama } = KBO_SATUAN_EDIT_[i] || {};
+  if(!nama) return;
+  const satuan = (prompt(`Satuan baru untuk "${nama}" (sekarang: ${satuanLama||'-'})?\n(mis. kg, gram, liter, butir, bks, ikat, sisir)`, satuanLama) || '').trim();
+  if(!satuan || satuan.toLowerCase() === satuanLama.toLowerCase()) return;
+  let gram = '';
+  if(!SAT_BERAT_KBO_.includes(satuan.toLowerCase())){
+    gram = (prompt(`Berat 1 ${satuan} ${nama} dalam gram?\n(mis. telur 1 butir ≈ 60)`) || '').trim().replace(',','.');
+    if(!(Number(gram) > 0)){ toast('Berat per '+satuan+' wajib angka > 0.','err'); return; }
+  }
+  if(!confirm(`Ubah satuan "${nama}" dari ${satuanLama||'-'} ke ${satuan}${gram?` (1 ${satuan} = ${gram} g)`:''}?\n\nHarga & stok tersimpan bahan ini ikut dikonversi ke ${satuan}.`)) return;
+  showOvl('Mengubah satuan…');
+  try{
+    const qs = new URLSearchParams({action:'ubahSatuanBahan', nama, satuan, gram_per_satuan: gram}).toString();
+    const j = await gasFetch(APP.GAS_URL + '?' + qs + '&t=' + Date.now());
+    if(!j || !j.success) throw new Error(j?.message || 'Gagal.');
+    const d = j.dikonversi || {};
+    toast(j.tidak_dikonversi
+      ? `Satuan "${j.nama}" jadi ${j.satuan}. Harga/stok lama TIDAK dikonversi (berat ${j.satuan_lama||'satuan lama'} tidak diketahui) — cek manual.`
+      : `Satuan "${j.nama}" jadi ${j.satuan} ✓ (dikonversi: ${d.harga||0} harga, ${(d.stok_koreksi||0)+(d.stok_teori||0)} stok)`, j.tidak_dikonversi ? 'err' : 'ok');
+    if(typeof BAHAN_BAKU_DATA !== 'undefined') BAHAN_BAKU_DATA.forEach(b => { if(b.nama.toLowerCase() === j.nama.toLowerCase()) b.satuan_default = j.satuan; });
+    loadKebutuhanBahanOtomatis();
+  }catch(e){ toast('Gagal: '+e.message,'err'); }
+  finally{ hideOvl(); }
+}
 function renderKboTable(){
+  KBO_SATUAN_EDIT_.length = 0;
   const wrap = document.getElementById('kbo-table');
   if(!KBO_DATA.length){
     wrap.innerHTML = '<div class="empty" style="padding:12px;"><p style="font-size:12px;">Tidak ada kebutuhan bahan di rentang tanggal ini.</p></div>';
@@ -8641,7 +8675,7 @@ function renderKboTable(){
       <td style="padding:6px;white-space:nowrap;">${fd(r.tanggal)}</td>
       <td style="padding:6px;">${r.nama_bahan}</td>
       <td style="padding:6px;">${r.qty}</td>
-      <td style="padding:6px;">${r.satuan}</td>
+      <td style="padding:6px;">${satuanKboSel_(r.nama_bahan, r.satuan)}</td>
       <td style="padding:6px;"><input type="number" min="0" value="${r.harga||''}" placeholder="—" style="width:90px;padding:4px 6px;font-size:12px;" onchange="ubahHargaKbo(${i}, this.value)"></td>
       <td style="padding:6px;" id="kbo-jumlah-${i}">Rp ${(r.jumlah||0).toLocaleString('id-ID')}</td>
       <td style="padding:6px;color:var(--inks);" title="Otomatis, terkunci per bulan">${r.stok_teori ?? 0}</td>
@@ -8673,7 +8707,7 @@ function renderKboTable(){
       <td style="padding:6px;">${panah} Total</td>
       <td style="padding:6px;">${g.nama_bahan}</td>
       <td style="padding:6px;">${Math.round(qtyTotal*100)/100}</td>
-      <td style="padding:6px;">${g.satuan}</td>
+      <td style="padding:6px;">${satuanKboSel_(g.nama_bahan, g.satuan)}</td>
       <td style="padding:6px;color:var(--inks);font-weight:400;">—</td>
       <td style="padding:6px;">Rp ${jumlahTotal.toLocaleString('id-ID')}</td>
       <td style="padding:6px;color:var(--inks);" title="Stok Teori di tanggal awal rentang">${stokTeoriAwal}</td>
