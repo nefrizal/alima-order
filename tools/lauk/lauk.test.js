@@ -14,3 +14,8 @@ test('pencocokan nama: cabe merah terpisah dari cabe lain; telur ayam bukan ayam
   assert.equal(k('dendeng'), 'dendeng'); assert.equal(k('daging sapi'), 'daging');
   assert.equal(k('Santan kara'), 'santan'); assert.equal(k('minyak goreng'), 'minyak goreng');
 });
+
+test('konversi ayam dibeli: 1 kg = 10 potong (35 kg = 350), 1 karung = 114 potong', () => {
+  assert.equal(35 * vm.runInContext('GRUP_LAUK_MAP_', g)['ayam'].n, 350);
+  assert.equal(4 * vm.runInContext('AYAM_POTONG_PER_KARUNG_', g), 456);
+});
