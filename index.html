@@ -5331,9 +5331,10 @@ async function cfSimpanBayar_(){
       }catch(err){ gagal.push(e.no + ': ' + err.message); }
     }
     showOvl('Memuat ulang data…');
-    const k = await gasFetch(APP.GAS_URL + '?action=getCashflow&t=' + Date.now());
+    // paksa=1: tanpa ini server mengembalikan snapshot harian (beku s/d 13:00) → status lama yang tampil
+    const k = await gasFetch(APP.GAS_URL + '?action=getCashflow&paksa=1&t=' + Date.now());
     hideOvl();
-    if(k.success){ CF_DATA_ = k; renderCashflowChart_(); renderPiutang_(); renderHutangTagihan_(); }
+    if(k.success){ CF_DATA_ = k; gfCachePut_('cash', k); renderCashflowChart_(); renderPiutang_(); renderHutangTagihan_(); }
     if(ok) toast(`Status pembayaran ${ok} order diperbarui`,'ok');
     if(CF_REOPEN_) CF_REOPEN_();
     if(gagal.length) toast('Gagal menyimpan ' + gagal.length + ' order — ' + gagal.join('; '),'err');
