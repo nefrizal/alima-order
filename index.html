@@ -433,7 +433,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   </div>
 
   <div class="gf-sec" data-gf="gf_lauk">
-  <div class="stitle" style="margin-top:20px;">🍛 Lauk Utama Pilihan Pelanggan (Porsi per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['lauk'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· paling bawah = paling konsisten tiap bulan</span></div>
+  <div class="stitle" style="margin-top:20px;">🍛 Lauk Utama Pilihan Pelanggan (Porsi per Bulan) <button class="gf-rf" title="Refresh tabel ini" onclick="refreshGf_(['lauk'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· atas = paling banyak dipesan &amp; rutin tiap bulan</span></div>
   <div id="gf-laukpilih-chart"><div class="empty"><div class="eico">🍛</div><p>Memuat…</p></div></div>
   </div>
 
@@ -5643,61 +5643,43 @@ function laukFmt_(v, butir, sat){
   if(sat && sat !== 'g') return v.toLocaleString('id-ID',{maximumFractionDigits:1}) + ' ' + sat;
   return (v/1000).toLocaleString('id-ID',{maximumFractionDigits:1}) + ' kg';
 }
-// ── Lauk Utama pilihan pelanggan per bulan (porsi). Tumpukan dari bawah per BAHAN: daging → ayam → ikan → udang → sotong → telur → lainnya;
-//    di dalam satu bahan: menu yang muncul di paling banyak bulan dulu, lalu total porsi terbesar.
-//    Maks 12 menu teratas (menurut total porsi); sisanya digabung "Lainnya" di paling atas.
-const LAUK_PILIH_MAKS_ = 12;
-// Dicocokkan urut dari atas (yang pertama cocok dipakai): "Ayam Lada Hitam" = ayam; "Sapi Lada Hitam" / "Lada Hitam" = daging.
-const LAUK_GRUP_ = [
-  {k:'ayam',   label:'Ayam',     urut:1, re:/ayam/i,                         warna:['#E8600A','#F39C12','#F5B041','#C04E06','#FAD7A0']},
-  {k:'ikan',   label:'Ikan',     urut:2, re:/ikan|fil+et|dor(i|y)|kakap|nila|tuna|tongkol|kembung|lele|gurame|bandeng|patin|salmon/i, warna:['#1565C0','#42A5F5','#0D47A1','#90CAF9','#1E88E5']},
-  {k:'udang',  label:'Udang',    urut:3, re:/udang/i,                        warna:['#AD1457','#EC407A','#F48FB1']},
-  {k:'sotong', label:'Sotong',   urut:4, re:/sotong|cumi/i,                  warna:['#6A1B9A','#AB47BC','#CE93D8']},
-  {k:'telur',  label:'Telur',    urut:5, re:/telur|telor/i,                  warna:['#F9A825','#FDD835','#FFF176']},
-  {k:'daging', label:'Daging',   urut:0, re:/daging|sapi|rendang|dendeng|lada hitam|empal|semur|bistik|iga|kambing|teriyaki|bulgogi|rawon|gulai/i, warna:['#7B1E12','#A93226','#C0392B','#D98880','#5D4037']},
-  {k:'lain',   label:'Lainnya',  urut:6, re:/./,                             warna:['#1B7A4A','#00838F','#7CB342','#3949AB','#5D4037']}
-];
-function laukGrup_(nama){ return LAUK_GRUP_.find(g => g.re.test(nama)); }
+// ── Lauk Utama pilihan pelanggan: TABEL porsi per bulan.
+//    Urutan: menu yang ada (atau hampir ada) di setiap bulan dulu — muncul di ≥ N−1 dari N bulan — urut total porsi terbesar;
+//    lalu menu lainnya, urut total porsi terbesar.
 function renderLaukPilihan_(){
   const el = document.getElementById('gf-laukpilih-chart'); if(!el) return;
   const P = GF_LAUK_ && GF_LAUK_.laukPilihan;
   if(!P){ el.innerHTML = '<div class="empty"><div class="eico">🍛</div><p>Data belum ada — klik ↻ untuk memuat ulang.</p></div>'; return; }
   const bulanList = P.bulanList || [], d = P.data || {};
   if(!bulanList.length){ el.innerHTML = `<div class="empty"><div class="eico">🍛</div><p>${P.error ? 'Gagal: ' + P.error : 'Belum ada data lauk utama.'}</p></div>`; return; }
+  const N = bulanList.length, batas = Math.max(1, N - 1);
   const info = {};
   bulanList.forEach(b => Object.keys(d[b]||{}).forEach(k => { const x = info[k] || (info[k] = {k, tot:0, bln:0}); x.tot += d[b][k]; if(d[b][k] > 0) x.bln++; }));
-  const top = Object.values(info).sort((a,b) => b.tot - a.tot).slice(0, LAUK_PILIH_MAKS_);
-  const masuk = new Set(top.map(x => x.k));
-  top.forEach(x => { x.g = laukGrup_(x.k); });
-  top.sort((a,b) => a.g.urut - b.g.urut || b.bln - a.bln || b.tot - a.tot); // bawah = daging, ayam, ikan, …; dalam bahan: paling konsisten
-  const sisa = Object.values(info).filter(x => !masuk.has(x.k));
-  const nKe = {}; // warna: satu keluarga warna per bahan (daging merah-coklat, ayam oranye, ikan biru, …)
-  const seri = top.map(x => { const n = nKe[x.g.k] = (nKe[x.g.k] || 0) + 1; return {k:x.k, label:x.k, grup:x.g.label, bln:x.bln, tot:x.tot, warna:x.g.warna[(n-1) % x.g.warna.length]}; });
-  if(sisa.length) seri.push({k:'__lain', label:'Lainnya (' + sisa.length + ' menu)', bln:null, warna:'#C9BFB3', tot:sisa.reduce((t,x)=>t+x.tot,0)});
-  const nilai = (b,s) => s.k === '__lain' ? sisa.reduce((t,x)=>t+((d[b]||{})[x.k]||0),0) : ((d[b]||{})[s.k]||0);
-  const tot = b => seri.reduce((t,s)=>t+nilai(b,s),0);
-  const maxV = Math.max(1, ...bulanList.map(tot));
-  const NICE = [10,20,25,50,100,200,250,500,1000,2000,2500,5000,10000,20000,25000,50000];
-  const step = NICE.find(n => n*5 >= maxV) || Math.ceil(maxV/5/10000)*10000, numGrid = Math.max(1, Math.ceil(maxV/step)), topV = step*numGrid;
-  const barMaxH = 180, leftM = 44, barW = 46, groupW = 66, totalW = groupW*bulanList.length + leftM + 20, chartH = barMaxH + 50;
-  const fN = v => Math.round(v).toLocaleString('id-ID');
-  let grid = '', bars = '';
-  for(let g=0; g<=numGrid; g++){ const y = 20 + barMaxH - g*step/topV*barMaxH; grid += `<line x1="${leftM}" y1="${y}" x2="${totalW-10}" y2="${y}" stroke="#EDE3D8"/><text x="${leftM-6}" y="${y+3}" font-size="9" fill="#9C8672" text-anchor="end">${fN(g*step)}</text>`; }
-  bulanList.forEach((b,bi) => {
-    const x = leftM + 10 + bi*groupW, t = tot(b); let st = 0;
-    seri.forEach(s => {
-      const v = nilai(b,s); if(v <= 0) return;
-      const hg = v/topV*barMaxH, y = 20 + barMaxH - st - hg;
-      bars += `<rect x="${x}" y="${y}" width="${barW}" height="${hg}" fill="${s.warna}" rx="1"><title>${formatBulanLabel_(b)} · ${s.grup ? s.grup + ' · ' : ''}${s.label}: ${fN(v)} porsi (${Math.round(v/t*100)}%)</title></rect>`;
-      st += hg;
-    });
-    if(t > 0) bars += `<text x="${x+barW/2}" y="${20 + barMaxH - st - 4}" font-size="10" font-weight="700" fill="#5C4A35" text-anchor="middle">${fN(t)}</text>`;
-    bars += `<text x="${x+barW/2}" y="${barMaxH+38}" font-size="10" fill="#5C4A35" text-anchor="middle">${formatBulanLabel_(b)}</text>`;
-  });
-  const legend = seri.map((s,i) => (s.grup && (i === 0 || seri[i-1].grup !== s.grup) ? `<div style="width:100%;font-size:10px;font-weight:700;color:var(--inks);margin:6px 0 0;">${s.grup}</div>` : '') + `<div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--inkm);margin:3px 10px 3px 0;"><span style="width:10px;height:10px;border-radius:2px;background:${s.warna};display:inline-block;flex-shrink:0;"></span>${s.label}<span style="color:var(--inks);font-size:10px;">${s.bln !== null ? ' · ' + s.bln + '/' + bulanList.length + ' bln' : ''} · ${fN(s.tot)} porsi</span></div>`).join('');
-  el.innerHTML = `<div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:12px;box-shadow:var(--sh);"><svg width="${totalW}" height="${chartH}" viewBox="0 0 ${totalW} ${chartH}">${grid}${bars}</svg></div>
-    <div style="display:flex;flex-wrap:wrap;margin-top:10px;padding:0 4px;">${legend}</div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Kolom Lauk Utama di tab Orders (bukan Batal), jumlah porsi (Qty) per bulan tanggal kirim — termasuk order yang sudah masuk untuk tanggal ke depan. Urutan tumpukan dari bawah per bahan: daging (rendang, dendeng, lada hitam, …), ayam, ikan, udang, sotong, telur, lainnya; dalam satu bahan, menu yang muncul di paling banyak bulan (n/N bln) di bawah. Tampil ${LAUK_PILIH_MAKS_} menu dengan porsi terbanyak; sisanya digabung "Lainnya". Diperbarui harian jam 13:00 (↻ untuk paksa).</div>`;
+  const rows = Object.values(info);
+  rows.forEach(x => { x.rutin = x.bln >= batas; });
+  rows.sort((p,q) => (q.rutin - p.rutin) || q.tot - p.tot || p.k.localeCompare(q.k));
+  const fN = v => v ? Math.round(v).toLocaleString('id-ID') : '–';
+  const totB = b => rows.reduce((t,x) => t + ((d[b]||{})[x.k]||0), 0), totAll = rows.reduce((t,x) => t + x.tot, 0);
+  const th = 'padding:5px 6px;border-bottom:2px solid var(--bdr);white-space:nowrap;font-size:10px;color:var(--inks);', td = 'padding:4px 6px;border-bottom:1px solid var(--bdr);white-space:nowrap;';
+  const sticky = 'position:sticky;left:0;background:var(--card);z-index:1;';
+  let pisah = false;
+  const body = rows.map((x,i) => {
+    const garis = !x.rutin && !pisah && i > 0 ? (pisah = true) : false;
+    return `${garis ? `<tr><td colspan="${N + 3}" style="padding:6px 6px 3px;font-size:10px;font-weight:700;color:var(--inks);${sticky}">Menu lainnya (muncul &lt; ${batas} bulan)</td></tr>` : ''}
+    <tr><td style="${td}${sticky}text-align:right;color:var(--inks);">${i+1}</td><td style="${td}${sticky}left:28px;font-weight:${x.rutin ? 700 : 400};">${x.k}</td>
+    ${bulanList.map(b => { const v = (d[b]||{})[x.k]||0; return `<td style="${td}text-align:right;${v ? '' : 'color:#C9BFB3;'}">${fN(v)}</td>`; }).join('')}
+    <td style="${td}text-align:right;font-weight:700;">${fN(x.tot)}</td><td style="${td}text-align:center;color:${x.bln === N ? '#1B7A4A' : 'var(--inks)'};">${x.bln}/${N}</td></tr>`;
+  }).join('');
+  el.innerHTML = `<div style="overflow:auto;max-height:520px;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);box-shadow:var(--sh);">
+    <table style="border-collapse:separate;border-spacing:0;font-size:11px;width:100%;">
+      <thead><tr style="position:sticky;top:0;background:var(--card);z-index:2;">
+        <th style="${th}${sticky}text-align:right;width:22px;">#</th><th style="${th}${sticky}left:28px;text-align:left;">Lauk utama</th>
+        ${bulanList.map(b => `<th style="${th}text-align:right;">${formatBulanLabel_(b)}</th>`).join('')}
+        <th style="${th}text-align:right;">Total</th><th style="${th}text-align:center;">Bulan</th></tr></thead>
+      <tbody>${rows.length && rows[0].rutin ? `<tr><td colspan="${N + 3}" style="padding:6px 6px 3px;font-size:10px;font-weight:700;color:#1B7A4A;${sticky}">Ada (atau hampir ada) setiap bulan — muncul ≥ ${batas} dari ${N} bulan</td></tr>` : ''}${body}
+        <tr style="font-weight:700;"><td style="${td}${sticky}"></td><td style="${td}${sticky}left:28px;">Total porsi</td>${bulanList.map(b => `<td style="${td}text-align:right;">${fN(totB(b))}</td>`).join('')}<td style="${td}text-align:right;">${fN(totAll)}</td><td style="${td}"></td></tr>
+      </tbody></table></div>
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Porsi (Qty) dari kolom Lauk Utama tab Orders (bukan Batal), per bulan tanggal kirim — termasuk order yang sudah masuk untuk tanggal ke depan. Urutan: menu yang muncul di ≥ ${batas} dari ${N} bulan dulu (urut total porsi), lalu menu lainnya (urut total porsi). Diperbarui harian jam 13:00 (↻ untuk paksa).</div>`;
 }
 function renderGrafikLauk_(){
   const j = GF_LAUK_, el = document.getElementById('gf-lauk-chart'), sel = document.getElementById('gf-lauk-bulan');
