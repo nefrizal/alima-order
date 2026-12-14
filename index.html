@@ -442,6 +442,11 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-tambahpilih-chart"><div class="empty"><div class="eico">🥗</div><p>Memuat…</p></div></div>
   </div>
 
+  <div class="gf-sec" data-gf="gf_lauk">
+  <div class="stitle" style="margin-top:20px;">🥬 Sayur Pilihan Pelanggan (Porsi per Bulan) <button class="gf-rf" title="Refresh tabel ini" onclick="refreshGf_(['lauk'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· atas = paling banyak dipesan &amp; rutin tiap bulan</span></div>
+  <div id="gf-sayurpilih-chart"><div class="empty"><div class="eico">🥬</div><p>Memuat…</p></div></div>
+  </div>
+
   <div class="gf-sec" data-gf="gf_laba">
   <div class="stitle" style="margin-top:20px;">💰 Laba Kotor: Omset − Fixcost − Variable Cost (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
   <div id="gf-laba-chart"><div class="empty"><div class="eico">💰</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
@@ -5654,6 +5659,7 @@ function laukFmt_(v, butir, sat){
 function renderLaukPilihan_(){
   renderMenuPilihan_('gf-laukpilih-chart', GF_LAUK_ && GF_LAUK_.laukPilihan, 'Lauk utama', 'Lauk Utama', '🍛');
   renderMenuPilihan_('gf-tambahpilih-chart', GF_LAUK_ && GF_LAUK_.tambahanPilihan, 'Menu tambahan', 'Tambahan', '🥗');
+  renderMenuPilihan_('gf-sayurpilih-chart', GF_LAUK_ && GF_LAUK_.sayurPilihan, 'Sayur', 'Sayur', '🥬');
 }
 function renderMenuPilihan_(idEl, P, judulKolom, namaKolomSheet, ico){
   const el = document.getElementById(idEl); if(!el) return;
