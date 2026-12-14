@@ -4030,7 +4030,7 @@ async function loadGrafik(paksa, ambil){
       const d = new Date(j.lastUpdated);
       updEl.textContent = 'Data per: ' + d.toLocaleString('id-ID', {dateStyle:'medium', timeStyle:'short'}) + (lama ? ' · memperbarui…' : ' · klik ↻ untuk memperbarui');
     }
-    GF_JUAL_ = j; renderSalesGabung_(); renderGrafikBppSemua_();
+    GF_JUAL_ = j; renderSalesGabung_(); renderGrafikBppSemua_(); if(typeof CF_DATA_ !== 'undefined' && CF_DATA_ && CF_DATA_.orders) renderHutangTagihan_();
   };
   const lama = gfCacheGet_('jual');
   if(!paksa && !ambil && lama){ tampil(lama, false); return; } // ada cache → tampilkan saja, tanpa auto refresh
@@ -4716,27 +4716,31 @@ function renderGrafikSisa_(){
 // Bulan berjalan: omset s.d. hari ini & bahan baku yang sudah dieksekusi.
 let GF_LABA_ROWS_ = [];
 const BPP_ASUMSI_ = 0.70; // asumsi BPP (bahan baku) = 70% × omset utk bulan yang akan datang
-function renderGrafikLaba_(){
-  const el = document.getElementById('gf-laba-chart'); if(!el || !GF_JUAL_ || !GF_BELI_) return;
-  const fix = GF_BELI_.fixcost || {ada:false, items:[], total:0};
-  if(!fix.ada){ el.innerHTML = '<div class="empty"><div class="eico">💰</div><p>Tab "fixcost" belum terbaca. Pastikan nama tab <b>fixcost</b> (kolom Item & Nilai), lalu klik ↻.</p></div>'; return; }
+// Baris laba kotor per bulan (dipakai grafik Laba Kotor DAN kotak Aktiva di grafik Hutang, Piutang, Kas — angka bulan berjalan harus sama)
+function hitungLabaRows_(){
+  if(!GF_JUAL_ || !GF_BELI_) return null;
+  const fix = GF_BELI_.fixcost || {ada:false, items:[], total:0}; if(!fix.ada) return null;
   const tot = (j,b)=> Object.values((j.data||{})[b]||{}).reduce((s,v)=>s+(Number(v)||0),0);
   const bulanIni = (GF_BELI_.hariIniStr||'').slice(0,7);
-  const bulanList = (GF_JUAL_.bulanList||[]).filter(b=> tot(GF_JUAL_,b) > 0);
-  if(!bulanList.length){ el.innerHTML = '<div class="empty"><div class="eico">💰</div><p>Belum ada data penjualan.</p></div>'; return; }
-  const rows = bulanList.map(b=>{
+  return (GF_JUAL_.bulanList||[]).filter(b=> tot(GF_JUAL_,b) > 0).map(b=>{
     const berjalan = b === bulanIni && GF_JUAL_.salesEks && GF_JUAL_.salesEks[b] != null;
     const omset = berjalan ? Number(GF_JUAL_.salesEks[b])||0 : tot(GF_JUAL_,b);
     // bulan berjalan: SEMUA pengeluaran tercatat (tunai maupun hutang) s.d. hari ini; bulan lalu: seluruh bulan
     const per = berjalan && GF_BELI_.dataBppSd ? ((GF_BELI_.dataBppSd[b])||{}) : ((GF_BELI_.dataBpp||{})[b]||{});
-    const srcB = per;
     const masaDepan = b > bulanIni; // bulan yg akan datang: belum ada belanja → BPP diasumsikan 70% × omset
-    const bpp = masaDepan ? omset * BPP_ASUMSI_ : Object.keys(srcB).filter(k=>!NON_BPP_.includes(k)).reduce((t,k)=>t+(Number(srcB[k])||0),0);
+    const bpp = masaDepan ? omset * BPP_ASUMSI_ : Object.keys(per).filter(k=>!NON_BPP_.includes(k)).reduce((t,k)=>t+(Number(per[k])||0),0);
     const lain = ['Sales Cost','Expenses','Pajak','Peralatan'].map(k=>({k, v:Number(per[k])||0}));
     const gaji = omset * GAJI_PCT_;
     const variable = bpp + gaji + lain.reduce((t,x)=>t+x.v,0);
     return {b, berjalan:!!berjalan, masaDepan, omset, bpp, gaji, lain, variable, fix: fix.total, laba: omset - variable - fix.total};
   });
+}
+function renderGrafikLaba_(){
+  const el = document.getElementById('gf-laba-chart'); if(!el || !GF_JUAL_ || !GF_BELI_) return;
+  const fix = GF_BELI_.fixcost || {ada:false, items:[], total:0};
+  if(!fix.ada){ el.innerHTML = '<div class="empty"><div class="eico">💰</div><p>Tab "fixcost" belum terbaca. Pastikan nama tab <b>fixcost</b> (kolom Item & Nilai), lalu klik ↻.</p></div>'; return; }
+  const rows = hitungLabaRows_() || [];
+  if(!rows.length){ el.innerHTML = '<div class="empty"><div class="eico">💰</div><p>Belum ada data penjualan.</p></div>'; return; }
   GF_LABA_ROWS_ = rows;
   const maxPos = Math.max(0, ...rows.map(r=>r.laba)), maxNeg = Math.max(0, ...rows.map(r=>-r.laba));
   const step = 10000000;
@@ -4970,13 +4974,16 @@ function renderHutangTagihan_(){
   const tDP = tH - gaji - tNota;
   // Perkiraan laba kotor = 30% × order BULAN BERJALAN yang belum dieksekusi (tanggal kirim ≥ hari ini)
   const belumEks = j.orders.filter(o => !o.selesai && o.tgl.slice(0,7) === bIni);
-  const tBelum = sum(belumEks, o=>o.total), tLaba = tBelum * LABA_KOTOR_PCT_;
+  const tBelum = sum(belumEks, o=>o.total);
+  // Laba kotor bulan berjalan = angka grafik Laba Kotor (Omset − Fixcost − Variable cost, s.d. hari ini); cadangan bila data penjualan/pengeluaran/fixcost belum termuat: 15% × order belum dieksekusi
+  const labaRow = (hitungLabaRows_() || []).find(r => r.b === bIni);
+  const tLaba = labaRow ? labaRow.laba : tBelum * LABA_KOTOR_PCT_;
   // Kotak ringkas: Pasiva (DP + gaji + supplier) & Aktiva (kas bank + kas tunai + piutang + perkiraan laba kotor bulan berjalan) — posisi HARI INI
   const kasH = (j.kas || {})[j.today], kBk = kasH ? (Number(kasH.bank)||0) : 0, kTn = kasH ? (Number(kasH.tunai)||0) : 0, tA = kBk + kTn + tT + tLaba;
   const rinci_ = rows => rows.map(([l,v,w]) => `<div style="display:flex;justify-content:space-between;gap:6px;font-size:10px;color:var(--inks);"><span><span style="color:${w};">■</span> ${l}</span><span>${v}</span></div>`).join('');
   const ringkas = `<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
     <div onclick="bukaHutangTagihan_('hutang','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Pasiva</div><div style="font-size:15px;font-weight:700;color:#1D6FA5;margin-bottom:3px;">${cfRp_(tH)}</div>${rinci_([['DP',cfRp_(tDP),'#1D6FA5'],['Gaji',cfRp_(gaji),'#7FB5DB'],['Supplier',cfRp_(tNota),'#E08A00']])}</div>
-    <div onclick="bukaHutangTagihan_('tagihan','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Aktiva</div><div style="font-size:15px;font-weight:700;color:#2E7D32;margin-bottom:3px;">${cfRp_(tA)}</div>${rinci_([['Kas bank',kasH?cfRp_(kBk):'belum diisi',SALDO_WARNA_.bank],['Kas tunai',kasH?cfRp_(kTn):'belum diisi',SALDO_WARNA_.tunai],['Piutang (' + tagihan.length + ' order)',cfRp_(tT),'#C0392B'],['Laba kotor bln berjalan',cfRp_(tLaba),'#2E7D32']])}</div></div>`;
+    <div onclick="bukaHutangTagihan_('tagihan','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Aktiva</div><div style="font-size:15px;font-weight:700;color:#2E7D32;margin-bottom:3px;">${cfRp_(tA)}</div>${rinci_([['Kas bank',kasH?cfRp_(kBk):'belum diisi',SALDO_WARNA_.bank],['Kas tunai',kasH?cfRp_(kTn):'belum diisi',SALDO_WARNA_.tunai],['Piutang (' + tagihan.length + ' order)',cfRp_(tT),'#C0392B'],[labaRow ? 'Laba kotor bln berjalan' : 'Laba kotor bln berjalan (perkiraan 15%)',cfRp_(tLaba),'#2E7D32']])}</div></div>`;
   if(tH<=0 && tT<=0){ el.innerHTML = ringkas + '<div class="empty"><div class="eico">✅</div><p>Tidak ada hutang maupun piutang.</p></div>'; return; }
   CF_HT_.belumEks = belumEks;
   CF_HT_.today = j.today;
@@ -4989,7 +4996,7 @@ function renderHutangTagihan_(){
   const effGaji = b => { const om = omsetBln(b), gb = (GF_BELI_ && GF_BELI_.dataBpp && GF_BELI_.dataBpp[b]) ? (Number(GF_BELI_.dataBpp[b]['Gaji'])||0) : 0; return om > 0 ? (GAJI_PCT_ - gb/om) : GAJI_PCT_; }; // gaji dibayar dianggap merata sepanjang omset bulan itu
   const KAS = j.kas || {};
   const seri = hari.map(d => {
-    if(d === j.today) return { d, dp:tDP, gj:gaji, nt:tNota, pt:tT, lb:tLaba };
+    if(d === j.today) return { d, dp:tDP, gj:gaji, nt:tNota, pt:tT, lb:Math.max(0, tLaba) };
     return {
       d,
       dp: sum(j.orders.filter(o => o.tgl >= d && o.bayar > 0), o=>o.bayar),
@@ -5039,7 +5046,7 @@ function renderHutangTagihan_(){
   el.innerHTML = ringkas + `<div style="font-size:11px;margin-bottom:4px;"><span style="color:#1D6FA5;">■</span> DP &nbsp;<span style="color:#7FB5DB;">■</span> gaji terutang &nbsp;<span style="color:#E08A00;">■</span> supplier &nbsp;<span style="color:#C0392B;">■</span> piutang &nbsp;<span style="color:${SALDO_WARNA_.bank};">■</span> kas (bank + tunai) &nbsp;<span style="color:#2E7D32;">■</span> perkiraan laba kotor &nbsp;<span style="color:#7E57C2;">━●</span> (piutang + kas + laba) ÷ hutang, % &nbsp;<span style="color:var(--inks);">· klik batang kanan = isi kas</span></div>
     <div id="cf-hut-scroll" style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:12px;"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg></div>
     ${tren ? `<div style="font-size:12px;margin-top:6px;">Kemampuan bayar 15 hari terakhir: <b>${tren}</b> (${rAwal.toLocaleString('id-ID',{maximumFractionDigits:0})}% → ${rAkhir.toLocaleString('id-ID',{maximumFractionDigits:0})}%). Di atas 100% = piutang + kas + perkiraan laba cukup menutup hutang.</div>` : ''}
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;">15 hari berjalan (hari ini di sisi kanan). Per tanggal: batang kiri = Hutang (DP acara yang belum dieksekusi + gaji terutang + nota supplier berstatus Hutang); batang kanan = Piutang (sisa bayar acara yang sudah lewat) + Kas = bank + tunai (diisi finance/admin: klik batang kanan) + perkiraan laba kotor (${Math.round(LABA_KOTOR_PCT_*100)}% × order bulan yang sama yang belum dieksekusi). Garis = (Piutang + kas + perkiraan laba) ÷ Hutang × 100%, sumbu kanan. Titik tanggal sebelum hari ini direkonstruksi dari data order sekarang (pembayaran yang sudah lunas tidak punya jejak tanggal, jadi piutang hari lampau cenderung terhitung lebih kecil); titik hari ini = angka kartu di atas. Klik kartu untuk rincian.</div>`;
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">15 hari berjalan (hari ini di sisi kanan). Per tanggal: batang kiri = Hutang (DP acara yang belum dieksekusi + gaji terutang + nota supplier berstatus Hutang); batang kanan = Piutang (sisa bayar acara yang sudah lewat) + Kas = bank + tunai (diisi finance/admin: klik batang kanan) + perkiraan laba kotor (hari ini = laba kotor bulan berjalan dari grafik Laba Kotor: omset − fixcost − variable cost s.d. hari ini; tanggal sebelumnya = ${Math.round(LABA_KOTOR_PCT_*100)}% × order bulan yang sama yang belum dieksekusi). Garis = (Piutang + kas + perkiraan laba) ÷ Hutang × 100%, sumbu kanan. Titik tanggal sebelum hari ini direkonstruksi dari data order sekarang (pembayaran yang sudah lunas tidak punya jejak tanggal, jadi piutang hari lampau cenderung terhitung lebih kecil); titik hari ini = angka kartu di atas. Klik kartu untuk rincian.</div>`;
   // tampilan awal: geser ke kanan supaya tanggal terakhir (hari ini) terlihat
   const sc = document.getElementById('cf-hut-scroll');
   if(sc){ const geser = () => { sc.scrollLeft = sc.scrollWidth; }; geser(); requestAnimationFrame(geser); setTimeout(geser, 300); }
