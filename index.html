@@ -4967,14 +4967,17 @@ function renderHutangTagihan_(){
   if(gaji>0) (per[bIni]=per[bIni]||{h:0,g:0,t:0}).g += gaji;
   tagihan.forEach(o=>{ const b=o.tgl.slice(0,7); (per[b]=per[b]||{h:0,g:0,t:0}).t += o.sisa; });
   const bl = Object.keys(per).sort();
-  const ringkas = `<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-    <div onclick="bukaHutangTagihan_('hutang','')" style="cursor:pointer;flex:1;min-width:130px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Total Hutang (DP + gaji)</div><div style="font-size:15px;font-weight:700;color:#1D6FA5;">${cfRp_(tH)}</div><div style="font-size:10px;color:var(--inks);">DP ${cfRp_(tH-gaji-tNota)} · gaji ${cfRp_(gaji)} · supplier ${cfRp_(tNota)}</div></div>
-    <div onclick="bukaHutangTagihan_('tagihan','')" style="cursor:pointer;flex:1;min-width:130px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Total Piutang (belum diterima)</div><div style="font-size:15px;font-weight:700;color:#C0392B;">${cfRp_(tT)}</div><div style="font-size:10px;color:var(--inks);">${tagihan.length} order</div></div></div>`;
   const tDP = tH - gaji - tNota;
-  if(tH<=0 && tT<=0){ el.innerHTML = ringkas + '<div class="empty"><div class="eico">✅</div><p>Tidak ada hutang maupun piutang.</p></div>'; return; }
   // Perkiraan laba kotor = 30% × order BULAN BERJALAN yang belum dieksekusi (tanggal kirim ≥ hari ini)
   const belumEks = j.orders.filter(o => !o.selesai && o.tgl.slice(0,7) === bIni);
   const tBelum = sum(belumEks, o=>o.total), tLaba = tBelum * LABA_KOTOR_PCT_;
+  // Kotak ringkas: Pasiva (DP + gaji + supplier) & Aktiva (kas bank + kas tunai + piutang + perkiraan laba kotor bulan berjalan) — posisi HARI INI
+  const kasH = (j.kas || {})[j.today], kBk = kasH ? (Number(kasH.bank)||0) : 0, kTn = kasH ? (Number(kasH.tunai)||0) : 0, tA = kBk + kTn + tT + tLaba;
+  const rinci_ = rows => rows.map(([l,v,w]) => `<div style="display:flex;justify-content:space-between;gap:6px;font-size:10px;color:var(--inks);"><span><span style="color:${w};">■</span> ${l}</span><span>${v}</span></div>`).join('');
+  const ringkas = `<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+    <div onclick="bukaHutangTagihan_('hutang','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Pasiva</div><div style="font-size:15px;font-weight:700;color:#1D6FA5;margin-bottom:3px;">${cfRp_(tH)}</div>${rinci_([['DP',cfRp_(tDP),'#1D6FA5'],['Gaji',cfRp_(gaji),'#7FB5DB'],['Supplier',cfRp_(tNota),'#E08A00']])}</div>
+    <div onclick="bukaHutangTagihan_('tagihan','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Aktiva</div><div style="font-size:15px;font-weight:700;color:#2E7D32;margin-bottom:3px;">${cfRp_(tA)}</div>${rinci_([['Kas bank',kasH?cfRp_(kBk):'belum diisi',SALDO_WARNA_.bank],['Kas tunai',kasH?cfRp_(kTn):'belum diisi',SALDO_WARNA_.tunai],['Piutang (' + tagihan.length + ' order)',cfRp_(tT),'#C0392B'],['Laba kotor bln berjalan',cfRp_(tLaba),'#2E7D32']])}</div></div>`;
+  if(tH<=0 && tT<=0){ el.innerHTML = ringkas + '<div class="empty"><div class="eico">✅</div><p>Tidak ada hutang maupun piutang.</p></div>'; return; }
   CF_HT_.belumEks = belumEks;
   CF_HT_.today = j.today;
   // ── Grafik HARIAN 15 hari berjalan: bar Hutang (DP + gaji + supplier) vs bar Piutang + Perkiraan laba (sumbu kiri, juta Rp) + garis % = (Piutang + laba) ÷ Hutang (sumbu kanan).
