@@ -5027,8 +5027,9 @@ function tampilCfModal_(judul, rows, kolomNilai, hariAcuan){
   const lama = o => Math.max(0, Math.floor((new Date(hariAcuan) - new Date(o.tgl)) / 86400000));
   if (hariAcuan) rows = rows.slice().sort((p, q) => lama(q) - lama(p) || (q.sisa || 0) - (p.sisa || 0)); // paling lama menunggu dulu
   const tdLama = o => { const h = lama(o), w = h > 60 ? '#C0392B' : h > 30 ? '#E8600A' : 'inherit'; return `<td ${tdr}><span style="color:${w};font-weight:${h > 30 ? 700 : 400};">${h} hari</span></td>`; };
+  CF_EDIT_ = []; CF_MODAL_ROWS_ = rows;
   body.innerHTML = rows.length ? `<div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;">
-    <tr><th ${th}>Order</th><th ${th}>Kirim</th>${hariAcuan ? `<th ${thr} title="Hari sejak tanggal kirim">Menunggu</th>` : ''}<th ${th}>Pelanggan</th><th ${thr}>Total</th><th ${thr}>Dibayar</th><th ${thr}>Sisa</th><th ${th}></th></tr>
+    <tr><th ${th}>Order</th><th ${th}>Kirim</th>${hariAcuan ? `<th ${thr} title="Hari sejak tanggal kirim">Menunggu</th>` : ''}<th ${th}>Pelanggan</th><th ${thr}>Total</th><th ${thr}>Dibayar</th><th ${thr}>Sisa</th><th ${th}><a href="#" onclick="cfEditSemua_();return false;" title="Masukkan semua order di daftar ini ke form ubah" style="color:var(--blu);text-decoration:underline;font-weight:400;">✏️ Ubah semua</a></th></tr>
     ${rows.map(o=>`<tr><td ${td}><a href="#" onclick="bukaDetailInfo_('${String(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;white-space:nowrap;">${o.no}</a></td><td ${td}>${fd(o.tgl)}</td>${hariAcuan ? tdLama(o) : ''}<td ${td}>${o.cust||'—'}</td><td ${tdr}>${r(o.total)}</td><td ${tdr}>${r(o.bayar)}</td><td ${tdr}>${r(o.sisa)}</td><td ${td}><a href="#" onclick="cfEditBayar_('${String(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;white-space:nowrap;">✏️ Ubah</a></td></tr>`).join('')}
     <tr style="font-weight:700;"><td ${td} colspan="${hariAcuan ? 4 : 3}">${rows.length} order${hariAcuan && rows.length ? ` · rata-rata ${Math.round(rows.reduce((s,o)=>s+lama(o),0)/rows.length)} hari` : ''}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.total,0))}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.bayar,0))}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.sisa,0))}</td></tr>
   </table></div><div id="cf-edit"></div>` : '<div class="empty"><div class="eico">📭</div><p>Tidak ada order.</p></div>';
@@ -5274,39 +5275,68 @@ function bukaHutangTagihan_(jenis, bulan){
   tampilCfModal_((jenis==='hutang'?'📥 Hutang (DP diterima)':'🧾 Piutang belum diterima') + (bulan?' — '+formatBulanLabel_(bulan):''), rows, null, jenis==='hutang' ? null : (CF_DATA_ && CF_DATA_.today));
 }
 
-// Ubah status pembayaran order dari pop up cashflow
-function cfEditBayar_(no){
-  const o = CF_DATA_.orders.find(x => String(x.no) === String(no)); if(!o) return;
-  const st0 = /lunas/i.test(o.status_bayar||'') ? 'Lunas' : (['DP','Invoice','COD'].includes(o.status_bayar) ? o.status_bayar : (o.bayar>0 ? 'DP' : 'Invoice'));
-  const selesai = o.status === 'Selesai';
-  document.getElementById('cf-edit').innerHTML = `<div style="margin-top:10px;padding:10px;border:1px solid var(--bdr);border-radius:8px;background:var(--card);">
-    <div style="font-weight:700;font-size:12px;margin-bottom:6px;">✏️ Status pembayaran — ${o.no} · total Rp ${Math.round(o.total).toLocaleString('id-ID')}</div>
-    <div style="font-size:10px;color:var(--inks);margin-bottom:6px;">Lunas = status order Selesai (otomatis ikut berubah${selesai ? '; jika Anda pilih selain Lunas, status order kembali ke Proses' : ''}).</div>
-    <div class="g2"><div class="fld"><label>Status</label><select id="cf-e-st" onchange="cfEditChg_(${o.total})">
-      ${['Invoice','DP','Lunas','COD'].map(x=>`<option value="${x}" ${x===st0?'selected':''}>${x}</option>`).join('')}</select></div>
-    <div class="fld"><label>Jumlah Bayar (Rp)</label><input id="cf-e-bayar" type="number" min="0" value="${Math.round(st0==='Lunas'?o.total:o.bayar)}"></div></div>
-    <div style="display:flex;gap:6px;margin-top:8px;"><button class="bsub" style="flex:1;" onclick="cfSimpanBayar_('${String(o.no).replace(/'/g,"\\'")}')">💾 Simpan</button>
-    <button class="bsub" style="flex:1;background:var(--card);color:var(--ink);border:1px solid var(--bdr);" onclick="document.getElementById('cf-edit').innerHTML=''">Batal</button></div></div>`;
-  cfEditChg_(o.total, true);
-  document.getElementById('cf-edit').scrollIntoView({behavior:'smooth',block:'nearest'});
+// Ubah status pembayaran order dari pop up cashflow — bisa beberapa order sekaligus:
+// klik "✏️ Ubah" di tiap baris (atau "Ubah semua") → order masuk daftar edit → sekali 💾 Simpan.
+let CF_EDIT_ = [], CF_MODAL_ROWS_ = [];
+function cfStatusAwal_(o){ return /lunas/i.test(o.status_bayar||'') ? 'Lunas' : (['DP','Invoice','COD'].includes(o.status_bayar) ? o.status_bayar : (o.bayar>0 ? 'DP' : 'Invoice')); }
+function cfEditTambah_(no){
+  if(CF_EDIT_.some(e => String(e.no) === String(no))) return false;
+  const o = CF_DATA_.orders.find(x => String(x.no) === String(no)); if(!o) return false;
+  const st = cfStatusAwal_(o);
+  CF_EDIT_.push({ no:o.no, total:o.total, selesai:o.status==='Selesai', st, bayar:Math.round(st==='Lunas'?o.total:o.bayar) });
+  return true;
 }
-function cfEditChg_(total, awal){
-  const st = document.getElementById('cf-e-st').value, b = document.getElementById('cf-e-bayar');
-  if(st==='Lunas'){ b.value = Math.round(total); b.disabled = true; }
-  else { b.disabled = false; if(!awal && (st==='DP')) b.value = Math.round(total*0.5); if(!awal && (st==='Invoice'||st==='COD')) b.value = 0; }
+function cfEditBayar_(no){ cfEditTambah_(no); cfEditRender_(); }
+function cfEditSemua_(){ (CF_MODAL_ROWS_||[]).forEach(o => cfEditTambah_(o.no)); cfEditRender_(); }
+function cfEditRender_(){
+  const el = document.getElementById('cf-edit'); if(!el) return;
+  if(!CF_EDIT_.length){ el.innerHTML = ''; return; }
+  const opsi = st => ['Invoice','DP','Lunas','COD'].map(x=>`<option value="${x}" ${x===st?'selected':''}>${x}</option>`).join('');
+  const td = 'style="padding:3px 4px;border-bottom:1px solid var(--bdr);"';
+  el.innerHTML = `<div style="margin-top:10px;padding:10px;border:1px solid var(--bdr);border-radius:8px;background:var(--card);">
+    <div style="font-weight:700;font-size:12px;margin-bottom:6px;">✏️ Status pembayaran — ${CF_EDIT_.length} order</div>
+    <div style="font-size:10px;color:var(--inks);margin-bottom:6px;">Lunas = status order Selesai (otomatis ikut berubah; order Selesai yang diganti selain Lunas kembali ke Proses). Klik "✏️ Ubah" di baris lain untuk menambah order.</div>
+    <div style="display:flex;gap:6px;align-items:center;font-size:11px;margin-bottom:6px;">Set semua: <select onchange="if(this.value){cfEditSetSemua_(this.value);this.value='';}" style="font-size:11px;padding:3px;"><option value="">— pilih —</option>${opsi('')}</select></div>
+    <div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;">
+      <tr><th style="text-align:left;padding:3px 4px;">Order</th><th style="text-align:right;padding:3px 4px;">Total</th><th style="text-align:left;padding:3px 4px;">Status</th><th style="text-align:left;padding:3px 4px;">Jumlah Bayar (Rp)</th><th></th></tr>
+      ${CF_EDIT_.map((e,i)=>`<tr><td ${td}>${e.no}</td><td style="padding:3px 4px;border-bottom:1px solid var(--bdr);text-align:right;">${Math.round(e.total).toLocaleString('id-ID')}</td>
+        <td ${td}><select onchange="cfEditChg_(${i},this.value)" style="font-size:11px;padding:3px;">${opsi(e.st)}</select></td>
+        <td ${td}><input type="number" min="0" value="${e.bayar}" ${e.st==='Lunas'?'disabled':''} onchange="CF_EDIT_[${i}].bayar=this.value" style="width:110px;font-size:11px;padding:3px;"></td>
+        <td ${td}><a href="#" onclick="CF_EDIT_.splice(${i},1);cfEditRender_();return false;" title="Keluarkan dari daftar" style="color:#C0392B;text-decoration:none;">✕</a></td></tr>`).join('')}
+    </table></div>
+    <div style="display:flex;gap:6px;margin-top:8px;"><button class="bsub" style="flex:1;" onclick="cfSimpanBayar_()">💾 Simpan ${CF_EDIT_.length} order</button>
+    <button class="bsub" style="flex:1;background:var(--card);color:var(--ink);border:1px solid var(--bdr);" onclick="CF_EDIT_=[];cfEditRender_()">Batal</button></div></div>`;
+  el.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
-async function cfSimpanBayar_(no){
-  const st = document.getElementById('cf-e-st').value, bayar = document.getElementById('cf-e-bayar').value || 0;
+function cfEditNilai_(e, st){
+  e.st = st;
+  if(st==='Lunas') e.bayar = Math.round(e.total);
+  else if(st==='DP') e.bayar = Math.round(e.total*0.5);
+  else e.bayar = 0;
+}
+function cfEditChg_(i, st){ cfEditNilai_(CF_EDIT_[i], st); cfEditRender_(); }
+function cfEditSetSemua_(st){ CF_EDIT_.forEach(e => cfEditNilai_(e, st)); cfEditRender_(); }
+async function cfSimpanBayar_(){
+  const daftar = CF_EDIT_.slice(); if(!daftar.length) return;
+  const gagal = []; let ok = 0;
   try{
-    showOvl('Menyimpan…');
-    const qs = new URLSearchParams({action:'setPembayaranOrder', no, status:st, bayar}).toString();
-    const j = await gasFetch(APP.GAS_URL + '?' + qs + '&t=' + Date.now());
-    if(!j.success) throw new Error(j.message);
+    for(let i=0;i<daftar.length;i++){
+      const e = daftar[i];
+      showOvl(`Menyimpan ${i+1}/${daftar.length}…`);
+      try{
+        const qs = new URLSearchParams({action:'setPembayaranOrder', no:e.no, status:e.st, bayar:e.bayar||0}).toString();
+        const j = await gasFetch(APP.GAS_URL + '?' + qs + '&t=' + Date.now());
+        if(!j.success) throw new Error(j.message);
+        ok++;
+      }catch(err){ gagal.push(e.no + ': ' + err.message); }
+    }
+    showOvl('Memuat ulang data…');
     const k = await gasFetch(APP.GAS_URL + '?action=getCashflow&t=' + Date.now());
     hideOvl();
     if(k.success){ CF_DATA_ = k; renderCashflowChart_(); renderPiutang_(); renderHutangTagihan_(); }
-    toast('Status pembayaran ' + no + ' diperbarui: ' + st,'ok');
+    if(ok) toast(`Status pembayaran ${ok} order diperbarui`,'ok');
     if(CF_REOPEN_) CF_REOPEN_();
+    if(gagal.length) toast('Gagal menyimpan ' + gagal.length + ' order — ' + gagal.join('; '),'err');
   }catch(e){ try{ hideOvl(); }catch(_){} toast('Gagal menyimpan: ' + e.message,'err'); }
 }
 function bukaCfAging_(i){ const g = CF_GRUP_[i]; CF_REOPEN_ = () => bukaCfAging_(i); tampilCfModal_('🧾 Piutang ' + g.label, CF_PT_.filter(g.f).sort((a,b)=>a.tgl<b.tgl?-1:1)); }
