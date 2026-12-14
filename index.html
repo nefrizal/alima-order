@@ -3999,6 +3999,7 @@ function gfMuatGrup_(grup){
 // ambil=false (buka tab) → tampilkan cache saja; ambil=true (tombol "↻ Refresh Grafik") → ambil dari server
 function loadGrafikSemua_(ambil){
   GF_AMBIL_ = !!ambil;
+  SALES_SCROLL_SUDAH_ = false; // buka tab / Refresh Grafik: grafik Sales kembali ke tampilan awal (bulan berjalan + 7 hari mulai hari ini)
   terapkanAksesGrafik_();
   GF_SUDAH_ = {};
   if(GF_OBS_){ GF_OBS_.disconnect(); GF_OBS_ = null; }
@@ -4016,7 +4017,7 @@ function loadGrafikSemua_(ambil){
 const GF_LOADER_ = { jual: p => loadGrafik(p), beli: p => loadGrafikPengeluaran(p), cash: p => loadCashflow_(p), lauk: p => loadGrafikLauk(p), harian: () => loadGrafikHarian(true) };
 async function refreshGf_(sumber, btn){
   if(btn){ if(btn.disabled) return; btn.disabled = true; btn.classList.add('spin'); }
-  if(sumber.indexOf('jual') >= 0) SALES_SCROLL_SUDAH_ = false; // ↻ grafik Sales: kembali ke posisi tengah
+  if(sumber.indexOf('jual') >= 0) SALES_SCROLL_SUDAH_ = false; // ↻ grafik Sales: kembali ke tampilan awal (bulan berjalan + 7 hari mulai hari ini)
   try{ for(const k of sumber){ await GF_LOADER_[k](true); } }
   catch(e){ console.warn(e); }
   finally{ if(btn){ btn.disabled = false; btn.classList.remove('spin'); } }
@@ -5689,92 +5690,123 @@ function renderSalesGabung_(){
   const numGrid = bulanList.length ? topM/stepM : 4;
   const NICE = [50000,100000,200000,250000,500000,1000000,2000000,2500000,5000000,10000000,20000000,25000000,50000000];
   const rawH = maxH/numGrid, stepH = NICE.find(n => n >= rawH) || Math.ceil(rawH/25000000)*25000000, topH = stepH*numGrid;
-  const barMaxH = 160, leftM = 54, mW = 66, mBar = 46, hW = 30, hBar = 22;
-  const xM0 = leftM + 10, gap = (bulanList.length && hariList.length) ? 30 : 0;
-  const xH0 = xM0 + bulanList.length*mW + gap, xEnd = xH0 + hariList.length*hW;
-  const rightM = hariList.length ? 48 : 0, totalW = xEnd + rightM + 10, chartH = barMaxH + 50;
+  // ── Tata letak: [sumbu kiri tetap] [panel BULANAN, scroll] ┆ [panel HARIAN, scroll] [sumbu kanan tetap].
+  // Sumbu Y di luar panel scroll → label nilai tidak ikut terpotong saat digeser.
+  // Panel harian selebar tepat 7 hari (hari ini s.d. +6); sisa lebar untuk panel bulanan (±1 bulan di HP 400px).
+  const barMaxH = 160, chartH = barMaxH + 50, mW = 66, mBar = 46;
   const yv = (v, top) => barMaxH - (v/top)*barMaxH + 20;
-  let grid = '';
+  const adaM = bulanList.length > 0, adaH = hariList.length > 0;
+  const aL = adaM ? 40 : 0, aR = adaH ? 40 : 0, sep = (adaM && adaH) ? 9 : 0;
+  const lebarEl = el.clientWidth || Math.max(300, (window.innerWidth || 400) - 32); // tab tersembunyi → perkiraan; dirender ulang saat tampil
+  const dalam = lebarEl - 2 - 16; // border + padding kotak
+  const sisaPanel = dalam - aL - aR - sep;
+  const hW = adaH ? Math.max(24, Math.min(adaM ? 34 : 56, Math.floor((sisaPanel - (adaM ? mW : 0)) / 7))) : 0;
+  const hBar = Math.max(14, hW - 8);
+  const lebarH = adaH ? Math.min(7, hariList.length) * hW : 0;
+  const lebarM = adaM ? Math.max(50, sisaPanel - lebarH) : 0;
+  const svgMW = bulanList.length*mW, svgHW = hariList.length*hW;
+  const garis = w => { let s = ''; for(let g=0; g<=numGrid; g++){ const y = yv(g, numGrid); s += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#EDE3D8" stroke-width="1"/>`; } return s; };
+  let sumbuL = '', sumbuR = '';
   for(let g=0; g<=numGrid; g++){
     const y = yv(g, numGrid);
-    grid += `<line x1="${leftM}" y1="${y}" x2="${xEnd + (hariList.length ? 6 : 0)}" y2="${y}" stroke="#EDE3D8" stroke-width="1"/>`;
-    if(bulanList.length) grid += `<text x="${leftM-6}" y="${y+3}" font-size="9" fill="#9C8672" text-anchor="end">${formatRupiahSingkat_(g*stepM)}</text>`;
-    if(hariList.length) grid += `<text x="${xEnd+10}" y="${y+3}" font-size="9" fill="#1565C0" text-anchor="start">${formatRupiahSingkat_(g*stepH)}</text>`;
+    if(adaM) sumbuL += `<text x="${aL-4}" y="${y+3}" font-size="9" fill="#9C8672" text-anchor="end">${formatRupiahSingkat_(g*stepM)}</text>`;
+    if(adaH) sumbuR += `<text x="4" y="${y+3}" font-size="9" fill="#1565C0" text-anchor="start">${formatRupiahSingkat_(g*stepH)}</text>`;
   }
-  if(hariList.length) grid += `<line x1="${xEnd+6}" y1="20" x2="${xEnd+6}" y2="${barMaxH+20}" stroke="#B9CFEA" stroke-width="1"/>`;
-  if(bulanList.length && hariList.length){
-    const xs = xM0 + bulanList.length*mW + gap/2;
-    grid += `<line x1="${xs}" y1="14" x2="${xs}" y2="${barMaxH+34}" stroke="#CDBFAE" stroke-width="1" stroke-dasharray="3 3"/>`;
-    grid += `<text x="${xM0 + bulanList.length*mW/2}" y="11" font-size="9" font-weight="700" fill="#9C8672" text-anchor="middle">BULANAN · sumbu kiri</text>`;
-    grid += `<text x="${xH0 + hariList.length*hW/2}" y="11" font-size="9" font-weight="700" fill="#1565C0" text-anchor="middle">HARIAN 15 hari · sumbu kanan</text>`;
-  }
-  let bars = '';
+  let barsM = '', barsH = '';
   // Qty per bulan × produk (dari backend, field qty). Data cache lama belum punya → Qty tidak ditampilkan.
   const qM = (M && M.qty) || null;
   const fQty = n => Number(n || 0).toLocaleString('id-ID');
   bulanList.forEach((b, bi) => {
-    const x = xM0 + bi*mW; let st = 0;
+    const x = bi*mW + (mW - mBar)/2; let st = 0;
     const t = tot(dM,b);
     const qTot = qM ? kat.reduce((s,k)=> s + ((qM[b]&&qM[b][k])||0), 0) : null;
     // Satu grup per bulan: hover segmen = rincian produk itu; hover bagian lain batang/label = total bulan.
-    bars += `<g style="cursor:pointer;" onclick="tapBulanSales_('${b}')"><title>${formatBulanLabel_(b)}: ${formatRupiahSingkat_(t)}${qTot !== null ? ' · Qty ' + fQty(qTot) : ''}</title>`;
-    bars += `<rect x="${x-4}" y="12" width="${mBar+8}" height="${barMaxH+34}" fill="transparent"></rect>`;
+    barsM += `<g style="cursor:pointer;" onclick="tapBulanSales_('${b}')"><title>${formatBulanLabel_(b)}: ${formatRupiahSingkat_(t)}${qTot !== null ? ' · Qty ' + fQty(qTot) : ''}</title>`;
+    barsM += `<rect x="${x-4}" y="12" width="${mBar+8}" height="${barMaxH+34}" fill="transparent"></rect>`;
     kat.forEach(k => {
       const v = (dM[b]&&dM[b][k]) || 0; if(v <= 0) return;
       const h = (v/topM)*barMaxH, y = barMaxH - st - h + 20;
       const q = qM ? ((qM[b]&&qM[b][k])||0) : null;
-      bars += `<rect x="${x}" y="${y}" width="${mBar}" height="${h}" fill="${warna(k)}" rx="1"><title>${k} ${formatBulanLabel_(b)}: ${formatRupiahSingkat_(v)}${q !== null ? ' · Qty ' + fQty(q) : ''}</title></rect>`;
+      barsM += `<rect x="${x}" y="${y}" width="${mBar}" height="${h}" fill="${warna(k)}" rx="1"><title>${k} ${formatBulanLabel_(b)}: ${formatRupiahSingkat_(v)}${q !== null ? ' · Qty ' + fQty(q) : ''}</title></rect>`;
       st += h;
     });
-    if(t > 0) bars += `<text x="${x + mBar/2}" y="${barMaxH - st + 20 - 4}" font-size="10" font-weight="700" fill="#5C4A35" text-anchor="middle">${formatRupiahSingkat_(t)}</text>`;
-    bars += `<text x="${x + mBar/2}" y="${barMaxH+38}" font-size="10" fill="#5C4A35" text-anchor="middle">${formatBulanLabel_(b)}</text>`;
-    bars += `</g>`;
+    if(t > 0) barsM += `<text x="${x + mBar/2}" y="${barMaxH - st + 20 - 4}" font-size="10" font-weight="700" fill="#5C4A35" text-anchor="middle">${formatRupiahSingkat_(t)}</text>`;
+    barsM += `<text x="${x + mBar/2}" y="${barMaxH+38}" font-size="10" fill="#5C4A35" text-anchor="middle">${formatBulanLabel_(b)}</text>`;
+    barsM += `</g>`;
   });
   const todayStr = Utilities_formatTodayId_();
   hariList.forEach((h, hi) => {
-    const x = xH0 + hi*hW + 4; let st = 0;
+    const x = hi*hW + (hW - hBar)/2; let st = 0;
     kat.forEach(k => {
       const v = (dH[h]&&dH[h][k]) || 0; if(v <= 0) return;
       const hg = (v/topH)*barMaxH, y = barMaxH - st - hg + 20;
-      bars += `<rect x="${x}" y="${y}" width="${hBar}" height="${hg}" fill="${warna(k)}" rx="1"></rect>`;
+      barsH += `<rect x="${x}" y="${y}" width="${hBar}" height="${hg}" fill="${warna(k)}" rx="1"></rect>`;
       st += hg;
     });
     const t = tot(dH,h);
-    if(t > 0) bars += `<text x="${x + hBar/2}" y="${barMaxH - st + 20 - 3}" font-size="8" font-weight="700" fill="#5C4A35" text-anchor="middle" style="pointer-events:none;">${formatRupiahSingkat_(t)}</text>`;
-    bars += `<rect x="${x-3}" y="12" width="${hBar+6}" height="${barMaxH+34}" fill="transparent" style="cursor:pointer;" onclick="klikHariGrafik_('${h}')"></rect>`;
+    if(t > 0) barsH += `<text x="${x + hBar/2}" y="${barMaxH - st + 20 - 3}" font-size="8" font-weight="700" fill="#5C4A35" text-anchor="middle" style="pointer-events:none;">${formatRupiahSingkat_(t)}</text>`;
+    barsH += `<rect x="${hi*hW}" y="12" width="${hW}" height="${barMaxH+34}" fill="transparent" style="cursor:pointer;" onclick="klikHariGrafik_('${h}')"></rect>`;
     const [, mm, dd] = h.split('-'), isToday = h === todayStr;
-    bars += `<text x="${x + hBar/2}" y="${barMaxH+38}" font-size="9" fill="${isToday?'#C8521A':'#5C4A35'}" font-weight="${isToday?'700':'400'}" text-anchor="middle">${dd}/${mm}</text>`;
+    barsH += `<text x="${x + hBar/2}" y="${barMaxH+38}" font-size="9" fill="${isToday?'#C8521A':'#5C4A35'}" font-weight="${isToday?'700':'400'}" text-anchor="middle">${dd}/${mm}</text>`;
   });
   const legend = kat.map(k => `<div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--inkm);margin:3px 10px 3px 0;"><span style="width:10px;height:10px;border-radius:2px;background:${warna(k)};display:inline-block;flex-shrink:0;"></span>${k}</div>`).join('');
-  const lama = el.firstElementChild, sl = lama && lama.scrollLeft ? lama.scrollLeft : 0;
+  // posisi scroll lama (dipertahankan bila bukan tampilan awal)
+  const pmLama = document.getElementById('gf-sales-pm'), phLama = document.getElementById('gf-sales-ph');
+  const slM = pmLama ? pmLama.scrollLeft : 0, slH = phLama ? phLama.scrollLeft : 0;
+  const infoLama = document.getElementById('gf-sales-info'), infoHtml = infoLama ? infoLama.outerHTML : '';
+  // data-gf-kanan="1" → dikecualikan dari gfGeserKanan_ (yang menggeser grafik lain ke paling kanan)
+  const panel = (id, w, svgW, isi) => `<div id="${id}" data-gf-kanan="1" style="overflow-x:auto;overflow-y:hidden;width:${w}px;flex:none;-webkit-overflow-scrolling:touch;"><svg width="${Math.max(svgW, 1)}" height="${chartH}" style="display:block;">${garis(Math.max(svgW, w))}${isi}</svg></div>`;
+  const judul = (w, teks, warnaT) => `<div style="width:${w}px;flex:none;font-size:9px;font-weight:700;color:${warnaT};text-align:center;line-height:1.2;">${teks}</div>`;
   el.innerHTML = `
-    <div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:12px;box-shadow:var(--sh);">
-      <svg width="${totalW}" height="${chartH}" viewBox="0 0 ${totalW} ${chartH}">${grid}${bars}</svg>
+    <div style="background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:10px 8px;box-shadow:var(--sh);">
+      <div style="display:flex;align-items:flex-end;margin-bottom:2px;">
+        <div style="width:${aL}px;flex:none;"></div>
+        ${adaM ? judul(lebarM, 'BULANAN · sumbu kiri', '#9C8672') : ''}
+        ${sep ? `<div style="width:${sep}px;flex:none;"></div>` : ''}
+        ${adaH ? judul(lebarH, 'HARIAN 15 hari · sumbu kanan · geser →', '#1565C0') : ''}
+      </div>
+      <div style="display:flex;align-items:flex-start;">
+        ${adaM ? `<svg width="${aL}" height="${chartH}" style="flex:none;display:block;">${sumbuL}</svg>` : ''}
+        ${adaM ? panel('gf-sales-pm', lebarM, svgMW, barsM) : ''}
+        ${sep ? `<div style="width:${sep}px;flex:none;align-self:stretch;display:flex;justify-content:center;"><div style="width:0;margin-top:14px;height:${barMaxH+20}px;border-left:1px dashed #CDBFAE;"></div></div>` : ''}
+        ${adaH ? panel('gf-sales-ph', lebarH, svgHW, barsH) : ''}
+        ${adaH ? `<svg width="${aR}" height="${chartH}" style="flex:none;display:block;"><line x1="1" y1="20" x2="1" y2="${barMaxH+20}" stroke="#B9CFEA" stroke-width="1"/>${sumbuR}</svg>` : ''}
+      </div>
     </div>
-    <div id="gf-sales-info" style="display:none;margin-top:8px;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:10px 12px;font-size:12px;color:var(--inkm);"></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Batang kiri = penjualan per bulan (sumbu Y kiri, kelipatan 25 jt). Batang kanan = penjualan 15 hari ke depan (sumbu Y kanan, skalanya sendiri) — garis grid dipakai bersama sehingga tinggi batang bulanan dan harian sebanding.</div>
+    ${infoHtml || '<div id="gf-sales-info" style="display:none;margin-top:8px;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:10px 12px;font-size:12px;color:var(--inkm);"></div>'}
+    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Kiri = penjualan per bulan (sumbu Y kiri, kelipatan 25 jt). Kanan = penjualan 15 hari ke depan (sumbu Y kanan, skalanya sendiri) — garis grid dipakai bersama sehingga tinggi batang bulanan dan harian sebanding. Geser masing-masing bagian untuk melihat bulan lain / hari berikutnya.</div>
     <div style="display:flex;flex-wrap:wrap;margin-top:8px;padding:0 4px;">${legend}</div>`;
-  const nu = el.firstElementChild;
-  if(nu){
-    if(!SALES_SCROLL_SUDAH_ && bulanList.length){
-      // tampilan awal (dan setelah ↻): batang BULAN BERJALAN di sisi paling kiri (lalu bulan depan & harian di kanannya).
-      // Bulan berjalan tidak ada di data → bulan terakhir sebelum bulan ini.
-      // Lebar kotak baru diketahui saat tab tampil → dihitung ulang tiap percobaan; ditandai "sudah" hanya setelah geser benar-benar
-      // sampai (kalau mentok kanan karena data harian belum datang, dicoba lagi di render berikutnya).
-      const bIni = todayStr.slice(0,7);
-      let bi = bulanList.indexOf(bIni); if(bi < 0) bi = bulanList.filter(b => b < bIni).length - 1;
-      const ideal = Math.max(0, 12 + xM0 + Math.max(0, bi)*mW - 6); // 12 = padding kiri kotak scroll; 6 = sedikit ruang sebelum batang
-      const geser = () => {
-        if(SALES_SCROLL_SUDAH_ || !nu.isConnected || !nu.clientWidth) return;
-        const target = Math.min(nu.scrollWidth - nu.clientWidth, ideal);
-        nu.scrollLeft = target;
-        if((target === ideal || hariList.length) && (target === 0 || nu.scrollLeft > 0)) SALES_SCROLL_SUDAH_ = true;
-      };
-      geser(); requestAnimationFrame(geser); setTimeout(geser, 300); setTimeout(geser, 1000);
-    }
-    else if(!SALES_SCROLL_SUDAH_ && hariList.length){ nu.scrollLeft = nu.scrollWidth; } // data bulanan belum datang: sementara tampilkan harian
-    else if(sl) nu.scrollLeft = sl;
+  SALES_LEBAR_ = el.clientWidth;
+  const pm = document.getElementById('gf-sales-pm'), ph = document.getElementById('gf-sales-ph');
+  if(SALES_SCROLL_SUDAH_){ if(pm) pm.scrollLeft = slM; if(ph) ph.scrollLeft = slH; }
+  else {
+    // TAMPILAN AWAL (buka tab, Refresh Grafik, ↻): bulan berjalan di tepi kiri panel bulanan
+    // (tidak ada di data → bulan terakhir sebelum bulan ini); hari ini di tepi kiri panel harian (7 hari terlihat).
+    const bIni = todayStr.slice(0,7);
+    let bi = bulanList.indexOf(bIni); if(bi < 0) bi = bulanList.filter(b => b < bIni).length - 1;
+    let hi = hariList.indexOf(todayStr); if(hi < 0) hi = hariList.filter(h => h < todayStr).length;
+    const tM = Math.max(0, bi)*mW, tH = Math.max(0, hi)*hW;
+    // Lebar baru diketahui saat tab tampil → dicoba beberapa kali; "sudah" ditandai hanya bila kotak tampil & posisi tercapai.
+    const geser = () => {
+      if(SALES_SCROLL_SUDAH_ || !el.isConnected || !el.clientWidth) return;
+      if((pm && !pm.isConnected) || (ph && !ph.isConnected)) return; // sudah diganti render yang lebih baru
+      let ok = true;
+      if(pm){ pm.scrollLeft = tM; ok = ok && Math.abs(pm.scrollLeft - Math.min(tM, pm.scrollWidth - pm.clientWidth)) <= 1; }
+      if(ph){ ph.scrollLeft = tH; ok = ok && Math.abs(ph.scrollLeft - Math.min(tH, ph.scrollWidth - ph.clientWidth)) <= 1; }
+      // data yang boleh dilihat tapi belum datang → tata letak masih berubah; jangan tandai "sudah" dulu
+      const tunggu = (gfBoleh_('gf_bulanan') && !GF_JUAL_) || (gfBoleh_('gf_harian') && !GF_HARI_);
+      if(ok && !tunggu) SALES_SCROLL_SUDAH_ = true;
+    };
+    geser(); requestAnimationFrame(geser); setTimeout(geser, 300); setTimeout(geser, 1000);
   }
+  salesPantauLebar_(el);
+}
+// Lebar kotak berubah (tab baru tampil, layar diputar) → render ulang supaya panel harian tetap pas 7 hari.
+let SALES_LEBAR_ = 0, SALES_RO_ = null;
+function salesPantauLebar_(el){
+  if(SALES_RO_ || !('ResizeObserver' in window)) return;
+  SALES_RO_ = new ResizeObserver(() => { const w = el.clientWidth; if(w && w !== SALES_LEBAR_) renderSalesGabung_(); });
+  SALES_RO_.observe(el);
 }
 
 // Sentuh/klik batang Sales bulanan → kotak rincian di bawah grafik (tooltip kursor tidak muncul di HP).
