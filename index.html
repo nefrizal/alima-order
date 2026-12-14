@@ -5691,6 +5691,10 @@ function renderSalesGabung_(){
   if(!bulanList.length && !hariList.length){ el.innerHTML = '<div class="empty"><div class="eico">📊</div><p>Belum ada data order.</p></div>'; return; }
   const dM = M ? (M.data||{}) : {}, dH = H ? (H.data||{}) : {};
   const kat = []; [M && M.kategoriList, H && H.kategoriList].forEach(l => (l||[]).forEach(k => { if(kat.indexOf(k) < 0) kat.push(k); }));
+  // Urutan tumpukan dari BAWAH (juga urutan legend): produk utama dulu, sisanya abjad
+  const URUT_PRODUK = ['nasi kotak','nasi box','prasmanan','snack','coffee break','pondokan','tumpeng'];
+  const urutK = k => { const s = String(k).toLowerCase(), i = URUT_PRODUK.findIndex(p => s === p); if(i >= 0) return i; const j = URUT_PRODUK.findIndex(p => s.indexOf(p) >= 0); return j >= 0 ? j : URUT_PRODUK.length; };
+  kat.sort((a,b) => urutK(a) - urutK(b) || String(a).localeCompare(String(b)));
   const warna = k => GRAFIK_COLORS[kat.indexOf(k) % GRAFIK_COLORS.length];
   const tot = (d, x) => kat.reduce((t,k)=> t + ((d[x]&&d[x][k])||0), 0);
   let maxM = 1; bulanList.forEach(b => { maxM = Math.max(maxM, tot(dM,b)); });
