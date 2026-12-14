@@ -437,6 +437,11 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-laukpilih-chart"><div class="empty"><div class="eico">🍛</div><p>Memuat…</p></div></div>
   </div>
 
+  <div class="gf-sec" data-gf="gf_lauk">
+  <div class="stitle" style="margin-top:20px;">🥗 Menu Tambahan Pilihan Pelanggan (Porsi per Bulan) <button class="gf-rf" title="Refresh tabel ini" onclick="refreshGf_(['lauk'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· atas = paling banyak dipesan &amp; rutin tiap bulan</span></div>
+  <div id="gf-tambahpilih-chart"><div class="empty"><div class="eico">🥗</div><p>Memuat…</p></div></div>
+  </div>
+
   <div class="gf-sec" data-gf="gf_laba">
   <div class="stitle" style="margin-top:20px;">💰 Laba Kotor: Omset − Fixcost − Variable Cost (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
   <div id="gf-laba-chart"><div class="empty"><div class="eico">💰</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
@@ -5647,11 +5652,14 @@ function laukFmt_(v, butir, sat){
 //    Urutan: menu yang ada (atau hampir ada) di setiap bulan dulu — muncul di ≥ N−1 dari N bulan — urut total porsi terbesar;
 //    lalu menu lainnya, urut total porsi terbesar.
 function renderLaukPilihan_(){
-  const el = document.getElementById('gf-laukpilih-chart'); if(!el) return;
-  const P = GF_LAUK_ && GF_LAUK_.laukPilihan;
-  if(!P){ el.innerHTML = '<div class="empty"><div class="eico">🍛</div><p>Data belum ada — klik ↻ untuk memuat ulang.</p></div>'; return; }
+  renderMenuPilihan_('gf-laukpilih-chart', GF_LAUK_ && GF_LAUK_.laukPilihan, 'Lauk utama', 'Lauk Utama', '🍛');
+  renderMenuPilihan_('gf-tambahpilih-chart', GF_LAUK_ && GF_LAUK_.tambahanPilihan, 'Menu tambahan', 'Tambahan', '🥗');
+}
+function renderMenuPilihan_(idEl, P, judulKolom, namaKolomSheet, ico){
+  const el = document.getElementById(idEl); if(!el) return;
+  if(!P){ el.innerHTML = `<div class="empty"><div class="eico">${ico}</div><p>Data belum ada — klik ↻ untuk memuat ulang.</p></div>`; return; }
   const bulanList = P.bulanList || [], d = P.data || {};
-  if(!bulanList.length){ el.innerHTML = `<div class="empty"><div class="eico">🍛</div><p>${P.error ? 'Gagal: ' + P.error : 'Belum ada data lauk utama.'}</p></div>`; return; }
+  if(!bulanList.length){ el.innerHTML = `<div class="empty"><div class="eico">${ico}</div><p>${P.error ? 'Gagal: ' + P.error : 'Belum ada data ' + judulKolom.toLowerCase() + '.'}</p></div>`; return; }
   const N = bulanList.length, batas = Math.max(1, N - 1);
   const info = {};
   bulanList.forEach(b => Object.keys(d[b]||{}).forEach(k => { const x = info[k] || (info[k] = {k, tot:0, bln:0}); x.tot += d[b][k]; if(d[b][k] > 0) x.bln++; }));
@@ -5673,13 +5681,13 @@ function renderLaukPilihan_(){
   el.innerHTML = `<div style="overflow:auto;max-height:520px;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);box-shadow:var(--sh);">
     <table style="border-collapse:separate;border-spacing:0;font-size:11px;width:100%;">
       <thead><tr style="position:sticky;top:0;background:var(--card);z-index:2;">
-        <th style="${th}${sticky}text-align:right;width:22px;">#</th><th style="${th}${sticky}left:28px;text-align:left;">Lauk utama</th>
+        <th style="${th}${sticky}text-align:right;width:22px;">#</th><th style="${th}${sticky}left:28px;text-align:left;">${judulKolom}</th>
         ${bulanList.map(b => `<th style="${th}text-align:right;">${formatBulanLabel_(b)}</th>`).join('')}
         <th style="${th}text-align:right;">Total</th><th style="${th}text-align:center;">Bulan</th></tr></thead>
       <tbody>${rows.length && rows[0].rutin ? `<tr><td colspan="${N + 3}" style="padding:6px 6px 3px;font-size:10px;font-weight:700;color:#1B7A4A;${sticky}">Ada (atau hampir ada) setiap bulan — muncul ≥ ${batas} dari ${N} bulan</td></tr>` : ''}${body}
         <tr style="font-weight:700;"><td style="${td}${sticky}"></td><td style="${td}${sticky}left:28px;">Total porsi</td>${bulanList.map(b => `<td style="${td}text-align:right;">${fN(totB(b))}</td>`).join('')}<td style="${td}text-align:right;">${fN(totAll)}</td><td style="${td}"></td></tr>
       </tbody></table></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Porsi (Qty) dari kolom Lauk Utama tab Orders (bukan Batal), per bulan tanggal kirim — termasuk order yang sudah masuk untuk tanggal ke depan. Urutan: menu yang muncul di ≥ ${batas} dari ${N} bulan dulu (urut total porsi), lalu menu lainnya (urut total porsi). Diperbarui harian jam 13:00 (↻ untuk paksa).</div>`;
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Porsi (Qty) dari kolom ${namaKolomSheet} tab Orders (bukan Batal), per bulan tanggal kirim — termasuk order yang sudah masuk untuk tanggal ke depan. Urutan: menu yang muncul di ≥ ${batas} dari ${N} bulan dulu (urut total porsi), lalu menu lainnya (urut total porsi). Diperbarui harian jam 13:00 (↻ untuk paksa).</div>`;
 }
 function renderGrafikLauk_(){
   const j = GF_LAUK_, el = document.getElementById('gf-lauk-chart'), sel = document.getElementById('gf-lauk-bulan');
