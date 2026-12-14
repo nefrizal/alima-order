@@ -443,6 +443,11 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
     <div id="cf-chart"><div class="empty"><div class="eico">💰</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
   </div>
 
+    <div class="gf-sec" data-gf="gf_posisi">
+  <div class="stitle" style="margin-top:20px;">🔁 Omset: Order Pertama vs Order Berulang (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik warna = daftar order</span></div>
+    <div id="cf-ulang"></div>
+  </div>
+
   <div class="gf-sec" data-gf="gf_piutang">
     <div class="stitle" style="margin-top:20px;">🧾 Piutang: Umur &amp; Pelanggan <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button></div>
     <div id="cf-piutang"></div>
@@ -4890,6 +4895,58 @@ function renderCashflowChart_(){
     <div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:12px;box-shadow:var(--sh);"><svg width="${totalW}" height="${chartH}" viewBox="0 0 ${totalW} ${chartH}">${grid}${bars}</svg></div>
     <div style="display:flex;flex-wrap:wrap;margin-top:10px;padding:0 4px;">${legend}</div>
     <div style="font-size:10px;color:var(--inks);margin-top:4px;">Dasar: sheet Orders (Jumlah Total, Jumlah Bayar, Sisa Bayar), dikelompokkan per bulan tanggal kirim; order Batal tidak dihitung. Status order Selesai = Lunas. DP = uang yang sudah masuk pada order belum lunas. Piutang = acara sudah lewat tapi belum berstatus Selesai dan masih ada sisa bayar. Tinggi batang = total penjualan bulan itu.</div>`;
+  renderOrderUlang_();
+}
+// ══ OMSET: ORDER PERTAMA vs BERULANG — o.ke = order ke-berapa pelanggan itu (dihitung backend dari seluruh riwayat) ═══
+const ULANG_KELAS_ = [
+  {k:1, label:'Order pertama',  warna:'#E8600A', f:o => o.ke === 1},
+  {k:2, label:'Order ke-2',     warna:'#90CAF9', f:o => o.ke === 2},
+  {k:3, label:'Order ke-3',     warna:'#42A5F5', f:o => o.ke === 3},
+  {k:4, label:'Order ke-4',     warna:'#1E88E5', f:o => o.ke === 4},
+  {k:5, label:'Order ke-5 dst', warna:'#0D47A1', f:o => o.ke >= 5},
+  {k:0, label:'Tanpa ID pelanggan', warna:'#B0A89E', f:o => !o.ke}
+];
+function renderOrderUlang_(){
+  const el = document.getElementById('cf-ulang'), j = CF_DATA_; if(!el || !j) return;
+  const orders = j.orders || [];
+  if(!orders.length){ el.innerHTML = '<div class="empty"><div class="eico">🔁</div><p>Belum ada data order.</p></div>'; return; }
+  if(!orders.some(o => o.ke !== undefined)){ el.innerHTML = '<div class="empty"><div class="eico">🔁</div><p>Data urutan order belum ada — klik ↻ untuk memuat ulang.</p></div>'; return; }
+  const ser = {};
+  orders.forEach(o => { const b = o.tgl.slice(0,7), c = ULANG_KELAS_.find(x => x.f(o)); (ser[b] = ser[b] || {})[c.k] = (ser[b][c.k] || 0) + o.total; });
+  const bulanList = Object.keys(ser).sort();
+  const kelas = ULANG_KELAS_.filter(c => bulanList.some(b => ser[b][c.k] > 0));
+  const tot = b => kelas.reduce((s,c) => s + (ser[b][c.k] || 0), 0);
+  const maxVal = Math.max(1, ...bulanList.map(tot));
+  const step = 25000000, topVal = Math.max(step, Math.ceil(maxVal/step)*step), numGrid = topVal/step;
+  const barMaxH = 160, leftM = 54, barW = 46, groupW = 66, totalW = groupW*bulanList.length + leftM + 20, chartH = barMaxH + 62;
+  let grid = '', bars = '';
+  for(let g=0; g<=numGrid; g++){
+    const val = g*step, y = barMaxH - (val/topVal)*barMaxH + 20;
+    grid += `<line x1="${leftM}" y1="${y}" x2="${totalW-10}" y2="${y}" stroke="#EDE3D8" stroke-width="1"/><text x="${leftM-6}" y="${y+3}" font-size="9" fill="#9C8672" text-anchor="end">${formatRupiahSingkat_(val)}</text>`;
+  }
+  bulanList.forEach((b,bi) => {
+    const x = leftM + 10 + bi*groupW, t = tot(b); let st = 0;
+    kelas.forEach(c => {
+      const v = ser[b][c.k] || 0; if(v <= 0) return;
+      const hg = (v/topVal)*barMaxH, y = barMaxH - st - hg + 20;
+      bars += `<rect x="${x}" y="${y}" width="${barW}" height="${hg}" fill="${c.warna}" rx="1" style="cursor:pointer;" onclick="bukaOrderUlang_('${b}',${c.k})"><title>${formatBulanLabel_(b)} · ${c.label}: ${cfRp_(v)} (${Math.round(v/t*100)}%)</title></rect>`;
+      st += hg;
+    });
+    const ulang = t - (ser[b][1] || 0) - (ser[b][0] || 0);
+    if(t > 0) bars += `<text x="${x+barW/2}" y="${barMaxH - st + 20 - 4}" font-size="10" font-weight="700" fill="#5C4A35" text-anchor="middle" style="pointer-events:none;">${formatRupiahSingkat_(t)}</text>`;
+    bars += `<text x="${x+barW/2}" y="${barMaxH+38}" font-size="10" fill="#5C4A35" text-anchor="middle">${formatBulanLabel_(b)}</text>`;
+    if(t > 0) bars += `<text x="${x+barW/2}" y="${barMaxH+51}" font-size="9" fill="#1E88E5" text-anchor="middle"><title>Porsi omset dari order berulang (ke-2 dst)</title>↻ ${Math.round(ulang/t*100)}%</text>`;
+  });
+  const legend = kelas.map(c => `<div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--inkm);margin:3px 10px 3px 0;"><span style="width:10px;height:10px;border-radius:2px;background:${c.warna};display:inline-block;flex-shrink:0;"></span>${c.label}</div>`).join('');
+  el.innerHTML = `<div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:12px;box-shadow:var(--sh);"><svg width="${totalW}" height="${chartH}" viewBox="0 0 ${totalW} ${chartH}">${grid}${bars}</svg></div>
+    <div style="display:flex;flex-wrap:wrap;margin-top:10px;padding:0 4px;">${legend}</div>
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Omset (Jumlah Total, bukan Batal) per bulan tanggal kirim, dipilah menurut order ke-berapa bagi pelanggan itu. Urutan dihitung dari seluruh riwayat order pelanggan (Customer ID / no. HP; bila kosong pakai Nama Penerima), urut tanggal kirim. ↻ % di bawah bulan = porsi omset dari order berulang (ke-2 dst).</div>`;
+}
+function bukaOrderUlang_(bulan, k){
+  const c = ULANG_KELAS_.find(x => x.k === k); if(!c || !CF_DATA_) return;
+  const rows = (CF_DATA_.orders || []).filter(o => o.tgl.slice(0,7) === bulan && c.f(o)).sort((a,b) => a.tgl < b.tgl ? -1 : 1);
+  CF_REOPEN_ = () => bukaOrderUlang_(bulan, k);
+  tampilCfModal_('🔁 ' + c.label + ' — ' + formatBulanLabel_(bulan), rows);
 }
 function cfFilter_(kelas, o, today){
   if(kelas==='lunas') return o.sisa<=0;
