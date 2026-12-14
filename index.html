@@ -5327,14 +5327,25 @@ async function cfSimpanBayar_(){
         const qs = new URLSearchParams({action:'setPembayaranOrder', no:e.no, status:e.st, bayar:e.bayar||0}).toString();
         const j = await gasFetch(APP.GAS_URL + '?' + qs + '&t=' + Date.now());
         if(!j.success) throw new Error(j.message);
+        // langsung terapkan hasil simpan ke data di browser (tidak bergantung pada muat ulang server)
+        const o = CF_DATA_.orders.find(x => String(x.no) === String(e.no));
+        if(o){
+          o.status_bayar = j.status || e.st;
+          if(j.status_order !== undefined) o.status = j.status_order;
+          o.bayar = Number(j.bayar) || 0; o.sisa = Number(j.sisa) || 0;
+          if(o.status === 'Selesai' || /lunas/i.test(o.status_bayar)){ o.bayar = o.total; o.sisa = 0; }
+        }
         ok++;
       }catch(err){ gagal.push(e.no + ': ' + err.message); }
     }
     showOvl('Memuat ulang data…');
     // paksa=1: tanpa ini server mengembalikan snapshot harian (beku s/d 13:00) → status lama yang tampil
-    const k = await gasFetch(APP.GAS_URL + '?action=getCashflow&paksa=1&t=' + Date.now());
+    let k = null;
+    try{ k = await gasFetch(APP.GAS_URL + '?action=getCashflow&paksa=1&t=' + Date.now()); }catch(_){}
     hideOvl();
-    if(k.success){ CF_DATA_ = k; gfCachePut_('cash', k); renderCashflowChart_(); renderPiutang_(); renderHutangTagihan_(); }
+    if(k && k.success) CF_DATA_ = k;
+    else toast('Data tersimpan, tapi grafik belum bisa dimuat ulang dari server — tekan ↻ nanti.','err');
+    gfCachePut_('cash', CF_DATA_); renderCashflowChart_(); renderPiutang_(); renderHutangTagihan_();
     if(ok) toast(`Status pembayaran ${ok} order diperbarui`,'ok');
     if(CF_REOPEN_) CF_REOPEN_();
     if(gagal.length) toast('Gagal menyimpan ' + gagal.length + ' order — ' + gagal.join('; '),'err');
