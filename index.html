@@ -5037,7 +5037,8 @@ async function bukaDetailPelanggan_(i){
   };
   body.innerHTML = ring + (cocok.length > 1 ? `<div style="font-size:11px;color:#E8600A;margin-bottom:6px;">⚠️ ${cocok.length} data pelanggan cocok — semuanya ditampilkan.</div>` : '') + cocok.map(kartu).join('<hr style="border:none;border-top:2px dashed var(--bdr);margin:6px 0 10px;">')
     + `<div style="font-weight:700;font-size:12px;margin:14px 0 4px;">🧾 Riwayat order</div><div id="plg-riwayat"><div class="swrap"><div class="sp"></div>Memuat riwayat order…</div></div>`;
-  muatRiwayatPelanggan_(o.cid, o.cust);
+  // kirim semua kunci yang diketahui: Customer ID order + no. HP & ID data pelanggan yang cocok (cache browser lama bisa belum punya o.cid)
+  muatRiwayatPelanggan_([o.cid, ...cocok.map(c => c.no_hp), ...cocok.map(c => c.id)].filter(Boolean).join(','), o.cust);
 }
 let PLG_EDIT_ = [];
 async function simpanDetailPelanggan_(ci){
@@ -5067,7 +5068,7 @@ async function muatRiwayatPelanggan_(cid, nama){
     if(!j.success) throw new Error(j.message || 'gagal');
     const box = document.getElementById('plg-riwayat'); if(!box) return;
     const rows = j.orders || [];
-    if(!rows.length){ box.innerHTML = '<div style="font-size:11px;color:var(--inks);">Belum ada order.</div>'; return; }
+    if(!rows.length){ box.innerHTML = `<div style="font-size:11px;color:var(--inks);">Belum ada order yang cocok${(j.kunci||[]).length ? ' (dicari dengan Customer ID: ' + j.kunci.join(', ') + ')' : ''}.</div>`; return; }
     const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
     const th = 'style="text-align:left;padding:4px;border-bottom:2px solid var(--bdr);white-space:nowrap;font-size:10px;color:var(--inks);"', thr = th.replace('left','right');
     const td = 'padding:4px;border-bottom:1px solid var(--bdr);', tdr = td + 'text-align:right;white-space:nowrap;';
