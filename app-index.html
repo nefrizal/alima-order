@@ -2233,6 +2233,9 @@ function waDriverSiapkan_(o){
 // Pesan driver AKTIF dari WA_DRIVER_SEBELUM_ menit sebelum jam sampai s.d. WA_DRIVER_SESUDAH_ menit setelah jam sampai
 // pada tanggal kirim, menurut jam di HP. Tanpa jam sampai → sepanjang tanggal kirim (00:00–23:59).
 const WA_DRIVER_SEBELUM_ = 120, WA_DRIVER_SESUDAH_ = 60; // 2 jam sebelum s.d. 1 jam setelah jam sampai
+// SEMENTARA NONAKTIF (permintaan pemilik 2026-12-15, selama uji coba bagikan lokasi): pesan driver aktif kapan saja.
+// Ubah ke true untuk menyalakan lagi batas waktu di atas.
+const WA_DRIVER_BATAS_WAKTU_ = false;
 function waDriverMulai_(o){
   const tgl = String(o.tanggal_kirim||'').slice(0,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) return null;
@@ -2248,6 +2251,7 @@ function waDriverSelesai_(o){
 }
 // 'belum' = sebelum jendela aktif · 'aktif' · 'lewat' = sudah lewat jendela aktif
 function waDriverStatus_(o){
+  if(!WA_DRIVER_BATAS_WAKTU_) return 'aktif';
   const a = waDriverMulai_(o), b = waDriverSelesai_(o), n = Date.now();
   if(!a) return 'aktif';
   return n < a.getTime() ? 'belum' : n > b.getTime() ? 'lewat' : 'aktif';
