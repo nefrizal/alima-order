@@ -2498,9 +2498,21 @@ function serahCap_(file, pos, nos){
     img.src = url;
   });
 }
+// Teks yang menyertai foto di grup WA "Siap Pengantaran"
+function serahCaption_(o, gab, pos){
+  const semua = [o].concat(gab || []), tz = {timeZone:'Asia/Jakarta'}, now = new Date();
+  const b = ['📸 *Serah terima* — No. Order ' + semua.map(x => x.no_order).join(', ')];
+  semua.forEach(x => b.push('📦 ' + (x.paket || '—') + ' — ' + (x.qty || 0) + ' pax' + (semua.length > 1 ? ' (' + x.no_order + ')' : '')));
+  if(o.nama_penerima) b.push('👤 Penerima: ' + o.nama_penerima);
+  if(o.alamat_pengiriman) b.push('📍 ' + o.alamat_pengiriman);
+  b.push('🕐 ' + now.toLocaleDateString('id-ID', Object.assign({weekday:'long', day:'numeric', month:'long', year:'numeric'}, tz)) + ' · ' + now.toLocaleTimeString('id-ID', Object.assign({hour:'2-digit', minute:'2-digit', hour12:false}, tz)).replace(/\./g, ':') + ' WIB');
+  if(pos) b.push('🗺️ https://maps.google.com/?q=' + pos.latitude.toFixed(6) + ',' + pos.longitude.toFixed(6));
+  if(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && CURRENT_USER.nama) b.push('Oleh: ' + CURRENT_USER.nama);
+  return b.join('\n');
+}
 async function serahFoto_(input){
   const f = input.files && input.files[0]; if(!f || !SERAH_) return;
-  const o = SERAH_.o, nos = [o.no_order].concat((typeof waDriverGabungan_ === 'function' ? waDriverGabungan_() : []).map(x => x.no_order));
+  const o = SERAH_.o, gab = (typeof waDriverGabungan_ === 'function' ? waDriverGabungan_() : []), nos = [o.no_order].concat(gab.map(x => x.no_order));
   const box = document.getElementById('serah-hasil');
   try{
     if(box) box.innerHTML = '<div style="font-size:11px;color:var(--inks);margin-top:6px;">⏳ Memproses foto…</div>';
@@ -2510,14 +2522,16 @@ async function serahFoto_(input){
     if(typeof pastikanTokenSegar_ === 'function') await pastikanTokenSegar_();
     const res = await fetch(APP.GAS_URL, {method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'},
       body: JSON.stringify({action:'fotoSerahTerima', id_token: ID_TOKEN, no_orders: nos.join(','), image_base64: dataUrl.split(',')[1],
-        lat: pos ? pos.latitude : '', lng: pos ? pos.longitude : '', akurasi: pos ? pos.accuracy : ''})});
+        lat: pos ? pos.latitude : '', lng: pos ? pos.longitude : '', akurasi: pos ? pos.accuracy : '', caption: serahCaption_(o, gab, pos)})});
     const text = await res.text();
     if(text.trim().startsWith('<')) throw new Error('server mengembalikan HTML');
     const j = JSON.parse(text);
     if(!j.success) throw new Error(j.message || 'ditolak server');
     const st = document.getElementById('serah-status');
-    if(st) st.innerHTML = `✅ Foto serah terima tersimpan (${nos.join(', ')}) · <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">lihat di Drive</a>`;
-    toast('Foto serah terima tersimpan ✓', 'ok');
+    const g = j.wa_grup || {};
+    if(st) st.innerHTML = `✅ Foto serah terima tersimpan (${nos.join(', ')}) · <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">lihat di Drive</a><br>`
+      + (g.ok ? '✅ Terkirim ke grup WA <b>Siap Pengantaran</b>' : '⚠️ Belum terkirim ke grup WA Siap Pengantaran: ' + String(g.alasan || 'tidak diketahui').replace(/</g,'&lt;'));
+    toast(g.ok ? 'Foto serah terima tersimpan & terkirim ke grup ✓' : 'Foto tersimpan, tapi gagal kirim ke grup WA', g.ok ? 'ok' : 'err');
   }catch(e){
     const st = document.getElementById('serah-status');
     if(st) st.innerHTML = '❌ Gagal mengunggah: ' + e.message + ' — ketuk 📷 untuk mengulang.'; else if(box) box.innerHTML = '';
