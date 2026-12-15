@@ -6483,7 +6483,7 @@ function waDriverPaket_(o){
   if(!produk) return paket ? paket + ' (' + lauk + ')' : lauk;
   return judulProduk + ' ' + lauk;
 }
-function waDriverPesan_(o, lokasi){
+function waDriverPesan_(o, lokasi, menit){
   const jam = Number(new Date().toLocaleString('en-US', {timeZone:'Asia/Jakarta', hour:'numeric', hour12:false})) % 24;
   const salam = jam >= 3 && jam < 11 ? 'pagi' : jam < 15 && jam >= 11 ? 'siang' : jam < 18 && jam >= 15 ? 'sore' : 'malam';
   const c = waDriverPelanggan_(o);
@@ -6502,6 +6502,7 @@ function waDriverPesan_(o, lokasi){
   if(o.alamat_pengiriman) b.push('📍 ' + o.alamat_pengiriman);
   if(o.keterangan){ b.push(''); b.push('Keterangan: ' + o.keterangan); }
   if(lokasi) { b.push(''); b.push('📍 Posisi driver saat ini: https://maps.google.com/?q=' + lokasi.lat.toFixed(6) + ',' + lokasi.lng.toFixed(6)); }
+  if(menit) { b.push(''); b.push('Kami akan sampai di lokasi kurang lebih ' + menit + ' menit lagi.'); }
   b.push(''); b.push('Terima kasih');
   return b.join('\n');
 }
@@ -6569,14 +6570,27 @@ function waDriverKlik_(a, no, mode){
   // Jendela dibuka SEKARANG (masih dalam ketukan) supaya tidak diblokir browser; alamatnya diisi setelah lokasi didapat.
   let w = null; try{ w = window.open('about:blank', '_blank'); }catch(e){}
   toast('📍 Mengambil lokasi terkini…');
-  waDriverLokasi_().then(lok => lok, err => { toast('Lokasi tidak terdeteksi (' + err + ') — pesan dikirim tanpa lokasi.', 'err'); return null; }).then(lok => {
+  waDriverLokasi_().then(lok => lok, err => { toast('Lokasi tidak terdeteksi (' + err + ') — pesan dikirim tanpa lokasi.', 'err'); return null; })
+  .then(lok => lok ? waDriverTempuh_(o, lok).then(m => ({lok, m})) : {lok, m: null})
+  .then(({lok, m}) => {
     let url = polos;
-    try{ url = polos + '?text=' + encodeURIComponent(waDriverPesan_(o, lok)); }
+    try{ url = polos + '?text=' + encodeURIComponent(waDriverPesan_(o, lok, m)); }
     catch(e){ toast('Pesan driver gagal disusun: ' + e.message, 'err'); }
     if(w && !w.closed){ try{ w.location.href = url; return; }catch(e){} }
     location.href = url;
   });
   return false;
+}
+// Waktu tempuh (menit) dari posisi driver ke lokasi kirim menurut Google Maps (lewat server, maks 10 detik); gagal → null
+function waDriverTempuh_(o, lok){
+  const tujuan = String(o.koordinat || '').trim() || String(o.alamat_pengiriman || '').trim();
+  if(!tujuan) return Promise.resolve(null);
+  toast('🗺️ Menghitung waktu tempuh…');
+  const panggil = gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'waktuTempuh', asal: lok.lat + ',' + lok.lng, tujuan}).toString() + '&t=' + Date.now())
+    .then(j => (j && j.success && j.menit) ? j.menit : (toast('Waktu tempuh tidak didapat' + (j && j.message ? ': ' + j.message : '') + ' — pesan dikirim tanpa perkiraan.', 'err'), null))
+    .catch(() => null);
+  const batas = new Promise(r => setTimeout(() => r(null), 10000));
+  return Promise.race([panggil, batas]);
 }
 // Posisi GPS HP sekarang → {lat,lng}; gagal → reject(alasan singkat)
 function waDriverLokasi_(){
