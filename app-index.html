@@ -991,6 +991,15 @@ function initGoogleAuth(){
       document.getElementById('login-status').textContent = 'Silakan login dengan akun Google terdaftar';
     }
   });
+  // Di HP Android, konfirmasi otomatis Google (One Tap) sering tidak muncul & tanpa kabar → layar terlihat macet.
+  // Setelah 3 detik tanpa respons, beri petunjuk jelas untuk mengetuk tombol Google.
+  setTimeout(() => {
+    const st = document.getElementById('login-status'), gate = document.getElementById('login-gate');
+    if (gate && !gate.classList.contains('hide') && st && st.textContent.indexOf('Memeriksa akun Google') === 0) {
+      st.innerHTML = '👇 Ketuk tombol <b>Masuk dengan Google</b> di bawah ini untuk masuk.';
+      const bb = document.getElementById('g_id_signin_container'); if (bb) bb.style.display = 'block';
+    }
+  }, 3000);
 }
 
 async function handleGoogleCredential(resp){
