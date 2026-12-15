@@ -2171,7 +2171,8 @@ function waDriverSiapkan_(o){
 function waDriverKlik_(a, no){
   const o = allOrders.find(x => String(x.no_order) === String(no)) || (typeof OD_TERAKHIR_ !== 'undefined' ? OD_TERAKHIR_ : null);
   if(!o) return true;
-  a.href = 'https://wa.me/' + normalizeWA(String(o.no_hp_penerima)) + '?text=' + encodeURIComponent(waDriverPesan_(o));
+  try{ a.href = 'https://wa.me/' + normalizeWA(String(o.no_hp_penerima)) + '?text=' + encodeURIComponent(waDriverPesan_(o)); }
+  catch(e){ toast('Pesan driver gagal disusun: ' + e.message, 'err'); }
   return true;
 }
 let OD_TERAKHIR_ = null;
@@ -2207,7 +2208,7 @@ function openOrderDetail(no){
       📱 ${o.no_hp_penerima
         ? (waDriverPakai_(o)
           ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}')" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima — pesan pembuka driver otomatis">${o.no_hp_penerima}</a>`
-          : `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a>`)
+          : `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:#25D366;color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="Buka WhatsApp penerima dengan pesan pembuka driver">🚚 WA pesan driver</a>`)
         : '—'}<br>
       📍 ${o.alamat_pengiriman||'—'}
       ${o.koordinat?`<br>🗺️ ${o.koordinat}`:''}
