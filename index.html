@@ -4928,7 +4928,8 @@ function renderCashflowChart_(){
 // ══ TABEL PELANGGAN: jumlah order per bulan (bulan tanggal kirim, bukan Batal).
 //    Urut per jenis (kolom Instansi sheet Pelanggan): Perusahaan (Swasta, BUMN) → Pemerintah → Perorangan (Personal) → Lainnya (NGO / kosong);
 //    di dalam jenis: total order terbanyak, lalu omset terbesar. ═══
-let PLG_ROWS_ = [], PLG_MUAT_ = false;
+let PLG_ROWS_ = [], PLG_MUAT_ = false, PLG_SEMUA_ = false;
+const PLG_MAKS_ = 20; // baris per jenis yang digambar sebelum "tampilkan semua"
 const PLG_JENIS_ = [
   {k:'usaha', label:'Perusahaan',            re:/swasta|bumn|bumd|perusahaan/i},
   {k:'pem',   label:'Instansi Pemerintah',   re:/pemerintah|dinas|pemda|pemk|instansi/i},
@@ -4938,11 +4939,16 @@ const PLG_JENIS_ = [
 const plgHp_ = s => { const d = String(s||'').replace(/\D/g,''); return d.length >= 8 ? d.replace(/^62/,'0') : String(s||'').trim().toLowerCase(); };
 const plgNm_ = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
 // cari data pelanggan (sheet Pelanggan) utk satu order: lewat Customer ID (no. HP / ID), cadangan lewat nama
+let PLG_IDX_ = null;
+function plgIndeks_(){
+  if(PLG_IDX_ && PLG_IDX_.src === CUSTOMERS && PLG_IDX_.n === CUSTOMERS.length) return PLG_IDX_;
+  const hp = new Map(), nm = new Map(), tambah = (m, k, c) => { if(!k) return; const l = m.get(k); if(l){ if(l.indexOf(c) < 0) l.push(c); } else m.set(k, [c]); };
+  CUSTOMERS.forEach(c => { tambah(hp, plgHp_(c.no_hp), c); tambah(hp, plgHp_(c.id), c); tambah(nm, plgNm_(c.nama_instansi), c); tambah(nm, plgNm_(c.nama), c); });
+  return (PLG_IDX_ = {src: CUSTOMERS, n: CUSTOMERS.length, hp, nm});
+}
 function plgCari_(o){
-  const cid = plgHp_(o.cid);
-  let c = cid ? CUSTOMERS.filter(x => plgHp_(x.no_hp) === cid || plgHp_(x.id) === cid) : [];
-  if(!c.length) c = CUSTOMERS.filter(x => [x.nama_instansi, x.nama].some(y => y && plgNm_(y) === plgNm_(o.cust)));
-  return c;
+  const I = plgIndeks_(), cid = plgHp_(o.cid);
+  return ((cid && I.hp.get(cid)) || I.nm.get(plgNm_(o.cust)) || []).slice();
 }
 function renderPelangganBulan_(){
   const el = document.getElementById('cf-pelanggan'), j = CF_DATA_; if(!el || !j) return;
@@ -4974,10 +4980,15 @@ function renderPelangganBulan_(){
   const th = 'padding:5px 6px;border-bottom:2px solid var(--bdr);white-space:nowrap;font-size:10px;color:var(--inks);', td = 'padding:4px 6px;border-bottom:1px solid var(--bdr);white-space:nowrap;';
   const sticky = 'position:sticky;left:0;background:var(--card);z-index:1;';
   const jml = {}; rows.forEach(x => { const g = jml[x.jenis] || (jml[x.jenis] = {n:0, o:0}); g.n++; g.o += x.n; });
+  const lblB = {}; bulanList.forEach(b => { lblB[b] = formatBulanLabel_(b); });
+  // HP: gambar maks PLG_MAKS_ pelanggan per jenis (tabel ribuan baris membuat aplikasi lambat); tombol "tampilkan semua"
+  const ke = {}; rows.forEach((x,i) => { x.idx = i; x.urutJ = ke[x.jenis] = (ke[x.jenis] || 0) + 1; });
+  const tampil = PLG_SEMUA_ ? rows : rows.filter(x => x.urutJ <= PLG_MAKS_);
+  const tersembunyi = rows.length - tampil.length;
   let noJ = 0;
-  const body = rows.map((x,i) => { const kepala = (i === 0 || rows[i-1].jenis !== x.jenis) ? (noJ = 0, `<tr><td colspan="${N + 5}" style="padding:8px 6px 4px;font-size:11px;font-weight:700;color:#E8600A;${sticky}">${PLG_JENIS_[x.jenis].label} <span style="font-weight:400;color:var(--inks);">· ${jml[x.jenis].n} pelanggan · ${jml[x.jenis].o} order</span></td></tr>`) : ''; noJ++; return kepala + `<tr><td style="${td}${sticky}text-align:right;color:var(--inks);">${noJ}</td>
+  const body = tampil.map((x,ti) => { const i = x.idx, kepala = (ti === 0 || tampil[ti-1].jenis !== x.jenis) ? (noJ = 0, `<tr><td colspan="${N + 5}" style="padding:8px 6px 4px;font-size:11px;font-weight:700;color:#E8600A;${sticky}">${PLG_JENIS_[x.jenis].label} <span style="font-weight:400;color:var(--inks);">· ${jml[x.jenis].n} pelanggan · ${jml[x.jenis].o} order</span></td></tr>`) : ''; noJ++; return kepala + `<tr><td style="${td}${sticky}text-align:right;color:var(--inks);">${noJ}</td>
     <td style="${td}${sticky}left:28px;max-width:160px;overflow:hidden;text-overflow:ellipsis;"><a href="#" onclick="bukaPelangganOrder_(${i});return false;" style="color:var(--blu);text-decoration:underline;" title="${esc(x.nama)}${x.tipe ? ' · ' + esc(x.tipe) : ''}">${esc(x.nama)}</a></td>
-    ${bulanList.map(b => { const n = x.bln[b]||0; return `<td style="${td}text-align:center;${n ? 'font-weight:700;' : 'color:#C9BFB3;'}"${n ? ` title="${formatBulanLabel_(b)}: ${n} order · ${cfRp_(x.rp[b])}"` : ''}>${n || '–'}</td>`; }).join('')}
+    ${bulanList.map(b => { const n = x.bln[b]||0; return `<td style="${td}text-align:center;${n ? 'font-weight:700;' : 'color:#C9BFB3;'}"${n ? ` title="${lblB[b]}: ${n} order · ${formatRupiahSingkat_(x.rp[b])}"` : ''}>${n || '–'}</td>`; }).join('')}
     <td style="${td}text-align:center;font-weight:700;">${x.n}</td><td style="${td}text-align:right;">${formatRupiahSingkat_(x.omset)}</td><td style="${td}text-align:center;color:${Object.keys(x.bln).length === N ? '#1B7A4A' : 'var(--inks)'};">${Object.keys(x.bln).length}/${N}</td></tr>`; }).join('');
   const totN = b => rows.reduce((t,x) => t + (x.bln[b]||0), 0);
   el.innerHTML = `<div style="font-size:11px;color:var(--inkm);margin-bottom:6px;">${rows.length} pelanggan · ${orders.length} order</div>
@@ -4985,11 +4996,13 @@ function renderPelangganBulan_(){
     <table style="border-collapse:separate;border-spacing:0;font-size:11px;width:100%;">
       <thead><tr style="position:sticky;top:0;background:var(--card);z-index:2;">
         <th style="${th}${sticky}text-align:right;width:22px;">#</th><th style="${th}${sticky}left:28px;text-align:left;">Pelanggan</th>
-        ${bulanList.map(b => `<th style="${th}text-align:center;">${formatBulanLabel_(b)}</th>`).join('')}
+        ${bulanList.map(b => `<th style="${th}text-align:center;">${lblB[b]}</th>`).join('')}
         <th style="${th}text-align:center;">Total order</th><th style="${th}text-align:right;">Omset</th><th style="${th}text-align:center;">Bulan</th></tr></thead>
       <tbody>${body}
         <tr style="font-weight:700;"><td style="${td}${sticky}"></td><td style="${td}${sticky}left:28px;">Total order</td>${bulanList.map(b => `<td style="${td}text-align:center;">${totN(b)}</td>`).join('')}<td style="${td}text-align:center;">${orders.length}</td><td style="${td}text-align:right;">${formatRupiahSingkat_(rows.reduce((t,x)=>t+x.omset,0))}</td><td style="${td}"></td></tr>
       </tbody></table></div>
+    ${tersembunyi > 0 ? `<button class="bico" onclick="PLG_SEMUA_=true;renderPelangganBulan_();" style="width:100%;margin-top:6px;">Tampilkan semua pelanggan (+${tersembunyi} lagi)</button>`
+      : PLG_SEMUA_ && rows.length > PLG_MAKS_ ? `<button class="bico" onclick="PLG_SEMUA_=false;renderPelangganBulan_();" style="width:100%;margin-top:6px;">Ringkas (${PLG_MAKS_} teratas per jenis)</button>` : ''}
     <div style="font-size:10px;color:var(--inks);margin-top:4px;">Jumlah order per bulan tanggal kirim (bukan Batal), termasuk order yang sudah masuk untuk tanggal ke depan. Pelanggan dikelompokkan menurut nama (dari sheet Pelanggan via Customer ID; bila kosong, Nama Penerima). Urut per jenis (kolom Instansi di sheet Pelanggan): Perusahaan (Swasta, BUMN) → Instansi Pemerintah → Perorangan (Personal) → Lainnya (NGO / belum diisi); dalam jenis: total order terbanyak, lalu omset terbesar.${CUSTOMERS.length ? '' : ' ⏳ Data jenis pelanggan sedang dimuat.'} Sentuh angka = omset bulan itu. Bulan = jumlah bulan pelanggan itu order.</div>`;
 }
 // Detail pelanggan (sheet Pelanggan) dari pop up daftar order: dicocokkan lewat Customer ID order (= no. HP / ID), cadangan lewat nama.
@@ -5054,6 +5067,7 @@ async function simpanDetailPelanggan_(ci){
     const idx = CUSTOMERS.findIndex(x => x.id === c.id);
     if(idx >= 0) CUSTOMERS[idx] = {...CUSTOMERS[idx], ...data};
     Object.assign(c, data);
+    PLG_IDX_ = null;
     cSet('alima_custs', CUSTOMERS);
     renderPelangganBulan_(); // jenis pelanggan bisa berubah
     toast('Data pelanggan ' + data.nama + ' tersimpan ✓','ok');
@@ -5839,6 +5853,7 @@ function renderLaukPilihan_(){
   renderMenuPilihan_('gf-tambahpilih-chart', GF_LAUK_ && GF_LAUK_.tambahanPilihan, 'Menu tambahan', 'Tambahan', '🥗');
   renderMenuPilihan_('gf-sayurpilih-chart', GF_LAUK_ && GF_LAUK_.sayurPilihan, 'Sayur', 'Sayur', '🥬');
 }
+const MENU_MAKS_ = 30, MENU_SEMUA_ = {};
 function renderMenuPilihan_(idEl, P, judulKolom, namaKolomSheet, ico){
   const el = document.getElementById(idEl); if(!el) return;
   if(!P){ el.innerHTML = `<div class="empty"><div class="eico">${ico}</div><p>Data belum ada — klik ↻ untuk memuat ulang.</p></div>`; return; }
@@ -5854,8 +5869,10 @@ function renderMenuPilihan_(idEl, P, judulKolom, namaKolomSheet, ico){
   const totB = b => rows.reduce((t,x) => t + ((d[b]||{})[x.k]||0), 0), totAll = rows.reduce((t,x) => t + x.tot, 0);
   const th = 'padding:5px 6px;border-bottom:2px solid var(--bdr);white-space:nowrap;font-size:10px;color:var(--inks);', td = 'padding:4px 6px;border-bottom:1px solid var(--bdr);white-space:nowrap;';
   const sticky = 'position:sticky;left:0;background:var(--card);z-index:1;';
+  // HP: gambar maks MENU_MAKS_ baris (tabel ratusan menu membuat aplikasi lambat); tombol "tampilkan semua"
+  const semua = !!MENU_SEMUA_[idEl], tampil = semua ? rows : rows.slice(0, MENU_MAKS_), sisaN = rows.length - tampil.length;
   let pisah = false;
-  const body = rows.map((x,i) => {
+  const body = tampil.map((x,i) => {
     const garis = !x.rutin && !pisah && i > 0 ? (pisah = true) : false;
     return `${garis ? `<tr><td colspan="${N + 3}" style="padding:6px 6px 3px;font-size:10px;font-weight:700;color:var(--inks);${sticky}">Menu lainnya (muncul &lt; ${batas} bulan)</td></tr>` : ''}
     <tr><td style="${td}${sticky}text-align:right;color:var(--inks);">${i+1}</td><td style="${td}${sticky}left:28px;font-weight:${x.rutin ? 700 : 400};">${x.k}</td>
@@ -5871,6 +5888,8 @@ function renderMenuPilihan_(idEl, P, judulKolom, namaKolomSheet, ico){
       <tbody>${rows.length && rows[0].rutin ? `<tr><td colspan="${N + 3}" style="padding:6px 6px 3px;font-size:10px;font-weight:700;color:#1B7A4A;${sticky}">Ada (atau hampir ada) setiap bulan — muncul ≥ ${batas} dari ${N} bulan</td></tr>` : ''}${body}
         <tr style="font-weight:700;"><td style="${td}${sticky}"></td><td style="${td}${sticky}left:28px;">Total porsi</td>${bulanList.map(b => `<td style="${td}text-align:right;">${fN(totB(b))}</td>`).join('')}<td style="${td}text-align:right;">${fN(totAll)}</td><td style="${td}"></td></tr>
       </tbody></table></div>
+    ${sisaN > 0 ? `<button class="bico" onclick="MENU_SEMUA_['${idEl}']=true;renderLaukPilihan_();" style="width:100%;margin-top:6px;">Tampilkan semua menu (+${sisaN} lagi)</button>`
+      : semua && rows.length > MENU_MAKS_ ? `<button class="bico" onclick="MENU_SEMUA_['${idEl}']=false;renderLaukPilihan_();" style="width:100%;margin-top:6px;">Ringkas (${MENU_MAKS_} teratas)</button>` : ''}
     <div style="font-size:10px;color:var(--inks);margin-top:4px;">Porsi (Qty) dari kolom ${namaKolomSheet} tab Orders (bukan Batal), per bulan tanggal kirim — termasuk order yang sudah masuk untuk tanggal ke depan. Urutan: menu yang muncul di ≥ ${batas} dari ${N} bulan dulu (urut total porsi), lalu menu lainnya (urut total porsi). Diperbarui harian jam 13:00 (↻ untuk paksa).</div>`;
 }
 function renderGrafikLauk_(){
