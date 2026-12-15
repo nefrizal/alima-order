@@ -2129,8 +2129,22 @@ function waDriverPakai_(o){
 function waDriverPelanggan_(o){
   if(!CUSTOMERS.length){ const c = cGet('alima_custs'); if(c) CUSTOMERS = c; }
   const nHp = s => { const d = String(s||'').replace(/\D/g,''); return d.length >= 8 ? d.replace(/^62/,'0') : String(s||'').trim().toLowerCase(); };
-  const id = nHp(o.customer_id);
-  return id ? CUSTOMERS.find(c => nHp(c.no_hp) === id || nHp(c.id) === id) : null;
+  const cari = v => { const id = nHp(v); return id ? CUSTOMERS.find(c => nHp(c.no_hp) === id || nHp(c.id) === id) : null; };
+  const nm = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+  // sebutan harus milik PENERIMA: data pelanggan dgn no. HP penerima; pemesan hanya dipakai bila namanya = nama penerima
+  const pen = cari(o.no_hp_penerima); if(pen) return pen;
+  const pem = cari(o.customer_id);
+  return pem && o.nama_penerima && nm(pem.nama) === nm(o.nama_penerima) ? pem : null;
+}
+// Paket utk pesan driver: nama produk + lauk utama (mis. "Nasi kotak Ayam Bakar"); tanpa lauk utama → nama paket apa adanya
+function waDriverPaket_(o){
+  const paket = String(o.paket||'').trim(), lauk = String(o.lauk_utama||'').trim();
+  if(!lauk || lauk === '—') return paket || '—';
+  const p = paket.toLowerCase(), data = (typeof PAKET_DATA !== 'undefined' && PAKET_DATA) || {};
+  let produk = Object.keys(data).find(k => (data[k]||[]).some(x => String(x.nama||'').trim().toLowerCase() === p));
+  if(!produk) produk = Object.keys(data).sort((a,b) => b.length - a.length).find(k => p.indexOf(k) === 0);
+  if(!produk) return paket ? paket + ' (' + lauk + ')' : lauk;
+  return produk.charAt(0).toUpperCase() + produk.slice(1) + ' ' + lauk;
 }
 function waDriverPesan_(o){
   const jam = Number(new Date().toLocaleString('en-US', {timeZone:'Asia/Jakarta', hour:'numeric', hour12:false})) % 24;
@@ -2138,22 +2152,17 @@ function waDriverPesan_(o){
   const c = waDriverPelanggan_(o);
   const SEBUT = {'bu':'Bu', 'bp.':'Bp.', 'bp':'Bp.', 'kak':'Kak', 'mba':'Mba'};
   const sebut = c ? (SEBUT[String(c.gender||'').trim().toLowerCase()] || '') : '';
-  const nama = (c && (c.nama || c.nama_instansi)) || o.nama_penerima || '';
-  const menu = [['Nasi',o.nasi],['Lauk Utama',o.lauk_utama],['Tambahan',o.tambahan],['Sayur',o.sayur],['Sambal',o.sambal],['Kerupuk',o.kerupuk],['Buah',o.buah],['Air Mineral',o.air_mineral],
-    ['Kemasan',o.kemasan],['Pilihan 1',o.pilihan_lain_1],['Pilihan 2',o.pilihan_lain_2],['Pilihan 3',o.pilihan_lain_3],['Pilihan 4',o.pilihan_lain_4],['Pilihan 5',o.pilihan_lain_5],
-    ['Puding',o.puding],['Snack',o.snack],['Minuman',o.minuman]].filter(([,v]) => v && v !== '—');
-  const menuUrut = typeof urutkanMenuPerGroup_ === 'function' ? urutkanMenuPerGroup_(menu) : menu;
+  const nama = o.nama_penerima || (c && (c.nama || c.nama_instansi)) || '';
   const b = [];
-  b.push(`Selamat ${salam}, saya driver KSM yang delivery pesanan ${[sebut, nama].filter(Boolean).join(' ') || 'Bapak/Ibu'} dengan rincian sbb:`);
+  b.push(`Selamat ${salam}, saya driver KSM otw delivery pesanan ${[sebut, nama].filter(Boolean).join(' ') || 'Bapak/Ibu'} dengan rincian sbb:`);
   b.push('');
   b.push('No. Order: ' + o.no_order);
   b.push('📅 Tanggal Kirim: ' + fd(o.tanggal_kirim));
   b.push('🕐 Jam Sampai: ' + (o.jam_sampai || '—'));
-  b.push('🍱 Paket: ' + (o.paket || '—'));
+  b.push('🍱 Paket: ' + waDriverPaket_(o));
   b.push('👥 Qty: ' + (o.qty || 0) + ' pax');
   if(o.nama_penerima) b.push('👤 Penerima: ' + o.nama_penerima);
   if(o.alamat_pengiriman) b.push('📍 ' + o.alamat_pengiriman);
-  if(menuUrut.length){ b.push(''); b.push('🥘 Komposisi Menu'); menuUrut.forEach(([k,v]) => b.push('- ' + k + ': ' + v)); }
   if(o.keterangan){ b.push(''); b.push('Keterangan: ' + o.keterangan); }
   b.push(''); b.push('Terima kasih');
   return b.join('\n');
