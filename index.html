@@ -6362,6 +6362,62 @@ function urutkanMenuPerGroup_(pairs){
   }).sort((a,b) => a.urut - b.urut || a.i - b.i).map(x => [x.lbl, x.v]);
 }
 
+// ══ WA DRIVER → PENERIMA: pesan pembuka otomatis saat no. HP penerima di Detail Order diketuk oleh driver ══
+// Driver = user bukan admin/sales, atau nama user = driver yang ditugaskan di order itu. Admin/sales tetap chat biasa.
+function waDriverPakai_(o){
+  if(!CURRENT_USER) return false;
+  if(o && o.driver && String(o.driver).trim().toLowerCase() === String(CURRENT_USER.nama||'').trim().toLowerCase()) return true;
+  return !isFullAccessRole(CURRENT_USER.role);
+}
+function waDriverPelanggan_(o){
+  if(!CUSTOMERS.length){ const c = cGet('alima_custs'); if(c) CUSTOMERS = c; }
+  const nHp = s => { const d = String(s||'').replace(/\D/g,''); return d.length >= 8 ? d.replace(/^62/,'0') : String(s||'').trim().toLowerCase(); };
+  const id = nHp(o.customer_id);
+  return id ? CUSTOMERS.find(c => nHp(c.no_hp) === id || nHp(c.id) === id) : null;
+}
+function waDriverPesan_(o){
+  const jam = Number(new Date().toLocaleString('en-US', {timeZone:'Asia/Jakarta', hour:'numeric', hour12:false})) % 24;
+  const salam = jam >= 3 && jam < 11 ? 'pagi' : jam < 15 && jam >= 11 ? 'siang' : jam < 18 && jam >= 15 ? 'sore' : 'malam';
+  const c = waDriverPelanggan_(o);
+  const SEBUT = {'bu':'Bu', 'bp.':'Bp.', 'bp':'Bp.', 'kak':'Kak', 'mba':'Mba'};
+  const sebut = c ? (SEBUT[String(c.gender||'').trim().toLowerCase()] || '') : '';
+  const nama = (c && (c.nama || c.nama_instansi)) || o.nama_penerima || '';
+  const menu = [['Nasi',o.nasi],['Lauk Utama',o.lauk_utama],['Tambahan',o.tambahan],['Sayur',o.sayur],['Sambal',o.sambal],['Kerupuk',o.kerupuk],['Buah',o.buah],['Air Mineral',o.air_mineral],
+    ['Kemasan',o.kemasan],['Pilihan 1',o.pilihan_lain_1],['Pilihan 2',o.pilihan_lain_2],['Pilihan 3',o.pilihan_lain_3],['Pilihan 4',o.pilihan_lain_4],['Pilihan 5',o.pilihan_lain_5],
+    ['Puding',o.puding],['Snack',o.snack],['Minuman',o.minuman]].filter(([,v]) => v && v !== '—');
+  const menuUrut = typeof urutkanMenuPerGroup_ === 'function' ? urutkanMenuPerGroup_(menu) : menu;
+  const b = [];
+  b.push(`Selamat ${salam}, saya driver KSM yang delivery pesanan ${[sebut, nama].filter(Boolean).join(' ') || 'Bapak/Ibu'} dengan rincian sbb:`);
+  b.push('');
+  b.push('No. Order: ' + o.no_order);
+  b.push('📅 Tanggal Kirim: ' + fd(o.tanggal_kirim));
+  b.push('🕐 Jam Sampai: ' + (o.jam_sampai || '—'));
+  b.push('🍱 Paket: ' + (o.paket || '—'));
+  b.push('👥 Qty: ' + (o.qty || 0) + ' pax');
+  if(o.nama_penerima) b.push('👤 Penerima: ' + o.nama_penerima);
+  if(o.alamat_pengiriman) b.push('📍 ' + o.alamat_pengiriman);
+  if(menuUrut.length){ b.push(''); b.push('🥘 Komposisi Menu'); menuUrut.forEach(([k,v]) => b.push('- ' + k + ': ' + v)); }
+  if(o.keterangan){ b.push(''); b.push('Keterangan: ' + o.keterangan); }
+  b.push(''); b.push('Terima kasih');
+  return b.join('\n');
+}
+// muat data pelanggan di latar (utk sebutan + nama pelanggan) bila driver membuka detail order & data belum ada
+let WA_CUST_MUAT_ = false;
+function waDriverSiapkan_(o){
+  if(!o || !o.no_hp_penerima || !waDriverPakai_(o) || WA_CUST_MUAT_) return;
+  if(!CUSTOMERS.length){ const c = cGet('alima_custs'); if(c) CUSTOMERS = c; }
+  if(CUSTOMERS.length) return;
+  WA_CUST_MUAT_ = true;
+  gasFetch(APP.GAS_URL + '?action=getCustomers&t=' + Date.now()).then(j => { if(j && j.success && j.data){ CUSTOMERS = j.data; cSet('alima_custs', j.data); } }).catch(() => { WA_CUST_MUAT_ = false; });
+}
+// dipanggil saat link diketuk → href diisi tepat sebelum WhatsApp dibuka (salam sesuai jam saat itu)
+function waDriverKlik_(a, no){
+  const o = allOrders.find(x => String(x.no_order) === String(no)) || (typeof OD_TERAKHIR_ !== 'undefined' ? OD_TERAKHIR_ : null);
+  if(!o) return true;
+  a.href = 'https://wa.me/' + normalizeWA(String(o.no_hp_penerima)) + '?text=' + encodeURIComponent(waDriverPesan_(o));
+  return true;
+}
+let OD_TERAKHIR_ = null;
 function openOrderDetail(no, infoSaja, oPre){
   const o = oPre || allOrders.find(x => String(x.no_order) === String(no));
   if(!o){ toast('Data order tidak ditemukan (coba refresh).','err'); return; }
@@ -6381,6 +6437,7 @@ function openOrderDetail(no, infoSaja, oPre){
   const tot = Number(o.jumlah_total)||0;
   const bc={Baru:'bb',Proses:'bp',Selesai:'bs',Batal:'bx'};
 
+  OD_TERAKHIR_ = o; waDriverSiapkan_(o);
   document.getElementById('od-body').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
       ${(!infoSaja && o.status !== 'Batal' && document.getElementById('tab-form') && !document.getElementById('tab-form').classList.contains('hide'))
@@ -6398,7 +6455,9 @@ function openOrderDetail(no, infoSaja, oPre){
     <div style="margin-top:12px;font-size:12px;color:var(--inkm);line-height:1.8;">
       <strong>${o.nama_penerima||o.customer_id||'—'}</strong><br>
       📱 ${o.no_hp_penerima
-        ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a>`
+        ? (waDriverPakai_(o)
+          ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}')" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima — pesan pembuka driver otomatis">${o.no_hp_penerima}</a>`
+          : `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a>`)
         : '—'}<br>
       📍 ${o.alamat_pengiriman||'—'}
       ${o.koordinat?`<br>🗺️ ${o.koordinat}`:''}
