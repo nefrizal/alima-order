@@ -5013,15 +5013,74 @@ async function bukaDetailPelanggan_(i){
   const semua = (CF_DATA_ && CF_DATA_.orders || []).filter(x => cid ? nHp(x.cid) === cid : nNm(x.cust) === nNm(o.cust));
   const ring = semua.length ? `<div style="font-size:11px;color:var(--inkm);margin-bottom:8px;">${semua.length} order · ${cfRp_(semua.reduce((t,x)=>t+x.total,0))} · pertama ${fd(semua.reduce((a,x)=>x.tgl<a?x.tgl:a, semua[0].tgl))} · terakhir ${fd(semua.reduce((a,x)=>x.tgl>a?x.tgl:a, semua[0].tgl))}</div>` : '';
   if(!cocok.length){ body.innerHTML = ring + `<div class="empty"><div class="eico">🔍</div><p>Data pelanggan tidak ditemukan di sheet Pelanggan${o.cid ? ' (Customer ID ' + esc(o.cid) + ')' : ''}.</p></div>`; return; }
-  const td = 'padding:5px 6px;border-bottom:1px solid var(--bdr);vertical-align:top;', tk = td + 'color:var(--inks);white-space:nowrap;width:1%;';
-  const kartu = c => {
-    const wa = c.no_hp ? `<a href="https://wa.me/${normalizeWA(String(c.no_hp))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;">${esc(c.no_hp)}</a>` : '—';
+  PLG_EDIT_ = cocok;
+  const bisaUbah = !(CURRENT_USER && CURRENT_USER.role === 'karyawan');
+  const inp = 'width:100%;padding:6px 8px;border:1px solid var(--bdr);border-radius:8px;font-size:12px;box-sizing:border-box;';
+  const opsi = (daftar, nilai) => { const l = daftar.slice(); if(nilai && !l.some(x => x.toLowerCase() === String(nilai).toLowerCase())) l.unshift(nilai); return '<option value="">— Pilih —</option>' + l.map(x => `<option${String(nilai).toLowerCase() === x.toLowerCase() ? ' selected' : ''}>${esc(x)}</option>`).join(''); };
+  const kartu = (c, ci) => {
     const kr = String(c.koordinat||'').trim();
-    const peta = kr ? `<a href="https://www.google.com/maps?q=${encodeURIComponent(kr)}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">${esc(kr)}</a>` : '—';
-    const baris = [['ID', esc(c.id)||'—'], ['Nama Sales', esc(c.sales)||'—'], ['Gender', esc(c.gender)||'—'], ['Nama', esc(c.nama)||'—'], ['Nama Instansi/Perusahaan', esc(c.nama_instansi)||'—'], ['No. HP', wa], ['Instansi', esc(c.instansi)||'—'], ['Alamat', esc(c.alamat)||'—'], ['Koordinat', peta]];
-    return `<table style="width:100%;font-size:12px;border-collapse:collapse;margin-bottom:10px;">${baris.map(([k,v]) => `<tr><td style="${tk}">${k}</td><td style="${td}">${v}</td></tr>`).join('')}</table>`;
+    const p = f => `plg-${f}-${ci}`, dis = bisaUbah ? '' : ' disabled';
+    const fld = (label, isi, ekstra) => `<div style="margin-bottom:6px;"><div style="font-size:10px;color:var(--inks);margin-bottom:2px;">${label}${ekstra||''}</div>${isi}</div>`;
+    return `<div style="margin-bottom:10px;">
+      ${fld('ID', `<div style="font-size:12px;font-weight:700;padding:4px 0;">${esc(c.id)||'—'}</div>`)}
+      ${fld('Nama Sales', `<input id="${p('sales')}" style="${inp}" value="${esc(c.sales).replace(/"/g,'&quot;')}"${dis}>`)}
+      ${fld('Gender', `<select id="${p('gender')}" style="${inp}"${dis}>${opsi(['bu','bp.','kak','mba'], c.gender)}</select>`)}
+      ${fld('Nama', `<input id="${p('nama')}" style="${inp}" value="${esc(c.nama).replace(/"/g,'&quot;')}"${dis}>`)}
+      ${fld('Nama Instansi/Perusahaan', `<input id="${p('nama_instansi')}" style="${inp}" value="${esc(c.nama_instansi).replace(/"/g,'&quot;')}"${dis}>`)}
+      ${fld('No. HP', `<input id="${p('no_hp')}" type="tel" style="${inp}" value="${esc(c.no_hp).replace(/"/g,'&quot;')}"${dis}>`, c.no_hp ? ` · <a href="https://wa.me/${normalizeWA(String(c.no_hp))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;">chat WA</a>` : '')}
+      ${fld('Instansi', `<select id="${p('instansi')}" style="${inp}"${dis}>${opsi(['Pemerintah','Swasta','BUMN','Personal','NGO'], c.instansi)}</select>`)}
+      ${fld('Alamat', `<textarea id="${p('alamat')}" rows="2" style="${inp}resize:vertical;"${dis}>${esc(c.alamat)}</textarea>`)}
+      ${fld('Koordinat', `<input id="${p('koordinat')}" style="${inp}" value="${esc(kr).replace(/"/g,'&quot;')}" placeholder="-0.95, 100.35"${dis}>`, kr ? ` · <a href="https://www.google.com/maps?q=${encodeURIComponent(kr)}" target="_blank" rel="noopener" style="color:var(--blu);">buka peta</a>` : '')}
+      ${bisaUbah ? `<button id="${p('btn')}" class="bico" onclick="simpanDetailPelanggan_(${ci})" style="width:100%;height:38px;margin-top:4px;">💾 Simpan perubahan pelanggan</button>
+        <div style="font-size:10px;color:var(--inks);margin-top:4px;">Mengubah No. HP tidak mengubah Customer ID di order yang sudah ada.</div>` : ''}
+    </div>`;
   };
-  body.innerHTML = ring + (cocok.length > 1 ? `<div style="font-size:11px;color:#E8600A;margin-bottom:6px;">⚠️ ${cocok.length} data pelanggan cocok — semuanya ditampilkan.</div>` : '') + cocok.map(kartu).join('<hr style="border:none;border-top:2px dashed var(--bdr);margin:6px 0 10px;">');
+  body.innerHTML = ring + (cocok.length > 1 ? `<div style="font-size:11px;color:#E8600A;margin-bottom:6px;">⚠️ ${cocok.length} data pelanggan cocok — semuanya ditampilkan.</div>` : '') + cocok.map(kartu).join('<hr style="border:none;border-top:2px dashed var(--bdr);margin:6px 0 10px;">')
+    + `<div style="font-weight:700;font-size:12px;margin:14px 0 4px;">🧾 Riwayat order</div><div id="plg-riwayat"><div class="swrap"><div class="sp"></div>Memuat riwayat order…</div></div>`;
+  muatRiwayatPelanggan_(o.cid, o.cust);
+}
+let PLG_EDIT_ = [];
+async function simpanDetailPelanggan_(ci){
+  const c = PLG_EDIT_[ci]; if(!c) return;
+  const v = f => { const e = document.getElementById(`plg-${f}-${ci}`); return e ? e.value.trim() : ''; };
+  const data = { id:c.id, sales:v('sales'), gender:v('gender'), nama:v('nama'), nama_instansi:v('nama_instansi'), no_hp:v('no_hp'), instansi:v('instansi'), alamat:v('alamat'), koordinat:v('koordinat') };
+  if(!data.nama) return toast('Nama wajib diisi.','err');
+  if(data.no_hp !== String(c.no_hp||'').trim() && !confirm('No. HP diubah. Order lama tetap memakai Customer ID lama (no. HP lama). Lanjut simpan?')) return;
+  const btn = document.getElementById(`plg-btn-${ci}`); if(btn){ btn.disabled = true; btn.textContent = 'Menyimpan…'; }
+  try{
+    const j = await gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'updateCustomer', ...data}).toString() + '&t=' + Date.now());
+    if(!j.success) throw new Error(j.message || 'Gagal menyimpan.');
+    const idx = CUSTOMERS.findIndex(x => x.id === c.id);
+    if(idx >= 0) CUSTOMERS[idx] = {...CUSTOMERS[idx], ...data};
+    Object.assign(c, data);
+    cSet('alima_custs', CUSTOMERS);
+    renderPelangganBulan_(); // jenis pelanggan bisa berubah
+    toast('Data pelanggan ' + data.nama + ' tersimpan ✓','ok');
+  }catch(e){ toast('Gagal: ' + e.message,'err'); }
+  finally{ if(btn){ btn.disabled = false; btn.textContent = '💾 Simpan perubahan pelanggan'; } }
+}
+// Riwayat order pelanggan (seluruh riwayat, dari tab Orders): No Order, tanggal, jam, paket, qty, jumlah
+async function muatRiwayatPelanggan_(cid, nama){
+  const el = document.getElementById('plg-riwayat'); if(!el) return;
+  try{
+    const j = await gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'getRiwayatPelanggan', cid: cid||'', nama: nama||''}).toString() + '&t=' + Date.now());
+    if(!j.success) throw new Error(j.message || 'gagal');
+    const box = document.getElementById('plg-riwayat'); if(!box) return;
+    const rows = j.orders || [];
+    if(!rows.length){ box.innerHTML = '<div style="font-size:11px;color:var(--inks);">Belum ada order.</div>'; return; }
+    const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    const th = 'style="text-align:left;padding:4px;border-bottom:2px solid var(--bdr);white-space:nowrap;font-size:10px;color:var(--inks);"', thr = th.replace('left','right');
+    const td = 'padding:4px;border-bottom:1px solid var(--bdr);', tdr = td + 'text-align:right;white-space:nowrap;';
+    const aktif = rows.filter(o => o.status !== 'Batal');
+    box.innerHTML = `<div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;">
+      <tr><th ${th}>No Order</th><th ${th}>Tanggal</th><th ${th}>Jam</th><th ${th}>Paket</th><th ${thr}>Qty</th><th ${thr}>Jumlah</th></tr>
+      ${rows.map(o => { const batal = o.status === 'Batal'; return `<tr style="${batal ? 'color:#B0A89E;text-decoration:line-through;' : ''}" ${batal ? 'title="Batal"' : ''}>
+        <td style="${td}white-space:nowrap;"><a href="#" onclick="document.getElementById('plg-modal').classList.add('hide');bukaDetailInfo_('${esc(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;">${esc(o.no)}</a></td>
+        <td style="${td}white-space:nowrap;">${o.tgl ? fd(o.tgl) : '—'}</td><td style="${td}white-space:nowrap;">${esc(o.jam)||'—'}</td><td style="${td}">${esc(o.paket)||'—'}</td>
+        <td style="${tdr}">${(o.qty||0).toLocaleString('id-ID')}</td><td style="${tdr}">${Math.round(o.total||0).toLocaleString('id-ID')}</td></tr>`; }).join('')}
+      <tr style="font-weight:700;"><td style="${td}" colspan="4">${aktif.length} order${rows.length > aktif.length ? ` <span style="font-weight:400;color:var(--inks);">(+${rows.length - aktif.length} batal, tidak dihitung)</span>` : ''}</td><td style="${tdr}">${aktif.reduce((t,o)=>t+(o.qty||0),0).toLocaleString('id-ID')}</td><td style="${tdr}">${Math.round(aktif.reduce((t,o)=>t+(o.total||0),0)).toLocaleString('id-ID')}</td></tr>
+    </table></div>`;
+  }catch(e){ const box = document.getElementById('plg-riwayat'); if(box) box.innerHTML = `<div style="font-size:11px;color:#C0392B;">Gagal memuat riwayat: ${e.message}</div>`; }
 }
 function bukaPelangganOrder_(i){
   const x = PLG_ROWS_[i]; if(!x || !CF_DATA_) return;
