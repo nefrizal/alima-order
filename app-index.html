@@ -1007,7 +1007,16 @@ async function handleGoogleCredential(resp){
   const btnBox = document.getElementById('g_id_signin_container');
   if (btnBox) btnBox.style.display = 'none';
   try{
-    const j = await gasFetch(APP.GAS_URL + '?action=checkAuth&id_token=' + encodeURIComponent(resp.credential) + '&t=' + Date.now());
+    // Coba sampai 3x bila koneksi putus (sinyal HP / server Google lambat), dgn jeda singkat
+    let j = null, errTerakhir = null;
+    for (let k = 1; k <= 3 && !j; k++) {
+      try { j = await gasFetch(APP.GAS_URL + '?action=checkAuth&id_token=' + encodeURIComponent(resp.credential) + '&t=' + Date.now()); }
+      catch (e) {
+        errTerakhir = e;
+        if (k < 3) { document.getElementById('login-status').textContent = 'Koneksi lambat, mencoba lagi (' + (k + 1) + '/3)…'; await new Promise(r => setTimeout(r, 1500 * k)); }
+      }
+    }
+    if (!j) throw errTerakhir || new Error('tidak ada respons');
     if (!j.success) { showLoginDenied(j.message || 'Akun tidak terdaftar.'); return; }
 
     ID_TOKEN = j.session_token || resp.credential; // token sesi harian (s/d 23:59 WIB) kalau backend mendukung
@@ -1015,7 +1024,8 @@ async function handleGoogleCredential(resp){
     simpanSesiHarian_(user);
     masukApp_(user);
   }catch(e){
-    showLoginDenied('Gagal menghubungi server: ' + e.message);
+    const pesan = /failed to fetch|networkerror|load failed|network/i.test(String(e && e.message)) ? 'koneksi internet terputus / server tidak terjangkau. Periksa sinyal lalu ketuk tombol di bawah untuk mencoba lagi.' : e.message;
+    showLoginDenied('Gagal menghubungi server: ' + pesan);
   }
 }
 
