@@ -2530,8 +2530,8 @@ async function serahFoto_(input){
     const st = document.getElementById('serah-status');
     const g = j.wa_grup || {};
     if(st) st.innerHTML = `✅ Foto serah terima tersimpan (${nos.join(', ')}) · <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">lihat di Drive</a><br>`
-      + (g.ok ? '✅ Terkirim ke grup WA <b>KSM Delivery</b>' : '⚠️ Belum terkirim ke grup WA KSM Delivery: ' + String(g.alasan || 'tidak diketahui').replace(/</g,'&lt;'));
-    toast(g.ok ? 'Foto serah terima tersimpan & terkirim ke grup ✓' : 'Foto tersimpan, tapi gagal kirim ke grup WA', g.ok ? 'ok' : 'err');
+      + (g.ok ? '✅ Terkirim ke ' + String(g.tujuan || 'WA').replace(/</g,'&lt;') : '⚠️ Belum terkirim lewat WA: ' + String(g.alasan || 'tidak diketahui').replace(/</g,'&lt;'));
+    toast(g.ok ? 'Foto serah terima tersimpan & terkirim ke ' + (g.tujuan || 'WA') + ' ✓' : 'Foto tersimpan, tapi gagal kirim lewat WA', g.ok ? 'ok' : 'err');
   }catch(e){
     const st = document.getElementById('serah-status');
     if(st) st.innerHTML = '❌ Gagal mengunggah: ' + e.message + ' — ketuk 📷 untuk mengulang.'; else if(box) box.innerHTML = '';
