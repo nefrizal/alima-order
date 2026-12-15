@@ -6566,18 +6566,25 @@ function waDriverKlik_(a, no, mode){
     }
     a.href = polos; return true; // di luar jam berangkat–sampai: driver tetap bisa chat biasa
   }
-  // Ambil lokasi GPS HP dulu (maks 8 detik), lalu buka WA dgn pesan + link Google Maps posisi driver.
-  // Jendela dibuka SEKARANG (masih dalam ketukan) supaya tidak diblokir browser; alamatnya diisi setelah lokasi didapat.
-  let w = null; try{ w = window.open('about:blank', '_blank'); }catch(e){}
-  toast('📍 Mengambil lokasi terkini…');
-  waDriverLokasi_().then(lok => lok, err => { toast('Lokasi tidak terdeteksi (' + err + ') — pesan dikirim tanpa lokasi.', 'err'); return null; })
+  // DUA KETUKAN (andal di Android): ketukan 1 menyiapkan pesan (GPS + waktu tempuh, 5–10 dtk) lalu tombol berubah
+  // "✅ Ketuk lagi: buka WhatsApp"; ketukan 2 = link wa.me biasa → WhatsApp terbuka langsung.
+  // (Dulu: jendela kosong dibuka lalu diisi belakangan → di Android tertinggal "about:blank".) Pesan siap berlaku 2 menit.
+  const siap = Number(a.dataset.waSiap || 0);
+  if(siap && Date.now() - siap < 120000) return true; // href sudah berisi pesan lengkap
+  if(a.dataset.waProses === '1') return false;
+  if(!a.dataset.waAsli) a.dataset.waAsli = a.innerHTML;
+  a.dataset.waProses = '1'; a.innerHTML = '⏳ Menyiapkan pesan…';
+  waDriverLokasi_().then(lok => lok, err => { toast('Lokasi tidak terdeteksi (' + err + ') — pesan tanpa lokasi.', 'err'); return null; })
   .then(lok => lok ? waDriverTempuh_(o, lok).then(m => ({lok, m})) : {lok, m: null})
   .then(({lok, m}) => {
     let url = polos;
     try{ url = polos + '?text=' + encodeURIComponent(waDriverPesan_(o, lok, m)); }
     catch(e){ toast('Pesan driver gagal disusun: ' + e.message, 'err'); }
-    if(w && !w.closed){ try{ w.location.href = url; return; }catch(e){} }
-    location.href = url;
+    a.href = url; a.dataset.waSiap = String(Date.now()); a.dataset.waProses = '';
+    a.innerHTML = '✅ Ketuk lagi: buka WhatsApp';
+    toast('Pesan siap' + (lok ? ' (lokasi' + (m ? ' + ' + m + ' menit' : '') + ')' : '') + ' — ketuk sekali lagi untuk membuka WhatsApp.', 'ok');
+    clearTimeout(a._waReset);
+    a._waReset = setTimeout(() => { a.dataset.waSiap = ''; a.href = polos; a.innerHTML = a.dataset.waAsli || a.innerHTML; }, 120000);
   });
   return false;
 }
