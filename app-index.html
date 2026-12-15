@@ -2214,10 +2214,32 @@ function waDriverSiapkan_(o){
   gasFetch(APP.GAS_URL + '?action=getCustomers&t=' + Date.now()).then(j => { if(j && j.success && j.data){ CUSTOMERS = j.data; cSet('alima_custs', j.data); } }).catch(() => { WA_CUST_MUAT_ = false; });
 }
 // dipanggil saat link diketuk → href diisi tepat sebelum WhatsApp dibuka (salam sesuai jam saat itu)
-function waDriverKlik_(a, no){
+// Pesan driver baru AKTIF mulai jam berangkat (= jam sampai − 1 jam, sama dgn kolom Berangkat di Jadwal) pada tanggal kirim,
+// menurut jam di HP. Tanpa jam sampai → aktif mulai 00:00 tanggal kirim.
+function waDriverMulai_(o){
+  const tgl = String(o.tanggal_kirim||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) return null;
+  const js = String(o.jam_sampai||'').trim(), m = js.match(/^(\d{1,2})[:.](\d{2})/);
+  const d = new Date(tgl + 'T00:00:00'); // waktu lokal HP
+  if(m) d.setMinutes(Number(m[1]) * 60 + Number(m[2]) - 60); // jam sampai − 1 jam (bisa mundur ke hari sebelumnya)
+  return d;
+}
+function waDriverAktif_(o){ const t = waDriverMulai_(o); return !t || Date.now() >= t.getTime(); }
+function waDriverLabelMulai_(o){
+  const t = waDriverMulai_(o); if(!t) return '';
+  const p = n => String(n).padStart(2,'0');
+  return p(t.getHours()) + ':' + p(t.getMinutes()) + ' · ' + t.toLocaleDateString('id-ID', {weekday:'short', day:'numeric', month:'short'});
+}
+// mode 'tombol' = tombol 🚚 (sebelum jam berangkat: tidak membuka WA); 'nomor' = nomor HP utk driver (sebelum jam berangkat: chat biasa)
+function waDriverKlik_(a, no, mode){
   const o = allOrders.find(x => String(x.no_order) === String(no)) || (typeof OD_TERAKHIR_ !== 'undefined' ? OD_TERAKHIR_ : null);
   if(!o) return true;
-  try{ a.href = 'https://wa.me/' + normalizeWA(String(o.no_hp_penerima)) + '?text=' + encodeURIComponent(waDriverPesan_(o)); }
+  const polos = 'https://wa.me/' + normalizeWA(String(o.no_hp_penerima));
+  if(!waDriverAktif_(o)){
+    if(mode === 'tombol'){ toast('🚚 Pesan driver aktif mulai jam berangkat ' + waDriverLabelMulai_(o) + '.', 'err'); return false; }
+    a.href = polos; return true; // driver tetap bisa chat biasa sebelum berangkat
+  }
+  try{ a.href = polos + '?text=' + encodeURIComponent(waDriverPesan_(o)); }
   catch(e){ toast('Pesan driver gagal disusun: ' + e.message, 'err'); }
   return true;
 }
@@ -2253,8 +2275,8 @@ function openOrderDetail(no){
       <strong>${o.nama_penerima||o.customer_id||'—'}</strong><br>
       📱 ${o.no_hp_penerima
         ? (waDriverPakai_(o)
-          ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}')" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima — pesan pembuka driver otomatis">${o.no_hp_penerima}</a>`
-          : `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:#25D366;color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="Buka WhatsApp penerima dengan pesan pembuka driver">🚚 WA pesan driver</a>`)
+          ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','nomor')" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima — pesan pembuka driver otomatis mulai jam berangkat ${waDriverLabelMulai_(o)}">${o.no_hp_penerima}</a>`
+          : `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','tombol')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:${waDriverAktif_(o) ? '#25D366' : '#B0A89E'};color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="${waDriverAktif_(o) ? 'Buka WhatsApp penerima dengan pesan pembuka driver' : 'Aktif mulai jam berangkat ' + waDriverLabelMulai_(o)}">🚚 WA pesan driver${waDriverAktif_(o) ? '' : ' · ' + (waDriverLabelMulai_(o).split(' · ')[0])}</a>`)
         : '—'}<br>
       📍 ${o.alamat_pengiriman||'—'}
       ${o.koordinat?`<br>🗺️ ${o.koordinat}`:''}
