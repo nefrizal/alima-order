@@ -819,6 +819,15 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   </div>
 </div>
 
+<div class="modal-bg hide" id="plg-modal" style="z-index:310;" onclick="if(event.target===this)this.classList.add('hide')">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="plg-modal-title">👤 Pelanggan</h2>
+      <button class="modal-close" onclick="document.getElementById('plg-modal').classList.add('hide')">×</button>
+    </div>
+    <div id="plg-modal-body"></div>
+  </div>
+</div>
 <div class="modal-bg hide" id="cf-modal">
   <div class="modal">
     <div class="modal-head">
@@ -4952,6 +4961,40 @@ function renderPelangganBulan_(){
       </tbody></table></div>
     <div style="font-size:10px;color:var(--inks);margin-top:4px;">Jumlah order per bulan tanggal kirim (bukan Batal), termasuk order yang sudah masuk untuk tanggal ke depan. Pelanggan dikelompokkan menurut nama (dari sheet Pelanggan via Customer ID; bila kosong, Nama Penerima). Urut: total order terbanyak, lalu omset terbesar. Sentuh angka = omset bulan itu. Bulan = jumlah bulan pelanggan itu order.</div>`;
 }
+// Detail pelanggan (sheet Pelanggan) dari pop up daftar order: dicocokkan lewat Customer ID order (= no. HP / ID), cadangan lewat nama.
+async function bukaDetailPelanggan_(i){
+  const o = CF_MODAL_ROWS_[i]; if(!o) return;
+  const m = document.getElementById('plg-modal'), body = document.getElementById('plg-modal-body');
+  document.getElementById('plg-modal-title').textContent = '👤 ' + (o.cust || 'Pelanggan');
+  m.classList.remove('hide');
+  if(!CUSTOMERS.length){
+    const c = cGet('alima_custs'); if(c) CUSTOMERS = c;
+    else {
+      body.innerHTML = '<div class="swrap"><div class="sp"></div>Memuat data pelanggan…</div>';
+      try{ const j = await gasFetch(APP.GAS_URL + '?action=getCustomers&t=' + Date.now()); if(j.success && j.data){ CUSTOMERS = j.data; cSet('alima_custs', j.data); } else throw new Error(j.message || 'gagal'); }
+      catch(e){ body.innerHTML = `<div class="empty"><div class="eico">⚠️</div><p>Gagal memuat data pelanggan: ${e.message}</p></div>`; return; }
+    }
+  }
+  const nHp = s => { const d = String(s||'').replace(/\D/g,''); return d.length >= 8 ? d.replace(/^62/,'0') : String(s||'').trim().toLowerCase(); };
+  const nNm = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const cid = nHp(o.cid);
+  let cocok = cid ? CUSTOMERS.filter(c => nHp(c.no_hp) === cid || nHp(c.id) === cid) : [];
+  if(!cocok.length) cocok = CUSTOMERS.filter(c => [c.nama_instansi, c.nama].some(x => x && nNm(x) === nNm(o.cust)));
+  const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  // ringkas order pelanggan ini (data grafik)
+  const semua = (CF_DATA_ && CF_DATA_.orders || []).filter(x => cid ? nHp(x.cid) === cid : nNm(x.cust) === nNm(o.cust));
+  const ring = semua.length ? `<div style="font-size:11px;color:var(--inkm);margin-bottom:8px;">${semua.length} order · ${cfRp_(semua.reduce((t,x)=>t+x.total,0))} · pertama ${fd(semua.reduce((a,x)=>x.tgl<a?x.tgl:a, semua[0].tgl))} · terakhir ${fd(semua.reduce((a,x)=>x.tgl>a?x.tgl:a, semua[0].tgl))}</div>` : '';
+  if(!cocok.length){ body.innerHTML = ring + `<div class="empty"><div class="eico">🔍</div><p>Data pelanggan tidak ditemukan di sheet Pelanggan${o.cid ? ' (Customer ID ' + esc(o.cid) + ')' : ''}.</p></div>`; return; }
+  const td = 'padding:5px 6px;border-bottom:1px solid var(--bdr);vertical-align:top;', tk = td + 'color:var(--inks);white-space:nowrap;width:1%;';
+  const kartu = c => {
+    const wa = c.no_hp ? `<a href="https://wa.me/${normalizeWA(String(c.no_hp))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;">${esc(c.no_hp)}</a>` : '—';
+    const kr = String(c.koordinat||'').trim();
+    const peta = kr ? `<a href="https://www.google.com/maps?q=${encodeURIComponent(kr)}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">${esc(kr)}</a>` : '—';
+    const baris = [['ID', esc(c.id)||'—'], ['Nama Sales', esc(c.sales)||'—'], ['Gender', esc(c.gender)||'—'], ['Nama', esc(c.nama)||'—'], ['Nama Instansi/Perusahaan', esc(c.nama_instansi)||'—'], ['No. HP', wa], ['Instansi', esc(c.instansi)||'—'], ['Alamat', esc(c.alamat)||'—'], ['Koordinat', peta]];
+    return `<table style="width:100%;font-size:12px;border-collapse:collapse;margin-bottom:10px;">${baris.map(([k,v]) => `<tr><td style="${tk}">${k}</td><td style="${td}">${v}</td></tr>`).join('')}</table>`;
+  };
+  body.innerHTML = ring + (cocok.length > 1 ? `<div style="font-size:11px;color:#E8600A;margin-bottom:6px;">⚠️ ${cocok.length} data pelanggan cocok — semuanya ditampilkan.</div>` : '') + cocok.map(kartu).join('<hr style="border:none;border-top:2px dashed var(--bdr);margin:6px 0 10px;">');
+}
 function bukaPelangganOrder_(i){
   const x = PLG_ROWS_[i]; if(!x || !CF_DATA_) return;
   const k = x.nama.toLowerCase().replace(/\s+/g,' ');
@@ -5031,7 +5074,7 @@ function tampilCfModal_(judul, rows, kolomNilai, hariAcuan){
   CF_EDIT_ = []; CF_MODAL_ROWS_ = rows;
   body.innerHTML = rows.length ? `<div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;">
     <tr><th ${th}>Order</th><th ${th}>Kirim</th>${hariAcuan ? `<th ${thr} title="Hari sejak tanggal kirim">Menunggu</th>` : ''}<th ${th}>Pelanggan</th><th ${thr}>Total</th><th ${thr}>Dibayar</th><th ${thr}>Sisa</th><th ${th}><a href="#" onclick="cfEditSemua_();return false;" title="Masukkan semua order di daftar ini ke form ubah" style="color:var(--blu);text-decoration:underline;font-weight:400;">✏️ Ubah semua</a></th></tr>
-    ${rows.map(o=>`<tr><td ${td}><a href="#" onclick="bukaDetailInfo_('${String(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;white-space:nowrap;">${o.no}</a></td><td ${td}>${fd(o.tgl)}</td>${hariAcuan ? tdLama(o) : ''}<td ${td}>${o.cust||'—'}</td><td ${tdr}>${r(o.total)}</td><td ${tdr}>${r(o.bayar)}</td><td ${tdr}>${r(o.sisa)}</td><td ${td}><a href="#" onclick="cfEditBayar_('${String(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;white-space:nowrap;">✏️ Ubah</a></td></tr>`).join('')}
+    ${rows.map((o,oi)=>`<tr><td ${td}><a href="#" onclick="bukaDetailInfo_('${String(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;white-space:nowrap;">${o.no}</a></td><td ${td}>${fd(o.tgl)}</td>${hariAcuan ? tdLama(o) : ''}<td ${td}>${o.cust ? `<a href="#" onclick="bukaDetailPelanggan_(${oi});return false;" style="color:var(--blu);text-decoration:underline;" title="Lihat detail pelanggan">${String(o.cust).replace(/</g,'&lt;')}</a>` : '—'}</td><td ${tdr}>${r(o.total)}</td><td ${tdr}>${r(o.bayar)}</td><td ${tdr}>${r(o.sisa)}</td><td ${td}><a href="#" onclick="cfEditBayar_('${String(o.no).replace(/'/g,"\\'")}');return false;" style="color:var(--blu);text-decoration:underline;white-space:nowrap;">✏️ Ubah</a></td></tr>`).join('')}
     <tr style="font-weight:700;"><td ${td} colspan="${hariAcuan ? 4 : 3}">${rows.length} order${hariAcuan && rows.length ? ` · rata-rata ${Math.round(rows.reduce((s,o)=>s+lama(o),0)/rows.length)} hari` : ''}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.total,0))}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.bayar,0))}</td><td ${tdr}>${r(rows.reduce((s,o)=>s+o.sisa,0))}</td></tr>
   </table></div><div id="cf-edit"></div>` : '<div class="empty"><div class="eico">📭</div><p>Tidak ada order.</p></div>';
   document.getElementById('cf-modal').classList.remove('hide');
