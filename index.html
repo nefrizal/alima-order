@@ -6783,7 +6783,7 @@ function serahCap_(file, pos, nos){
     img.src = url;
   });
 }
-// Teks yang menyertai foto di grup WA "Siap Pengantaran"
+// Teks yang menyertai foto di grup WA "KSM Delivery"
 function serahCaption_(o, gab, pos){
   const semua = [o].concat(gab || []), tz = {timeZone:'Asia/Jakarta'}, now = new Date();
   const b = ['📸 *Serah terima* — No. Order ' + semua.map(x => x.no_order).join(', ')];
@@ -6815,7 +6815,7 @@ async function serahFoto_(input){
     const st = document.getElementById('serah-status');
     const g = j.wa_grup || {};
     if(st) st.innerHTML = `✅ Foto serah terima tersimpan (${nos.join(', ')}) · <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">lihat di Drive</a><br>`
-      + (g.ok ? '✅ Terkirim ke grup WA <b>Siap Pengantaran</b>' : '⚠️ Belum terkirim ke grup WA Siap Pengantaran: ' + String(g.alasan || 'tidak diketahui').replace(/</g,'&lt;'));
+      + (g.ok ? '✅ Terkirim ke grup WA <b>KSM Delivery</b>' : '⚠️ Belum terkirim ke grup WA KSM Delivery: ' + String(g.alasan || 'tidak diketahui').replace(/</g,'&lt;'));
     toast(g.ok ? 'Foto serah terima tersimpan & terkirim ke grup ✓' : 'Foto tersimpan, tapi gagal kirim ke grup WA', g.ok ? 'ok' : 'err');
   }catch(e){
     const st = document.getElementById('serah-status');
