@@ -6483,7 +6483,7 @@ function waDriverPaket_(o){
   if(!produk) return paket ? paket + ' (' + lauk + ')' : lauk;
   return judulProduk + ' ' + lauk;
 }
-function waDriverPesan_(o){
+function waDriverPesan_(o, lokasi){
   const jam = Number(new Date().toLocaleString('en-US', {timeZone:'Asia/Jakarta', hour:'numeric', hour12:false})) % 24;
   const salam = jam >= 3 && jam < 11 ? 'pagi' : jam < 15 && jam >= 11 ? 'siang' : jam < 18 && jam >= 15 ? 'sore' : 'malam';
   const c = waDriverPelanggan_(o);
@@ -6501,6 +6501,7 @@ function waDriverPesan_(o){
   if(o.nama_penerima) b.push('👤 Penerima: ' + o.nama_penerima);
   if(o.alamat_pengiriman) b.push('📍 ' + o.alamat_pengiriman);
   if(o.keterangan){ b.push(''); b.push('Keterangan: ' + o.keterangan); }
+  if(lokasi) { b.push(''); b.push('📍 Posisi driver saat ini: https://maps.google.com/?q=' + lokasi.lat.toFixed(6) + ',' + lokasi.lng.toFixed(6)); }
   b.push(''); b.push('Terima kasih');
   return b.join('\n');
 }
@@ -6560,9 +6561,28 @@ function waDriverKlik_(a, no, mode){
     }
     a.href = polos; return true; // di luar jam berangkat–sampai: driver tetap bisa chat biasa
   }
-  try{ a.href = polos + '?text=' + encodeURIComponent(waDriverPesan_(o)); }
-  catch(e){ toast('Pesan driver gagal disusun: ' + e.message, 'err'); }
-  return true;
+  // Ambil lokasi GPS HP dulu (maks 8 detik), lalu buka WA dgn pesan + link Google Maps posisi driver.
+  // Jendela dibuka SEKARANG (masih dalam ketukan) supaya tidak diblokir browser; alamatnya diisi setelah lokasi didapat.
+  let w = null; try{ w = window.open('about:blank', '_blank'); }catch(e){}
+  toast('📍 Mengambil lokasi terkini…');
+  waDriverLokasi_().then(lok => lok, err => { toast('Lokasi tidak terdeteksi (' + err + ') — pesan dikirim tanpa lokasi.', 'err'); return null; }).then(lok => {
+    let url = polos;
+    try{ url = polos + '?text=' + encodeURIComponent(waDriverPesan_(o, lok)); }
+    catch(e){ toast('Pesan driver gagal disusun: ' + e.message, 'err'); }
+    if(w && !w.closed){ try{ w.location.href = url; return; }catch(e){} }
+    location.href = url;
+  });
+  return false;
+}
+// Posisi GPS HP sekarang → {lat,lng}; gagal → reject(alasan singkat)
+function waDriverLokasi_(){
+  return new Promise((ok, gagal) => {
+    if(!navigator.geolocation) return gagal('HP/browser tidak mendukung');
+    navigator.geolocation.getCurrentPosition(
+      p => ok({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      e => gagal(e && e.code === 1 ? 'izin lokasi ditolak' : e && e.code === 3 ? 'terlalu lama' : 'GPS tidak tersedia'),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  });
 }
 let OD_TERAKHIR_ = null;
 function openOrderDetail(no, infoSaja, oPre){
