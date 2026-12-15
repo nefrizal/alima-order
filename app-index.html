@@ -1641,6 +1641,19 @@ function renderRingkasanOrder_(d){
   return `<table style="width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.5;">${h}</table>`;
 }
 
+// Data form order (kunci form: penerima, hp_penerima, alamat, tgl_kirim, lain1…) → bentuk data server (nama_penerima,
+// no_hp_penerima, alamat_pengiriman, tanggal_kirim, pilihan_lain_1…) yang dibaca Detail Order, Jadwal, pesan WA driver, dst.
+// Dulu order baru/revisi disimpan lokal dgn kunci form → di HP pembuatnya penerima/no HP/alamat tampil kosong sampai muat ulang.
+function orderLokal_(d){
+  const o = Object.assign({}, d, {
+    nama_penerima: d.penerima, no_hp_penerima: d.hp_penerima, alamat_pengiriman: d.alamat,
+    tanggal_kirim: d.tgl_kirim, nama_sales: d.sales,
+    harga_jual_dlm_ribuan: d.harga_jual, fee_jasa_broker: d.fee_broker, delivery_charge: d.delivery,
+    pilihan_lain_1: d.lain1, pilihan_lain_2: d.lain2, pilihan_lain_3: d.lain3, pilihan_lain_4: d.lain4, pilihan_lain_5: d.lain5
+  });
+  Object.keys(o).forEach(k => { if(o[k] === undefined) delete o[k]; });
+  return o;
+}
 async function submitOrder(){
   const btn=document.getElementById('btn-sub');
   if(btn.disabled) return; // cegah submit dobel (double-tap / klik cepat berulang)
@@ -1745,7 +1758,7 @@ async function prosesSimpanOrder(kirimKeCustomer){
     } else {
       toast(`Order ${d.no_order} tersimpan! ✓${kirimKeCustomer?' Notifikasi ke customer & sales terkirim.':' Notifikasi ke sales terkirim.'}`,'ok');
     }
-    allOrders.unshift(d);
+    allOrders.unshift(orderLokal_(d));
     PENDING_ORDER_DATA = null;
     resetForm();
   }catch(e){
@@ -2356,7 +2369,7 @@ function openOrderDetail(no){
       <strong>${o.nama_penerima||o.customer_id||'—'}</strong><br>
       📱 ${o.no_hp_penerima
         ? (waDriverPakai_(o)
-          ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','nomor')" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima — pesan pembuka driver otomatis jam ${waDriverLabelJendela_(o)}">${o.no_hp_penerima}</a>`
+          ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','nomor')" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima — pesan pembuka driver otomatis jam ${waDriverLabelJendela_(o)}">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','tombol')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:${waDriverAktif_(o) ? '#25D366' : '#B0A89E'};color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="Pesan driver aktif jam ${waDriverLabelJendela_(o)} (2 jam sebelum s.d. 1 jam setelah jam sampai)">🚚 WA pesan driver${waDriverAktif_(o) ? '' : ' · ' + (waDriverStatus_(o) === 'lewat' ? 'selesai' : waDriverLabelJendela_(o))}</a>`
           : `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','tombol')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:${waDriverAktif_(o) ? '#25D366' : '#B0A89E'};color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="Pesan driver aktif jam ${waDriverLabelJendela_(o)} (2 jam sebelum s.d. 1 jam setelah jam sampai)">🚚 WA pesan driver${waDriverAktif_(o) ? '' : ' · ' + (waDriverStatus_(o) === 'lewat' ? 'selesai' : waDriverLabelJendela_(o))}</a>`)
         : '—'}<br>
       📍 ${o.alamat_pengiriman||'—'}
