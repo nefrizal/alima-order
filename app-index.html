@@ -2404,6 +2404,126 @@ function waDriverLokasi_(){
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
   });
 }
+// ══ FOTO SERAH TERIMA (selain prasmanan) — tombol di kanan "🚚 WA pesan driver" ══
+// Aktif saat SAMPAI DI LOKASI: GPS HP ≤ SERAH_RADIUS_ m dari koordinat order (toleransi akurasi GPS, maks +150 m).
+// Order tanpa koordinat → tidak bisa dicek, tombol langsung aktif. Driver: GPS dipantau otomatis saat Detail Order dibuka;
+// admin/sales: ketuk tombol dulu untuk mulai cek lokasi (agar HP kantor tidak minta izin lokasi tiap buka detail).
+// Ketuk saat aktif → kamera belakang langsung terbuka; hasil foto dicap hari, tanggal, jam (WIB) & koordinat, lalu diunggah.
+const SERAH_RADIUS_ = 300;
+let SERAH_ = null, SERAH_WATCH_ = null;
+function serahKoord_(s){ const m = String(s||'').match(/(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); return m ? {lat:Number(m[1]), lng:Number(m[2])} : null; }
+function serahJarakM_(a, b){
+  const R = 6371000, rad = x => x * Math.PI / 180, dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const q = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(q));
+}
+function serahBerlaku_(o){ return !!o && !/prasmanan/i.test(String(o.paket||'') + ' ' + String(o.produk||'')); }
+function serahTombol_(o){
+  if(!serahBerlaku_(o)) return '';
+  return ` <button type="button" id="serah-btn" onclick="serahKlik_()" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;border:none;background:#B0A89E;color:#fff;font-size:11px;font-weight:600;cursor:pointer;">📷 Foto serah terima</button><input type="file" id="serah-file" accept="image/*" capture="environment" style="display:none" onchange="serahFoto_(this)"><div id="serah-hasil"></div>`;
+}
+function serahMulai_(o, otomatis){
+  serahHenti_();
+  SERAH_ = { o, tujuan: serahKoord_(o.koordinat), pos: null, posWaktu: 0, jarak: null, err: '', pantau: false };
+  if(SERAH_.tujuan && otomatis) serahPantau_();
+  serahTampil_();
+}
+function serahPantau_(){
+  if(!SERAH_ || !navigator.geolocation){ if(SERAH_) SERAH_.err = 'GPS tidak didukung'; serahTampil_(); return; }
+  serahHenti_(); SERAH_.pantau = true; SERAH_.err = '';
+  SERAH_WATCH_ = navigator.geolocation.watchPosition(p => {
+    const m = document.getElementById('order-detail-modal');
+    if(!m || m.classList.contains('hide') || !document.getElementById('serah-btn')){ serahHenti_(); return; }
+    SERAH_.pos = p.coords; SERAH_.posWaktu = Date.now();
+    SERAH_.jarak = serahJarakM_({lat:p.coords.latitude, lng:p.coords.longitude}, SERAH_.tujuan);
+    serahTampil_();
+  }, e => { SERAH_.err = e && e.code === 1 ? 'izin lokasi ditolak' : 'lokasi tidak terdeteksi'; serahTampil_(); },
+  { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+}
+function serahHenti_(){ if(SERAH_WATCH_ !== null && navigator.geolocation){ try{ navigator.geolocation.clearWatch(SERAH_WATCH_); }catch(e){} } SERAH_WATCH_ = null; }
+function serahAktif_(){
+  if(!SERAH_) return false;
+  if(!SERAH_.tujuan) return true; // order tanpa koordinat → tidak bisa dicek
+  if(SERAH_.jarak === null) return false;
+  return SERAH_.jarak <= SERAH_RADIUS_ + Math.min(150, (SERAH_.pos && SERAH_.pos.accuracy) || 0);
+}
+function serahTampil_(){
+  const b = document.getElementById('serah-btn'); if(!b || !SERAH_) return;
+  const ok = serahAktif_(), km = m => m >= 1000 ? (m/1000).toLocaleString('id-ID', {maximumFractionDigits:1}) + ' km' : Math.round(m) + ' m';
+  let t = '📷 Foto serah terima';
+  if(!SERAH_.tujuan) t += '';
+  else if(ok) t += ' ✓ di lokasi';
+  else if(SERAH_.err) t += ' · ' + SERAH_.err + ' (ketuk ulang)';
+  else if(!SERAH_.pantau) t += ' · ketuk untuk cek lokasi';
+  else if(SERAH_.jarak === null) t += ' · mencari lokasi…';
+  else t += ' · ' + km(SERAH_.jarak) + ' lagi';
+  b.textContent = t; b.style.background = ok ? '#1565C0' : '#B0A89E';
+}
+function serahKlik_(){
+  if(!SERAH_) return;
+  if(serahAktif_()){ const f = document.getElementById('serah-file'); if(f){ f.value = ''; f.click(); } return; } // langsung buka kamera
+  if(!SERAH_.pantau || SERAH_.err){ serahPantau_(); serahTampil_(); return; }
+  toast(SERAH_.jarak === null ? 'Sedang mencari lokasi GPS…' : 'Belum sampai di lokasi serah terima (±' + Math.round(SERAH_.jarak) + ' m lagi). Tombol aktif dalam ' + SERAH_RADIUS_ + ' m.', 'err');
+}
+function serahPosisi_(){
+  if(SERAH_ && SERAH_.pos && Date.now() - SERAH_.posWaktu < 60000) return Promise.resolve(SERAH_.pos);
+  return new Promise(ok => {
+    if(!navigator.geolocation) return ok(null);
+    navigator.geolocation.getCurrentPosition(p => ok(p.coords), () => ok(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
+  });
+}
+// Cap foto: pita gelap di bawah berisi No Order, hari-tanggal-jam WIB, koordinat
+function serahCap_(file, pos, nos){
+  return new Promise((ok, gagal) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const r = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const w = Math.round(img.width * r), h = Math.round(img.height * r);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
+      const now = new Date(), tz = {timeZone:'Asia/Jakarta'};
+      const baris = [
+        'SERAH TERIMA · No. Order ' + nos.join(', '),
+        now.toLocaleDateString('id-ID', Object.assign({weekday:'long', day:'numeric', month:'long', year:'numeric'}, tz)) + ' · ' + now.toLocaleTimeString('id-ID', Object.assign({hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false}, tz)).replace(/\./g, ':') + ' WIB',
+        pos ? 'Koordinat: ' + pos.latitude.toFixed(6) + ', ' + pos.longitude.toFixed(6) + (pos.accuracy ? ' (±' + Math.round(pos.accuracy) + ' m)' : '') : 'Koordinat: tidak terdeteksi'
+      ];
+      const fs = Math.max(14, Math.round(Math.min(w, h * 1.3) / 30)), lh = Math.round(fs * 1.35), pad = Math.round(fs * 0.6);
+      const tinggi = baris.length * lh + pad * 2;
+      x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(0, h - tinggi, w, tinggi);
+      x.font = 'bold ' + fs + 'px sans-serif'; x.fillStyle = '#fff'; x.textBaseline = 'top';
+      baris.forEach((t, i) => x.fillText(t, pad, h - tinggi + pad + i * lh, w - pad * 2));
+      ok(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); gagal(new Error('Foto tidak bisa dibuka.')); };
+    img.src = url;
+  });
+}
+async function serahFoto_(input){
+  const f = input.files && input.files[0]; if(!f || !SERAH_) return;
+  const o = SERAH_.o, nos = [o.no_order].concat((typeof waDriverGabungan_ === 'function' ? waDriverGabungan_() : []).map(x => x.no_order));
+  const box = document.getElementById('serah-hasil');
+  try{
+    if(box) box.innerHTML = '<div style="font-size:11px;color:var(--inks);margin-top:6px;">⏳ Memproses foto…</div>';
+    const pos = await serahPosisi_();
+    const dataUrl = await serahCap_(f, pos, nos);
+    if(box) box.innerHTML = `<div style="margin-top:6px;"><img src="${dataUrl}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--bdr);"><div id="serah-status" style="font-size:11px;color:var(--inks);">⏳ Mengunggah…</div></div>`;
+    if(typeof pastikanTokenSegar_ === 'function') await pastikanTokenSegar_();
+    const res = await fetch(APP.GAS_URL, {method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:'fotoSerahTerima', id_token: ID_TOKEN, no_orders: nos.join(','), image_base64: dataUrl.split(',')[1],
+        lat: pos ? pos.latitude : '', lng: pos ? pos.longitude : '', akurasi: pos ? pos.accuracy : ''})});
+    const text = await res.text();
+    if(text.trim().startsWith('<')) throw new Error('server mengembalikan HTML');
+    const j = JSON.parse(text);
+    if(!j.success) throw new Error(j.message || 'ditolak server');
+    const st = document.getElementById('serah-status');
+    if(st) st.innerHTML = `✅ Foto serah terima tersimpan (${nos.join(', ')}) · <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">lihat di Drive</a>`;
+    toast('Foto serah terima tersimpan ✓', 'ok');
+  }catch(e){
+    const st = document.getElementById('serah-status');
+    if(st) st.innerHTML = '❌ Gagal mengunggah: ' + e.message + ' — ketuk 📷 untuk mengulang.'; else if(box) box.innerHTML = '';
+    toast('Foto serah terima gagal: ' + e.message, 'err');
+  }
+}
 let OD_TERAKHIR_ = null;
 function openOrderDetail(no){
   const o = allOrders.find(x => String(x.no_order) === String(no));
@@ -2420,6 +2540,7 @@ function openOrderDetail(no){
   const bc={Baru:'bb',Proses:'bp',Selesai:'bs',Batal:'bx'};
 
   OD_TERAKHIR_ = o; waDriverSiapkan_(o);
+  setTimeout(() => { if(serahBerlaku_(o)) serahMulai_(o, waDriverPakai_(o)); else serahHenti_(); }, 0);
   document.getElementById('od-body').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
       <div class="ono" style="font-size:17px;">${o.no_order}</div>
@@ -2439,7 +2560,7 @@ function openOrderDetail(no){
         ? (waDriverPakai_(o)
           ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','nomor')" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima — pesan pembuka driver otomatis jam ${waDriverLabelJendela_(o)}">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','tombol')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:${waDriverAktif_(o) ? '#25D366' : '#B0A89E'};color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="Pesan driver aktif jam ${waDriverLabelJendela_(o)} (2 jam sebelum s.d. 1 jam setelah jam sampai)">🚚 WA pesan driver${waDriverAktif_(o) ? '' : ' · ' + (waDriverStatus_(o) === 'lewat' ? 'selesai' : waDriverLabelJendela_(o))}</a>`
           : `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','tombol')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:${waDriverAktif_(o) ? '#25D366' : '#B0A89E'};color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="Pesan driver aktif jam ${waDriverLabelJendela_(o)} (2 jam sebelum s.d. 1 jam setelah jam sampai)">🚚 WA pesan driver${waDriverAktif_(o) ? '' : ' · ' + (waDriverStatus_(o) === 'lewat' ? 'selesai' : waDriverLabelJendela_(o))}</a>`)
-        : '—'}<br>
+        : '—'}${serahTombol_(o)}<br>
       📍 ${o.alamat_pengiriman||'—'}
       ${o.koordinat?`<br>🗺️ ${o.koordinat}`:''}
     </div>
@@ -2477,6 +2598,7 @@ function openOrderDetail(no){
   document.getElementById('order-detail-modal').classList.remove('hide');
 }
 function closeOrderDetail(){
+  serahHenti_();
   document.getElementById('order-detail-modal').classList.add('hide');
 }
 
