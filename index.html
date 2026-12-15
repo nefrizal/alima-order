@@ -4950,7 +4950,26 @@ function plgCari_(o){
   const I = plgIndeks_(), cid = plgHp_(o.cid);
   return ((cid && I.hp.get(cid)) || I.nm.get(plgNm_(o.cust)) || []).slice();
 }
+// ══ GAMBAR TERTUNDA: grafik/tabel di bagian bawah tab Grafik baru digambar saat mendekati layar (IntersectionObserver).
+//    Membuka app (tab default Grafik) di HP jadi ringan: yang belum terlihat tidak dihitung/digambar dulu.
+//    gfTundaCek_(id, fn) → true = ditunda (fn disimpan, versi terbaru menang); false = gambar sekarang (sudah pernah terlihat).
+const GF_TUNDA_ = new Map(); let GF_TUNDA_IO_ = null;
+function gfTundaCek_(id, fn){
+  const el = document.getElementById(id);
+  if(!el || el.dataset.gfTampil === '1' || !('IntersectionObserver' in window)) return false;
+  GF_TUNDA_.set(id, fn);
+  if(!GF_TUNDA_IO_) GF_TUNDA_IO_ = new IntersectionObserver(es => es.forEach(e => {
+    if(!e.isIntersecting) return;
+    const t = e.target; t.dataset.gfTampil = '1'; t.style.minHeight = ''; GF_TUNDA_IO_.unobserve(t);
+    const f = GF_TUNDA_.get(t.id); GF_TUNDA_.delete(t.id);
+    if(f) setTimeout(f, 0); // jangan menahan callback observer
+  }), { rootMargin: '300px 0px' });
+  if(!el.innerHTML.trim()) el.style.minHeight = '220px'; // tempat kosong: jaga agar bagian bawah tidak ikut dianggap dekat layar
+  GF_TUNDA_IO_.observe(el);
+  return true;
+}
 function renderPelangganBulan_(){
+  if(gfTundaCek_('cf-pelanggan', renderPelangganBulan_)) return;
   const el = document.getElementById('cf-pelanggan'), j = CF_DATA_; if(!el || !j) return;
   const orders = j.orders || [];
   if(!orders.length){ el.innerHTML = '<div class="empty"><div class="eico">👥</div><p>Belum ada data order.</p></div>'; return; }
@@ -5114,6 +5133,7 @@ const ULANG_KELAS_ = [
   {k:0, label:'Tanpa ID pelanggan', warna:'#B0A89E', f:o => !o.ke}
 ];
 function renderOrderUlang_(){
+  if(gfTundaCek_('cf-ulang', renderOrderUlang_)) return;
   const el = document.getElementById('cf-ulang'), j = CF_DATA_; if(!el || !j) return;
   const orders = j.orders || [];
   if(!orders.length){ el.innerHTML = '<div class="empty"><div class="eico">🔁</div><p>Belum ada data order.</p></div>'; return; }
@@ -5188,6 +5208,7 @@ function bukaCfOrder_(bulan, kelas){
   tampilCfModal_('💰 ' + c.label + ' — ' + formatBulanLabel_(bulan), rows);
 }
 function renderPiutang_(){
+  if(gfTundaCek_('cf-piutang', renderPiutang_)) return;
   const j = CF_DATA_, el = document.getElementById('cf-piutang');
   const hari = t => Math.floor((new Date(j.today) - new Date(t)) / 86400000);
   const pt = j.orders.filter(o => o.sisa>0 && o.selesai);
@@ -5855,6 +5876,7 @@ function renderLaukPilihan_(){
 }
 const MENU_MAKS_ = 30, MENU_SEMUA_ = {};
 function renderMenuPilihan_(idEl, P, judulKolom, namaKolomSheet, ico){
+  if(gfTundaCek_(idEl, () => renderMenuPilihan_(idEl, P, judulKolom, namaKolomSheet, ico))) return;
   const el = document.getElementById(idEl); if(!el) return;
   if(!P){ el.innerHTML = `<div class="empty"><div class="eico">${ico}</div><p>Data belum ada — klik ↻ untuk memuat ulang.</p></div>`; return; }
   const bulanList = P.bulanList || [], d = P.data || {};
@@ -5893,6 +5915,7 @@ function renderMenuPilihan_(idEl, P, judulKolom, namaKolomSheet, ico){
     <div style="font-size:10px;color:var(--inks);margin-top:4px;">Porsi (Qty) dari kolom ${namaKolomSheet} tab Orders (bukan Batal), per bulan tanggal kirim — termasuk order yang sudah masuk untuk tanggal ke depan. Urutan: menu yang muncul di ≥ ${batas} dari ${N} bulan dulu (urut total porsi), lalu menu lainnya (urut total porsi). Diperbarui harian jam 13:00 (↻ untuk paksa).</div>`;
 }
 function renderGrafikLauk_(){
+  if(gfTundaCek_('gf-lauk-chart', renderGrafikLauk_)) return;
   const j = GF_LAUK_, el = document.getElementById('gf-lauk-chart'), sel = document.getElementById('gf-lauk-bulan');
   if(!j || !el) return;
   const bl = (j.bulanList||[]).slice().reverse();
