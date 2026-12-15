@@ -3708,7 +3708,38 @@ async function loadOrders(){
     else throw new Error(j.message);
   }catch(e){if(w) w.innerHTML=`<div class="empty"><div class="eico">⚠️</div><p>Gagal: ${e.message}</p></div>`;}
 }
+// ══ CENTANG GABUNG DI TAB JADWAL: order dgn penerima, no HP, alamat, tanggal & jam sama (paket beda) bisa dicentang di daftar,
+//    lalu "🚚 Buka pesan gabungan" membuka Detail Order order pertama dgn order lain yg dicentang sudah tercentang di kotak gabung.
+const WA_GABUNG_PILIH_ = new Set();
+function jwGabungCentang_(o){
+  if(!waDriverKembar_(o).length) return '';
+  const no = String(o.no_order);
+  return `<label onclick="event.stopPropagation()" title="Centang untuk digabung dalam satu pesan WA driver" style="float:right;margin-left:6px;cursor:pointer;"><input type="checkbox" ${WA_GABUNG_PILIH_.has(no) ? 'checked' : ''} onchange="jwGabungPilih_('${no}', this.checked)" style="-webkit-appearance:checkbox!important;appearance:checkbox!important;width:18px!important;height:18px!important;min-width:18px!important;padding:0!important;margin:0!important;accent-color:#25D366;cursor:pointer;"></label>`;
+}
+function jwGabungPilih_(no, on){
+  if(on) WA_GABUNG_PILIH_.add(String(no)); else WA_GABUNG_PILIH_.delete(String(no));
+  jwGabungBar_();
+}
+function jwGabungBar_(){
+  const panel = document.getElementById('panel-jadwal'); if(!panel) return;
+  let bar = document.getElementById('jw-gabung-bar');
+  if(!WA_GABUNG_PILIH_.size){ if(bar) bar.remove(); return; }
+  if(!bar){ bar = document.createElement('div'); bar.id = 'jw-gabung-bar'; panel.appendChild(bar); }
+  bar.style.cssText = 'position:sticky;bottom:8px;z-index:50;margin:10px 0;background:var(--card);border:2px solid #25D366;border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 14px rgba(0,0,0,.15);';
+  bar.innerHTML = `<span style="font-size:12px;flex:1;">📦 <b>${WA_GABUNG_PILIH_.size} order</b> dicentang: ${[...WA_GABUNG_PILIH_].join(', ')}</span>
+    <button class="bico" onclick="jwGabungBuka_()" style="background:#25D366;color:#fff;">🚚 Buka pesan gabungan</button>
+    <button class="bico" onclick="WA_GABUNG_PILIH_.clear();jwGabungBar_();renderJadwal();" title="Hapus semua centang">✕</button>`;
+}
+function jwGabungBuka_(){
+  const pilih = [...WA_GABUNG_PILIH_].map(no => allOrders.find(x => String(x.no_order) === no)).filter(Boolean);
+  if(!pilih.length) return;
+  const utama = pilih[0], kembar = new Set(waDriverKembar_(utama).map(x => String(x.no_order)));
+  const luar = pilih.slice(1).filter(x => !kembar.has(String(x.no_order)));
+  if(luar.length) toast('Tidak bisa digabung (penerima/alamat/tanggal/jam beda): ' + luar.map(x => x.no_order).join(', '), 'err');
+  openOrderDetail(utama.no_order);
+}
 function renderJadwal(){
+  setTimeout(jwGabungBar_, 0);
   const w = document.getElementById('jw');
   try{
     const now = new Date();
@@ -3739,7 +3770,7 @@ function renderJadwal(){
           <div class="jw-jam">${jamBerangkat_(o.jam_sampai)||'—'}</div>
           <div class="jw-paket" onclick="openOrderDetail('${o.no_order}')">${o.paket||'—'}${o.peralatan_disewa?' 🧰':''}</div>
           <div class="jw-qty">${o.qty||0}</div>
-          <div class="jw-nama">${o.nama_penerima||o.customer_id||'—'}${driverBadge?'<br>'+driverBadge:''}</div>
+          <div class="jw-nama">${jwGabungCentang_(o)}${o.nama_penerima||o.customer_id||'—'}${driverBadge?'<br>'+driverBadge:''}</div>
         </div>`;
       }).join('');
       return `
@@ -6707,7 +6738,7 @@ function openOrderDetail(no, infoSaja, oPre){
     ${(() => { const kb = waDriverKembar_(o); return kb.length ? `<div style="flex:1 1 180px;background:var(--orl);border:1px solid #f7d4bc;border-radius:10px;padding:8px 10px;font-size:11px;">
       <div style="font-weight:700;margin-bottom:4px;">📦 Gabung di pesan driver</div>
       <div style="color:var(--inks);margin-bottom:4px;">Order lain ke penerima, alamat, tanggal & jam yang sama — centang untuk digabung:</div>
-      ${kb.map(x => `<label style="display:flex;gap:6px;align-items:flex-start;margin:3px 0;cursor:pointer;"><input type="checkbox" data-wa-gabung="${x.no_order}" onchange="waDriverResetSiap_()" style="margin-top:2px;"><span><b>${x.no_order}</b> · ${x.paket||'—'} · ${x.qty||0} pax</span></label>`).join('')}
+      ${kb.map(x => `<label style="display:flex;gap:6px;align-items:flex-start;margin:3px 0;cursor:pointer;"><input type="checkbox" data-wa-gabung="${x.no_order}" ${WA_GABUNG_PILIH_.has(String(x.no_order)) ? 'checked' : ''} onchange="waDriverResetSiap_()" style="-webkit-appearance:checkbox!important;appearance:checkbox!important;width:18px!important;height:18px!important;min-width:18px!important;padding:0!important;margin:0!important;accent-color:#25D366;cursor:pointer;margin-top:2px!important;"><span><b>${x.no_order}</b> · ${x.paket||'—'} · ${x.qty||0} pax</span></label>`).join('')}
     </div>` : ''; })()}
     </div>
     ${menuFields.length?`
