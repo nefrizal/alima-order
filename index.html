@@ -4925,29 +4925,60 @@ function renderCashflowChart_(){
   renderOrderUlang_();
   renderPelangganBulan_();
 }
-// ══ TABEL PELANGGAN: jumlah order per bulan (bulan tanggal kirim, bukan Batal). Urut: total order terbanyak, lalu omset terbesar. ═══
-let PLG_ROWS_ = [];
+// ══ TABEL PELANGGAN: jumlah order per bulan (bulan tanggal kirim, bukan Batal).
+//    Urut per jenis (kolom Instansi sheet Pelanggan): Perusahaan (Swasta, BUMN) → Pemerintah → Perorangan (Personal) → Lainnya (NGO / kosong);
+//    di dalam jenis: total order terbanyak, lalu omset terbesar. ═══
+let PLG_ROWS_ = [], PLG_MUAT_ = false;
+const PLG_JENIS_ = [
+  {k:'usaha', label:'Perusahaan',            re:/swasta|bumn|bumd|perusahaan/i},
+  {k:'pem',   label:'Instansi Pemerintah',   re:/pemerintah|dinas|pemda|pemk|instansi/i},
+  {k:'orang', label:'Perorangan',            re:/personal|perorangan|pribadi|individu/i},
+  {k:'lain',  label:'Lainnya (NGO / jenis belum diisi)', re:/./}
+];
+const plgHp_ = s => { const d = String(s||'').replace(/\D/g,''); return d.length >= 8 ? d.replace(/^62/,'0') : String(s||'').trim().toLowerCase(); };
+const plgNm_ = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+// cari data pelanggan (sheet Pelanggan) utk satu order: lewat Customer ID (no. HP / ID), cadangan lewat nama
+function plgCari_(o){
+  const cid = plgHp_(o.cid);
+  let c = cid ? CUSTOMERS.filter(x => plgHp_(x.no_hp) === cid || plgHp_(x.id) === cid) : [];
+  if(!c.length) c = CUSTOMERS.filter(x => [x.nama_instansi, x.nama].some(y => y && plgNm_(y) === plgNm_(o.cust)));
+  return c;
+}
 function renderPelangganBulan_(){
   const el = document.getElementById('cf-pelanggan'), j = CF_DATA_; if(!el || !j) return;
   const orders = j.orders || [];
   if(!orders.length){ el.innerHTML = '<div class="empty"><div class="eico">👥</div><p>Belum ada data order.</p></div>'; return; }
+  // data jenis pelanggan perlu sheet Pelanggan — muat sekali bila belum ada, lalu gambar ulang
+  if(!CUSTOMERS.length){ const c = cGet('alima_custs'); if(c) CUSTOMERS = c; }
+  if(!CUSTOMERS.length && !PLG_MUAT_){
+    PLG_MUAT_ = true;
+    gasFetch(APP.GAS_URL + '?action=getCustomers&t=' + Date.now()).then(r => { if(r && r.success && r.data){ CUSTOMERS = r.data; cSet('alima_custs', r.data); renderPelangganBulan_(); } }).catch(() => {});
+  }
   const per = {}, bSet = new Set();
   orders.forEach(o => {
     const nama = String(o.cust || '').trim() || '(tanpa nama)', k = nama.toLowerCase().replace(/\s+/g,' '), b = o.tgl.slice(0,7);
     bSet.add(b);
-    const x = per[k] || (per[k] = {nama, n:0, omset:0, bln:{}, rp:{}});
+    const x = per[k] || (per[k] = {nama, n:0, omset:0, bln:{}, rp:{}, contoh:o});
     x.n++; x.omset += o.total; x.bln[b] = (x.bln[b]||0) + 1; x.rp[b] = (x.rp[b]||0) + o.total;
   });
   const bulanList = [...bSet].sort(), N = bulanList.length;
-  const rows = Object.values(per).sort((p,q) => q.n - p.n || q.omset - p.omset || p.nama.localeCompare(q.nama));
+  Object.values(per).forEach(x => {
+    const c = CUSTOMERS.length ? plgCari_(x.contoh)[0] : null;
+    x.tipe = c ? String(c.instansi||'').trim() : '';
+    const j = PLG_JENIS_.findIndex(g => g.re.test(x.tipe));
+    x.jenis = j >= 0 ? j : PLG_JENIS_.length - 1; // jenis kosong / tak dikenal → Lainnya
+  });
+  const rows = Object.values(per).sort((p,q) => p.jenis - q.jenis || q.n - p.n || q.omset - p.omset || p.nama.localeCompare(q.nama));
   PLG_ROWS_ = rows;
   const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const th = 'padding:5px 6px;border-bottom:2px solid var(--bdr);white-space:nowrap;font-size:10px;color:var(--inks);', td = 'padding:4px 6px;border-bottom:1px solid var(--bdr);white-space:nowrap;';
   const sticky = 'position:sticky;left:0;background:var(--card);z-index:1;';
-  const body = rows.map((x,i) => `<tr><td style="${td}${sticky}text-align:right;color:var(--inks);">${i+1}</td>
-    <td style="${td}${sticky}left:28px;max-width:160px;overflow:hidden;text-overflow:ellipsis;"><a href="#" onclick="bukaPelangganOrder_(${i});return false;" style="color:var(--blu);text-decoration:underline;" title="${esc(x.nama)}">${esc(x.nama)}</a></td>
+  const jml = {}; rows.forEach(x => { const g = jml[x.jenis] || (jml[x.jenis] = {n:0, o:0}); g.n++; g.o += x.n; });
+  let noJ = 0;
+  const body = rows.map((x,i) => { const kepala = (i === 0 || rows[i-1].jenis !== x.jenis) ? (noJ = 0, `<tr><td colspan="${N + 5}" style="padding:8px 6px 4px;font-size:11px;font-weight:700;color:#E8600A;${sticky}">${PLG_JENIS_[x.jenis].label} <span style="font-weight:400;color:var(--inks);">· ${jml[x.jenis].n} pelanggan · ${jml[x.jenis].o} order</span></td></tr>`) : ''; noJ++; return kepala + `<tr><td style="${td}${sticky}text-align:right;color:var(--inks);">${noJ}</td>
+    <td style="${td}${sticky}left:28px;max-width:160px;overflow:hidden;text-overflow:ellipsis;"><a href="#" onclick="bukaPelangganOrder_(${i});return false;" style="color:var(--blu);text-decoration:underline;" title="${esc(x.nama)}${x.tipe ? ' · ' + esc(x.tipe) : ''}">${esc(x.nama)}</a></td>
     ${bulanList.map(b => { const n = x.bln[b]||0; return `<td style="${td}text-align:center;${n ? 'font-weight:700;' : 'color:#C9BFB3;'}"${n ? ` title="${formatBulanLabel_(b)}: ${n} order · ${cfRp_(x.rp[b])}"` : ''}>${n || '–'}</td>`; }).join('')}
-    <td style="${td}text-align:center;font-weight:700;">${x.n}</td><td style="${td}text-align:right;">${formatRupiahSingkat_(x.omset)}</td><td style="${td}text-align:center;color:${Object.keys(x.bln).length === N ? '#1B7A4A' : 'var(--inks)'};">${Object.keys(x.bln).length}/${N}</td></tr>`).join('');
+    <td style="${td}text-align:center;font-weight:700;">${x.n}</td><td style="${td}text-align:right;">${formatRupiahSingkat_(x.omset)}</td><td style="${td}text-align:center;color:${Object.keys(x.bln).length === N ? '#1B7A4A' : 'var(--inks)'};">${Object.keys(x.bln).length}/${N}</td></tr>`; }).join('');
   const totN = b => rows.reduce((t,x) => t + (x.bln[b]||0), 0);
   el.innerHTML = `<div style="font-size:11px;color:var(--inkm);margin-bottom:6px;">${rows.length} pelanggan · ${orders.length} order</div>
     <div style="overflow:auto;max-height:520px;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);box-shadow:var(--sh);">
@@ -4959,7 +4990,7 @@ function renderPelangganBulan_(){
       <tbody>${body}
         <tr style="font-weight:700;"><td style="${td}${sticky}"></td><td style="${td}${sticky}left:28px;">Total order</td>${bulanList.map(b => `<td style="${td}text-align:center;">${totN(b)}</td>`).join('')}<td style="${td}text-align:center;">${orders.length}</td><td style="${td}text-align:right;">${formatRupiahSingkat_(rows.reduce((t,x)=>t+x.omset,0))}</td><td style="${td}"></td></tr>
       </tbody></table></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Jumlah order per bulan tanggal kirim (bukan Batal), termasuk order yang sudah masuk untuk tanggal ke depan. Pelanggan dikelompokkan menurut nama (dari sheet Pelanggan via Customer ID; bila kosong, Nama Penerima). Urut: total order terbanyak, lalu omset terbesar. Sentuh angka = omset bulan itu. Bulan = jumlah bulan pelanggan itu order.</div>`;
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Jumlah order per bulan tanggal kirim (bukan Batal), termasuk order yang sudah masuk untuk tanggal ke depan. Pelanggan dikelompokkan menurut nama (dari sheet Pelanggan via Customer ID; bila kosong, Nama Penerima). Urut per jenis (kolom Instansi di sheet Pelanggan): Perusahaan (Swasta, BUMN) → Instansi Pemerintah → Perorangan (Personal) → Lainnya (NGO / belum diisi); dalam jenis: total order terbanyak, lalu omset terbesar.${CUSTOMERS.length ? '' : ' ⏳ Data jenis pelanggan sedang dimuat.'} Sentuh angka = omset bulan itu. Bulan = jumlah bulan pelanggan itu order.</div>`;
 }
 // Detail pelanggan (sheet Pelanggan) dari pop up daftar order: dicocokkan lewat Customer ID order (= no. HP / ID), cadangan lewat nama.
 async function bukaDetailPelanggan_(i){
@@ -4975,11 +5006,8 @@ async function bukaDetailPelanggan_(i){
       catch(e){ body.innerHTML = `<div class="empty"><div class="eico">⚠️</div><p>Gagal memuat data pelanggan: ${e.message}</p></div>`; return; }
     }
   }
-  const nHp = s => { const d = String(s||'').replace(/\D/g,''); return d.length >= 8 ? d.replace(/^62/,'0') : String(s||'').trim().toLowerCase(); };
-  const nNm = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
-  const cid = nHp(o.cid);
-  let cocok = cid ? CUSTOMERS.filter(c => nHp(c.no_hp) === cid || nHp(c.id) === cid) : [];
-  if(!cocok.length) cocok = CUSTOMERS.filter(c => [c.nama_instansi, c.nama].some(x => x && nNm(x) === nNm(o.cust)));
+  const nHp = plgHp_, nNm = plgNm_, cid = nHp(o.cid);
+  const cocok = plgCari_(o);
   const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
   // ringkas order pelanggan ini (data grafik)
   const semua = (CF_DATA_ && CF_DATA_.orders || []).filter(x => cid ? nHp(x.cid) === cid : nNm(x.cust) === nNm(o.cust));
