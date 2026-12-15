@@ -980,7 +980,12 @@ function initGoogleAuth(){
     client_id: APP.GOOGLE_CLIENT_ID,
     callback: handleGoogleCredential,
     auto_select: true,
-    cancel_on_tap_outside: false
+    cancel_on_tap_outside: false,
+    // FedCM: pemilih akun Google tampil di dalam Chrome (tanpa jendela popup). Di HP Android / app yang dipasang di layar utama,
+    // popup lama sering tidak mengembalikan hasil → "Choose an account" terlihat tidak merespons. Browser tanpa FedCM otomatis memakai cara lama.
+    use_fedcm_for_prompt: true,
+    use_fedcm_for_button: true,
+    itp_support: true
   });
   google.accounts.id.renderButton(
     document.getElementById('g_id_signin_container'),
