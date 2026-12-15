@@ -6380,14 +6380,42 @@ function waDriverPelanggan_(o){
   return pem && o.nama_penerima && nm(pem.nama) === nm(o.nama_penerima) ? pem : null;
 }
 // Paket utk pesan driver: nama produk + lauk utama (mis. "Nasi kotak Ayam Bakar"); tanpa lauk utama → nama paket apa adanya
+// Paket utk pesan driver: nama produk + nama lauk sebenarnya.
+//  - Nama paket berisi jenis lauk dipisah "+" (mis. "nasi kotak ayam+daging sapi") → tiap jenis diganti menu yang cocok
+//    dari kolom lauk utama / tambahan / pilihan lain (ayam → "Ayam Bakar", daging sapi → "Rendang Daging").
+//  - Selain itu (mis. "nasi kotak A") → produk + lauk utama. Tanpa lauk sama sekali → nama paket apa adanya.
+const WA_JENIS_LAUK_ = [
+  /ayam/i, /daging|sapi|rendang|dendeng|lada hitam|empal|semur|bistik|rawon|iga|kambing/i,
+  /ikan|fil+et|dor[iy]|kakap|nila|tuna|tongkol|kembung|lele|gurame|bandeng|patin|salmon/i,
+  /udang/i, /sotong|cumi/i, /telur|telor/i, /tahu|tempe/i
+];
 function waDriverPaket_(o){
-  const paket = String(o.paket||'').trim(), lauk = String(o.lauk_utama||'').trim();
-  if(!lauk || lauk === '—') return paket || '—';
+  const paket = String(o.paket||'').trim();
+  const isi = v => { const s = String(v||'').trim(); return s && s !== '—' && s !== '-' ? s : ''; };
+  const laukList = [o.lauk_utama, o.tambahan, o.pilihan_lain_1, o.pilihan_lain_2, o.pilihan_lain_3, o.pilihan_lain_4, o.pilihan_lain_5].map(isi).filter(Boolean);
+  if(!laukList.length) return paket || '—';
   const p = paket.toLowerCase(), data = (typeof PAKET_DATA !== 'undefined' && PAKET_DATA) || {};
-  let produk = Object.keys(data).find(k => (data[k]||[]).some(x => String(x.nama||'').trim().toLowerCase() === p));
+  let produk = Object.keys(data).find(k => (data[k]||[]).some(x => String(x.nama||'').trim().toLowerCase() === p) && p.indexOf(k) === 0);
   if(!produk) produk = Object.keys(data).sort((a,b) => b.length - a.length).find(k => p.indexOf(k) === 0);
+  if(!produk) produk = Object.keys(data).find(k => (data[k]||[]).some(x => String(x.nama||'').trim().toLowerCase() === p));
+  const judulProduk = produk ? produk.charAt(0).toUpperCase() + produk.slice(1) : '';
+  const sisa = produk && p.indexOf(produk) === 0 ? paket.slice(produk.length).trim() : '';
+  // mode jenis lauk: "ayam+daging sapi" → cari menu yg cocok utk tiap jenis
+  const bagian = sisa.split('+').map(s => s.trim()).filter(Boolean);
+  const reBagian = bagian.map(s => WA_JENIS_LAUK_.find(re => re.test(s)) || null);
+  if(bagian.length && reBagian.some(Boolean)){
+    const terpakai = new Set();
+    const nama = bagian.map((s, i) => {
+      const re = reBagian[i]; if(!re) return s;
+      const j = laukList.findIndex((m, mi) => !terpakai.has(mi) && re.test(m) && !(re !== WA_JENIS_LAUK_[5] && /telur|telor/i.test(m) && re === WA_JENIS_LAUK_[0]));
+      if(j < 0) return s;
+      terpakai.add(j); return laukList[j];
+    });
+    return judulProduk + ' ' + nama.join(' + ');
+  }
+  const lauk = isi(o.lauk_utama) || laukList[0];
   if(!produk) return paket ? paket + ' (' + lauk + ')' : lauk;
-  return produk.charAt(0).toUpperCase() + produk.slice(1) + ' ' + lauk;
+  return judulProduk + ' ' + lauk;
 }
 function waDriverPesan_(o){
   const jam = Number(new Date().toLocaleString('en-US', {timeZone:'Asia/Jakarta', hour:'numeric', hour12:false})) % 24;
