@@ -2211,7 +2211,7 @@ function waDriverPaket_(o){
   if(!produk) return paket ? paket + ' (' + lauk + ')' : lauk;
   return judulProduk + ' ' + lauk;
 }
-function waDriverPesan_(o, lokasi, menit){
+function waDriverPesan_(o, lokasi, menit, lainnya){
   const jam = Number(new Date().toLocaleString('en-US', {timeZone:'Asia/Jakarta', hour:'numeric', hour12:false})) % 24;
   const salam = jam >= 3 && jam < 11 ? 'pagi' : jam < 15 && jam >= 11 ? 'siang' : jam < 18 && jam >= 15 ? 'sore' : 'malam';
   const c = waDriverPelanggan_(o);
@@ -2221,14 +2221,26 @@ function waDriverPesan_(o, lokasi, menit){
   const b = [];
   b.push(`Selamat ${salam}, saya driver KSM otw delivery pesanan ${[sebut, nama].filter(Boolean).join(' ') || 'Bapak/Ibu'} dengan rincian sbb:`);
   b.push('');
-  b.push('No. Order: ' + o.no_order);
-  b.push('📅 Tanggal Kirim: ' + fd(o.tanggal_kirim));
-  b.push('🕐 Jam Sampai: ' + (o.jam_sampai || '—'));
-  b.push('🍱 Paket: ' + waDriverPaket_(o));
-  b.push('👥 Qty: ' + (o.qty || 0) + ' pax');
+  const semua = [o].concat(lainnya || []);
+  if(semua.length === 1){
+    b.push('No. Order: ' + o.no_order);
+    b.push('📅 Tanggal Kirim: ' + fd(o.tanggal_kirim));
+    b.push('🕐 Jam Sampai: ' + (o.jam_sampai || '—'));
+    b.push('🍱 Paket: ' + waDriverPaket_(o));
+    b.push('👥 Qty: ' + (o.qty || 0) + ' pax');
+  } else {
+    // GABUNGAN: beberapa order ke penerima, alamat, tanggal & jam yang sama (dicentang di Detail Order)
+    b.push('No. Order: ' + semua.map(x => x.no_order).join(', '));
+    b.push('📅 Tanggal Kirim: ' + fd(o.tanggal_kirim));
+    b.push('🕐 Jam Sampai: ' + (o.jam_sampai || '—'));
+    b.push('🍱 Paket:');
+    semua.forEach(x => b.push('- ' + waDriverPaket_(x) + ' — ' + (x.qty || 0) + ' pax (' + x.no_order + ')'));
+  }
   if(o.nama_penerima) b.push('👤 Penerima: ' + o.nama_penerima);
   if(o.alamat_pengiriman) b.push('📍 ' + o.alamat_pengiriman);
-  if(o.keterangan){ b.push(''); b.push('Keterangan: ' + o.keterangan); }
+  const ket = semua.filter(x => String(x.keterangan||'').trim());
+  if(ket.length === 1 && semua.length === 1){ b.push(''); b.push('Keterangan: ' + o.keterangan); }
+  else if(ket.length){ b.push(''); ket.forEach(x => b.push('Keterangan ' + x.no_order + ': ' + x.keterangan)); }
   if(lokasi) { b.push(''); b.push('📍 Posisi driver saat ini: https://maps.google.com/?q=' + lokasi.lat.toFixed(6) + ',' + lokasi.lng.toFixed(6)); }
   if(menit) { b.push(''); b.push('Kami akan sampai di lokasi kurang lebih ' + menit + ' menit lagi.'); }
   b.push(''); b.push('Terima kasih');
@@ -2306,7 +2318,7 @@ function waDriverKlik_(a, no, mode){
   .then(lok => lok ? waDriverTempuh_(o, lok).then(m => ({lok, m})) : {lok, m: null})
   .then(({lok, m}) => {
     let url = polos;
-    try{ url = polos + '?text=' + encodeURIComponent(waDriverPesan_(o, lok, m)); }
+    try{ url = polos + '?text=' + encodeURIComponent(waDriverPesan_(o, lok, m, waDriverGabungan_())); }
     catch(e){ toast('Pesan driver gagal disusun: ' + e.message, 'err'); }
     a.href = url; a.dataset.waSiap = String(Date.now()); a.dataset.waProses = '';
     a.innerHTML = '✅ Ketuk lagi: buka WhatsApp';
@@ -2326,6 +2338,30 @@ function waDriverTempuh_(o, lok){
     .catch(() => null);
   const batas = new Promise(r => setTimeout(() => r(null), 10000));
   return Promise.race([panggil, batas]);
+}
+// Order lain dgn nama penerima, no HP, alamat, tanggal & jam sampai yang SAMA (paket boleh beda) → bisa digabung di pesan driver
+function waDriverKembar_(o){
+  const n = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const hp = s => { try{ return normalizeWA(String(s||'')); }catch(e){ return ''; } };
+  if(!o || !o.no_hp_penerima) return [];
+  return allOrders.filter(x => x && String(x.no_order) !== String(o.no_order) && x.status !== 'Batal'
+    && n(x.nama_penerima) === n(o.nama_penerima) && hp(x.no_hp_penerima) === hp(o.no_hp_penerima)
+    && n(x.alamat_pengiriman) === n(o.alamat_pengiriman)
+    && String(x.tanggal_kirim||'').slice(0,10) === String(o.tanggal_kirim||'').slice(0,10)
+    && n(x.jam_sampai) === n(o.jam_sampai));
+}
+function waDriverGabungan_(){
+  return [...document.querySelectorAll('#od-body input[data-wa-gabung]:checked')]
+    .map(c => allOrders.find(x => String(x.no_order) === c.dataset.waGabung)).filter(Boolean);
+}
+// centang berubah → pesan yang sudah disiapkan tidak berlaku lagi (isi gabungan berubah)
+function waDriverResetSiap_(){
+  document.querySelectorAll('#od-body a[data-wa-siap]').forEach(a => {
+    if(!a.dataset.waSiap) return;
+    a.dataset.waSiap = ''; clearTimeout(a._waReset);
+    a.href = a.href.split('?')[0];
+    if(a.dataset.waAsli) a.innerHTML = a.dataset.waAsli;
+  });
 }
 // Posisi GPS HP sekarang → {lat,lng}; gagal → reject(alasan singkat)
 function waDriverLokasi_(){
@@ -2365,7 +2401,8 @@ function openOrderDetail(no){
       <div class="prow"><span>👥 Qty</span><span>${o.qty||0} pax</span></div>
       <div class="prow"><span>👤 Sales</span><span>${o.nama_sales||'—'}</span></div>
     </div>
-    <div style="margin-top:12px;font-size:12px;color:var(--inkm);line-height:1.8;">
+    <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;">
+    <div style="flex:1 1 200px;font-size:12px;color:var(--inkm);line-height:1.8;">
       <strong>${o.nama_penerima||o.customer_id||'—'}</strong><br>
       📱 ${o.no_hp_penerima
         ? (waDriverPakai_(o)
@@ -2374,6 +2411,12 @@ function openOrderDetail(no){
         : '—'}<br>
       📍 ${o.alamat_pengiriman||'—'}
       ${o.koordinat?`<br>🗺️ ${o.koordinat}`:''}
+    </div>
+    ${(() => { const kb = waDriverKembar_(o); return kb.length ? `<div style="flex:1 1 180px;background:var(--orl);border:1px solid #f7d4bc;border-radius:10px;padding:8px 10px;font-size:11px;">
+      <div style="font-weight:700;margin-bottom:4px;">📦 Gabung di pesan driver</div>
+      <div style="color:var(--inks);margin-bottom:4px;">Order lain ke penerima, alamat, tanggal & jam yang sama — centang untuk digabung:</div>
+      ${kb.map(x => `<label style="display:flex;gap:6px;align-items:flex-start;margin:3px 0;cursor:pointer;"><input type="checkbox" data-wa-gabung="${x.no_order}" onchange="waDriverResetSiap_()" style="margin-top:2px;"><span><b>${x.no_order}</b> · ${x.paket||'—'} · ${x.qty||0} pax</span></label>`).join('')}
+    </div>` : ''; })()}
     </div>
     ${menuFields.length?`
     <div class="stitle" style="margin-top:16px;font-size:13px;">🥘 Komposisi Menu</div>
