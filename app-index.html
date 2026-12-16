@@ -941,6 +941,24 @@ async function segarkanUserDiamDiam_(){
   }catch(e){ console.warn('Gagal cek akun diam-diam:', e.message); }
 }
 
+// ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
+// (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
+// UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
+const FE_BUILD_ = '2026-12-16-serah-3-tahap';
+let FE_CEK_TERAKHIR_ = 0;
+function cekVersiApp_(){
+  if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
+  fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
+    const m = t.match(/const FE_BUILD_ = '([^']+)'/);
+    if(!m || m[1] === FE_BUILD_ || document.getElementById('versi-baru')) return;
+    const d = document.createElement('div'); d.id = 'versi-baru';
+    d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:12px;z-index:9999;background:#1565C0;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 6px 20px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:13px;';
+    d.innerHTML = '<div style="flex:1;"><b>🔄 Versi baru aplikasi tersedia</b><br><span style="font-size:11px;opacity:.9;">Muat ulang agar fitur terbaru berjalan benar.</span></div><button type="button" onclick="location.reload()" style="border:none;border-radius:8px;background:#fff;color:#1565C0;font-weight:700;padding:8px 12px;cursor:pointer;">Muat ulang</button>';
+    document.body.appendChild(d);
+  }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') cekVersiApp_(); });
+setInterval(cekVersiApp_, 600000);
 // Daftarkan service worker — WAJIB supaya Chrome mau menawarkan "Add to Home screen"/"Install app"
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
