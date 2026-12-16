@@ -944,7 +944,7 @@ async function segarkanUserDiamDiam_(){
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-sj-sudut-otomatis';
+const FE_BUILD_ = '2026-12-16-cap-penerima';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -2538,7 +2538,7 @@ function serahPosisi_(){
   });
 }
 // Cap foto: pita gelap di bawah berisi No Order, hari-tanggal-jam WIB, koordinat
-function serahCap_(file, pos, nos){
+function serahCap_(file, pos, nos, ekstra, waktu){
   return new Promise((ok, gagal) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
@@ -2546,9 +2546,10 @@ function serahCap_(file, pos, nos){
       const w = Math.round(img.width * r), h = Math.round(img.height * r);
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
-      const now = new Date(), tz = {timeZone:'Asia/Jakarta'};
+      const now = waktu || new Date(), tz = {timeZone:'Asia/Jakarta'};
       const baris = [
         'SERAH TERIMA · No. Order ' + nos.join(', '),
+        ...(ekstra || []),
         now.toLocaleDateString('id-ID', Object.assign({weekday:'long', day:'numeric', month:'long', year:'numeric'}, tz)) + ' · ' + now.toLocaleTimeString('id-ID', Object.assign({hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false}, tz)).replace(/\./g, ':') + ' WIB',
         pos ? 'Koordinat: ' + pos.latitude.toFixed(6) + ', ' + pos.longitude.toFixed(6) + (pos.accuracy ? ' (±' + Math.round(pos.accuracy) + ' m)' : '') : 'Koordinat: tidak terdeteksi'
       ];
@@ -2585,9 +2586,9 @@ async function serahFoto_(input){
   try{
     if(box) box.innerHTML = '<div style="font-size:11px;color:var(--inks);margin-top:6px;">⏳ Memproses foto…</div>';
     const pos = await serahPosisi_();
-    const foto = await serahCap_(f, pos, nos);
+    const waktu = new Date(), foto = await serahCap_(f, pos, nos, null, waktu);
     if(box) box.innerHTML = '';
-    SJ_ = { foto, pos, nos, gab, o, hal: [], edit: null };
+    SJ_ = { foto, file: f, waktu, pos, nos, gab, o, hal: [], edit: null };
     sjTahap2_();
   }catch(e){ if(box) box.innerHTML = ''; toast('Foto serah terima gagal: ' + e.message, 'err'); }
 }
@@ -2847,13 +2848,14 @@ async function sjKirim_(){
   const b = document.getElementById('sj-kirim'), st = document.getElementById('sj-status');
   const sibuk = t => { if(b){ b.disabled = true; b.textContent = t; } };
   try{
-    sibuk('⏳ Menyusun PDF…');
+    sibuk('⏳ Menyusun foto & PDF…');
+    const fotoAkhir = SJ_.file ? await serahCap_(SJ_.file, SJ_.pos, SJ_.nos, ['Penerima: ' + nama + (hp ? ' · WA ' + hp : '')], SJ_.waktu) : SJ_.foto;
     const pdf = SJ_.hal.length ? await sjPdf_(SJ_.hal) : '';
     sibuk('⏳ Mengunggah…');
     if(typeof pastikanTokenSegar_ === 'function') await pastikanTokenSegar_();
     const pos = SJ_.pos, o = SJ_.o, nos = SJ_.nos;
     const res = await fetch(APP.GAS_URL, {method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({action:'fotoSerahTerima', id_token: ID_TOKEN, no_orders: nos.join(','), image_base64: SJ_.foto.split(',')[1], pdf_base64: pdf,
+      body: JSON.stringify({action:'fotoSerahTerima', id_token: ID_TOKEN, no_orders: nos.join(','), image_base64: fotoAkhir.split(',')[1], pdf_base64: pdf,
         penerima_nama: nama, penerima_hp: hp,
         lat: pos ? pos.latitude : '', lng: pos ? pos.longitude : '', akurasi: pos ? pos.accuracy : '', caption: serahCaption_(o, SJ_.gab, pos)})});
     const text = await res.text();
@@ -2862,12 +2864,14 @@ async function sjKirim_(){
     if(!j.success) throw new Error(j.message || 'ditolak server');
     const g = j.wa_grup || {}, wp = j.wa_penerima || {}, e = s => String(s || '').replace(/</g,'&lt;');
     nos.forEach(n => ANTAR_.foto[String(n)] = { waktu: j.waktu || new Date().toISOString(), link: j.link, sj: j.link_sj || '', penerima: nama });
+    if(j.koordinat) nos.forEach(n => { const x = allOrders.find(z => String(z.no_order) === String(n)); if(x) x.koordinat = j.koordinat; }); // koordinat order diperbarui dari lokasi serah terima
     if(SERAH_ && String(SERAH_.o.no_order) === String(o.no_order)){ SERAH_.selesai = ANTAR_.foto[String(o.no_order)]; serahHenti_(); serahTampil_(); }
     const box = document.getElementById('serah-hasil');
     if(box) box.innerHTML = `<div style="font-size:11px;margin-top:6px;line-height:1.6;">✅ Serah terima tersimpan (${nos.join(', ')}) · diterima <b>${e(nama)}</b><br>
       <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📷 foto</a>${j.link_sj ? ` · <a href="${j.link_sj}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📄 surat jalan</a>` : ''}<br>
       ${g.ok ? '✅ Terkirim ke ' + e(g.tujuan || 'WA') : '⚠️ Grup WA: ' + e(g.alasan || 'gagal')}<br>
-      ${wp.ok ? '✅ WA ke penerima terkirim' : '⚠️ WA ke penerima: ' + e(wp.alasan || 'gagal')}</div>`;
+      ${wp.ok ? '✅ WA ke penerima terkirim' : '⚠️ WA ke penerima: ' + e(wp.alasan || 'gagal')}<br>
+      ${j.koordinat ? '📍 Koordinat order diperbarui: ' + e(j.koordinat) : '📍 Koordinat order tidak diubah (GPS kurang akurat / tidak terdeteksi)'}</div>`;
     sjTutup_(false); SJ_ = null;
     toast('Serah terima tersimpan ✓' + (wp.ok ? ' · WA penerima terkirim' : ''), g.ok && wp.ok ? 'ok' : 'err');
   }catch(err){
