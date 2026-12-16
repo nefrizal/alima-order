@@ -1769,7 +1769,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-harga-porsi';
+const FE_BUILD_ = '2026-12-16-porsi-stack';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4895,35 +4895,45 @@ function renderHargaPorsi_(){
   const D = hargaPorsiData_();
   if(!D){ el.innerHTML = '<div class="empty"><div class="eico">🍽️</div><p>' + (GF_BELI_ ? 'Data porsi belum ada — klik ↻ untuk memuat ulang.' : 'Klik Refresh Grafik untuk memuat.') + '</p></div>'; return; }
   if(!D.bulan.length){ el.innerHTML = '<div class="empty"><div class="eico">🍽️</div><p>Belum ada data.</p></div>'; return; }
-  const rp = v => v === null ? '—' : 'Rp ' + Math.round(v).toLocaleString('id-ID');
-  const bln = b => formatBulanLabel_(b).replace(/\s+\d{4}$/, '').slice(0,3);
-  const kartu = (s, idx) => {
-    const t = s.titik, akhir = [...t].reverse().find(x => x.rp !== null) || null, iAkhir = akhir ? t.indexOf(akhir) : -1;
-    const sblm = iAkhir > 0 ? [...t.slice(0, iAkhir)].reverse().find(x => x.rp !== null) : null;
-    const pct = akhir && sblm && sblm.rp ? (akhir.rp - sblm.rp) / sblm.rp * 100 : null;
-    const W = 168, H = 64, n = t.length, gap = 4, bw = Math.max(6, Math.floor((W - gap * (n - 1)) / n)), maks = Math.max(1, ...t.map(x => x.rp || 0));
-    let svg = `<line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="#EDE3D8"/>`;
-    t.forEach((x, i) => {
-      const xx = i * (bw + gap), lbl = `<text x="${xx + bw/2}" y="${H + 11}" font-size="8.5" fill="#9C8672" text-anchor="middle">${bln(x.b)}</text>`;
-      if(x.rp === null){ svg += lbl; return; }
-      const hh = Math.max(2, x.rp / maks * (H - 4)), y = H - hh;
-      const tip = `${formatBulanLabel_(x.b)}${x.berjalan ? ' (berjalan)' : ''} · ${rp(x.rp)}/porsi` + (s.total ? ` (${x.isi} komponen)` : ` · belanja ${rp(x.belanja)} ÷ ${Math.round(x.porsi).toLocaleString('id-ID')} porsi`);
-      svg += `<path d="M${xx},${H} V${y + 3} Q${xx},${y} ${xx + 3},${y} H${xx + bw - 3} Q${xx + bw},${y} ${xx + bw},${y + 3} V${H} Z" fill="${x.berjalan ? 'url(#porsi-arsir)' : PORSI_WARNA_}" stroke="${PORSI_WARNA_}" stroke-width="${x.berjalan ? 1.5 : 0}"><title>${tip}</title></path>`;
-      svg += `<rect x="${xx - gap/2}" y="0" width="${bw + gap}" height="${H}" fill="transparent"><title>${tip}</title></rect>` + lbl;
+  HARGA_PORSI_ = { D, semua: [D.total].concat(D.seri) };
+  const rp = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
+  const S = nama => D.seri.find(s => s.nama === nama);
+  // 8 segmen (palet kategori maks 8): komponen terbesar di bawah; Sambal & Kerupuk (terkecil) digabung 1 segmen — tetap terpisah di tooltip & tabel
+  const SEG = [['Lauk Utama','#2a78d6'],['Tambahan','#eb6834'],['Nasi','#1baf7a'],['Sayur','#eda100'],['Buah','#e87ba4'],['Bumbu','#008300'],['Air Mineral','#6250d6'],['Sambal & Kerupuk','#e34948']]
+    .map(([nama, w]) => ({ nama, w, isi: nama === 'Sambal & Kerupuk' ? [S('Sambal'), S('Kerupuk')] : [S(nama)] }));
+  const nilai = (g, i) => g.isi.reduce((t, s) => t + (s.titik[i].rp || 0), 0);
+  const tot = D.total.titik.map(t => t.rp || 0), maxV = Math.max(1000, ...tot);
+  const NICE = [500,1000,2000,2500,5000,10000,20000,25000,50000];
+  const step = NICE.find(n => n * 5 >= maxV) || 50000, numGrid = Math.ceil(maxV / step), top = step * numGrid;
+  const barMaxH = 190, leftM = 42, n = D.bulan.length, gW = Math.min(64, Math.floor((370 - leftM) / n)), bW = Math.round(gW * 0.62);
+  const W = leftM + n * gW + 6, H = barMaxH + 44, y = v => 18 + barMaxH - v / top * barMaxH;
+  const rb = v => (v/1000).toLocaleString('id-ID', {maximumFractionDigits:1});
+  let svg = `<text x="${leftM-6}" y="10" font-size="9" font-weight="700" fill="#5C4A35" text-anchor="end">Rp rb</text>`;
+  for(let g = 0; g <= numGrid; g++){ const yy = y(g*step); svg += `<line x1="${leftM}" y1="${yy}" x2="${W-4}" y2="${yy}" stroke="#EDE3D8"/><text x="${leftM-6}" y="${yy+3}" font-size="9" fill="#9C8672" text-anchor="end">${rb(g*step)}</text>`; }
+  D.bulan.forEach((b, i) => {
+    const gx = leftM + i * gW + (gW - bW) / 2, ber = D.total.titik[i].berjalan;
+    let acc = 0; const seg = SEG.map(g => ({ g, v: nilai(g, i) })).filter(x => x.v > 0);
+    seg.forEach((x, k) => {
+      const hg = x.v / top * barMaxH, yy = 18 + barMaxH - acc - hg; acc += hg;
+      const atas = k === seg.length - 1, gapH = Math.max(0.5, hg - (k ? 2 : 0)); // celah 2px antar segmen
+      const rinci = x.g.isi.map(s => `${s.nama} ${rp(s.titik[i].rp || 0)}` + (s.titik[i].porsi ? ` (belanja ${rp(s.titik[i].belanja)} ÷ ${Math.round(s.titik[i].porsi).toLocaleString('id-ID')} porsi)` : '')).join(' · ');
+      const tip = `${formatBulanLabel_(b)}${ber ? ' (berjalan)' : ''} · ${rinci}`;
+      svg += atas
+        ? `<path d="M${gx},${yy + gapH} V${yy + 4} Q${gx},${yy} ${gx + 4},${yy} H${gx + bW - 4} Q${gx + bW},${yy} ${gx + bW},${yy + 4} V${yy + gapH} Z" fill="${x.g.w}" style="cursor:pointer;" onclick="bukaHargaPorsi_(0)"><title>${tip}</title></path>`
+        : `<rect x="${gx}" y="${yy}" width="${bW}" height="${gapH}" fill="${x.g.w}" style="cursor:pointer;" onclick="bukaHargaPorsi_(0)"><title>${tip}</title></rect>`;
     });
-    const naik = pct !== null && pct > 0.5, turun = pct !== null && pct < -0.5;
-    return `<div onclick="bukaHargaPorsi_(${idx})" style="cursor:pointer;background:var(--card);border:1px solid ${s.total ? PORSI_WARNA_ : 'var(--bdr)'};border-radius:10px;padding:8px 9px;min-width:0;">
-      <div style="font-size:11px;font-weight:700;color:var(--inkm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.total ? '🍽️ ' : ''}${s.nama}${s.kol === 'nasi' && s.nama === 'Bumbu' ? ' <span style="font-weight:400;color:var(--inks);font-size:9.5px;">÷ porsi nasi</span>' : ''}</div>
-      <div style="display:flex;align-items:baseline;gap:6px;margin:2px 0 4px;"><span style="font-size:${s.total ? 17 : 15}px;font-weight:700;color:var(--ink,#2B1D0E);">${akhir ? rp(akhir.rp) : '—'}</span>
-        ${pct !== null ? `<span style="font-size:10px;font-weight:700;color:${naik ? '#C0392B' : turun ? '#1B7A4A' : 'var(--inks)'};">${naik ? '▲' : turun ? '▼' : '='} ${Math.abs(pct).toLocaleString('id-ID',{maximumFractionDigits:1})}%</span>` : ''}</div>
-      <svg width="100%" viewBox="0 0 ${W} ${H + 13}" style="display:block;">${svg}</svg>
-    </div>`;
-  };
-  const semua = [D.total].concat(D.seri);
-  HARGA_PORSI_ = { D, semua };
-  el.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">${semua.map(kartu).join('')}</div>
-    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Rp/porsi = belanja kategori bulan itu (sudah dibeli) ÷ jumlah porsi order yang memuat komponen itu (Bumbu ÷ porsi nasi; Nasi = kategori Karbo). Batang arsir = bulan berjalan (belanja s.d. hari ini ÷ porsi order s.d. besok). ▲/▼ = dibanding bulan sebelumnya. Klik kartu = tabel rincian.</div>`;
+    if(tot[i] > 0) svg += `<text x="${gx + bW/2}" y="${y(tot[i]) - 4}" font-size="9.5" font-weight="700" fill="#1A1208" text-anchor="middle">${rb(tot[i])}</text>`;
+    svg += `<text x="${gx + bW/2}" y="${barMaxH + 31}" font-size="10" font-weight="${ber ? 700 : 400}" fill="${ber ? '#E8600A' : '#5C4A35'}" text-anchor="middle">${formatBulanLabel_(b).slice(0,3)}${ber ? '*' : ''}</text>`;
+  });
+  // angka utama: total Rp/porsi bulan terakhir yang ada + perubahan dari bulan sebelumnya
+  const tt = D.total.titik, iA = tt.map(t => t.rp !== null).lastIndexOf(true), iB = iA > 0 ? tt.slice(0, iA).map(t => t.rp !== null).lastIndexOf(true) : -1;
+  const pct = iA >= 0 && iB >= 0 && tt[iB].rp ? (tt[iA].rp - tt[iB].rp) / tt[iB].rp * 100 : null;
+  const head = iA < 0 ? '' : `<div style="display:flex;align-items:baseline;gap:8px;margin-bottom:6px;"><span style="font-size:11px;color:var(--inks);">Total bahan per porsi ${formatBulanLabel_(tt[iA].b)}${tt[iA].berjalan ? '*' : ''}</span>
+      <span style="font-size:17px;font-weight:700;color:var(--ink);">${rp(tt[iA].rp)}</span>
+      ${pct === null ? '' : `<span style="font-size:11px;font-weight:700;color:${pct > 0.5 ? '#C0392B' : pct < -0.5 ? '#1B7A4A' : 'var(--inks)'};">${pct > 0.5 ? '▲' : pct < -0.5 ? '▼' : '='} ${Math.abs(pct).toLocaleString('id-ID',{maximumFractionDigits:1})}%</span>`}</div>`;
+  const legenda = `<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;color:var(--inkm);margin-bottom:6px;">${SEG.slice().reverse().map(g => `<span style="white-space:nowrap;"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${g.w};margin-right:3px;vertical-align:-1px;"></span>${g.nama}</span>`).join('')}</div>`;
+  el.innerHTML = head + legenda + `<div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:10px;box-shadow:var(--sh);"><svg width="100%" style="display:block;max-width:${W}px;margin:0 auto;" viewBox="0 0 ${W} ${H}">${svg}</svg></div>
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Rp/porsi tiap komponen = belanja kategori bulan itu (sudah dibeli) ÷ jumlah porsi order yang memuat komponen itu (Bumbu ÷ porsi nasi; Nasi = kategori Karbo). Tinggi batang = total bahan per porsi. * = bulan berjalan (belanja s.d. hari ini ÷ porsi order s.d. besok). Sentuh/tahan segmen = rincian; klik batang = tabel semua komponen.</div>`;
 }
 let HARGA_PORSI_ = null;
 function bukaHargaPorsi_(idx){
