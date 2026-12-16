@@ -5318,7 +5318,7 @@ function arusKasSeri_(){
     const x = D[d] || {belanja:0, kat:{}, bayarHutang:0, notaLunas:[]};
     const keluar = (x.belanja||0) + (x.bayarHutang||0), k = kas(d), kKemarin = kas(hari[i]);
     const masuk = (k !== null && kKemarin !== null) ? k - kKemarin + keluar : null;
-    return { d, keluar, belanja: x.belanja||0, bayarHutang: x.bayarHutang||0, kat: x.kat||{}, notaLunas: x.notaLunas||[], kas: k, kasKemarin: kKemarin, masuk };
+    return { d, keluar, belanja: x.belanja||0, bayarHutang: x.bayarHutang||0, kat: x.kat||{}, notaLunas: x.notaLunas||[], item: x.item || null, kas: k, kasKemarin: kKemarin, masuk };
   });
 }
 function renderArusKas_(){
@@ -5382,6 +5382,25 @@ function renderArusKas_(){
     ${bal}
     <div style="font-size:10px;color:var(--inks);margin-top:4px;">Saldo kas = Kas Bank + Kas Tunai yang diisi lewat grafik Hutang, Piutang, Kas (klik batang kanan), dianggap posisi pukul 23:59 tanggal itu. Pengeluaran (tunai & transfer) = belanja & pengeluaran yang sudah dibeli (PermintaanBahan: Sudah Dicetak / Baca Nota, semua kategori) pada tanggalnya; nota yang dibeli secara hutang dihitung saat dilunasi (tanggal Waktu Lunas). Klik batang = rincian hari itu.</div>`;
 }
+// Rincian item satu kategori (klik baris kategori di pop up Arus kas): nama bahan, qty, harga, jumlah, supplier, No nota/permintaan
+function arusKasItemToggle_(d, ki){
+  const x = arusKasSeri_().find(s => s.d === d); if(!x) return;
+  const tr = document.getElementById('ak-item-' + ki), pan = document.getElementById('ak-pan-' + ki); if(!tr) return;
+  if(tr.style.display !== 'none'){ tr.style.display = 'none'; if(pan) pan.textContent = '▸'; return; }
+  const kat = Object.keys(x.kat).sort((a,b) => x.kat[b] - x.kat[a])[ki];
+  const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'), n = v => (Math.round(v*100)/100).toLocaleString('id-ID');
+  let isi;
+  if(!x.item) isi = '<div style="font-size:11px;color:var(--inks);padding:4px 0;">Rincian item belum ada — klik ↻ pada grafik Arus Kas untuk memuat ulang.</div>';
+  else {
+    const it = x.item.filter(i => i.kat === kat).sort((a,b) => b.jumlah - a.jumlah);
+    const t = 'padding:3px 4px;border-bottom:1px dashed var(--bdr);', tr2 = t + 'text-align:right;white-space:nowrap;';
+    isi = it.length ? `<table style="width:100%;font-size:10.5px;border-collapse:collapse;background:var(--orl);border-radius:6px;">
+      <tr style="color:var(--inks);"><th style="${t}text-align:left;">Item</th><th style="${tr2}">Qty</th><th style="${tr2}">Harga</th><th style="${tr2}">Jumlah</th></tr>
+      ${it.map(i => `<tr><td style="${t}">${esc(i.nama) || '—'}<div style="color:var(--inks);font-size:9.5px;">${esc(i.supplier) || '—'} · ${esc(i.no)}</div></td><td style="${tr2}">${n(i.qty)} ${esc(i.satuan)}</td><td style="${tr2}">${n(i.harga)}</td><td style="${tr2}">${n(i.jumlah)}</td></tr>`).join('')}
+    </table>` : '<div style="font-size:11px;color:var(--inks);padding:4px 0;">Tidak ada item.</div>';
+  }
+  tr.firstElementChild.innerHTML = isi; tr.style.display = ''; if(pan) pan.textContent = '▾';
+}
 function bukaArusKasHari_(d){
   const x = arusKasSeri_().find(s => s.d === d); if(!x) return;
   CF_REOPEN_ = () => bukaArusKasHari_(d);
@@ -5397,7 +5416,7 @@ function bukaArusKasHari_(d){
     </table>
     ${x.masuk !== null && x.masuk < 0 ? '<div style="font-size:11px;color:#C0392B;margin-bottom:8px;">⚠️ Uang masuk negatif: kemungkinan ada pengeluaran yang belum tercatat, atau isian kas perlu dicek.</div>' : ''}
     <div style="font-weight:700;font-size:12px;margin:6px 0 4px;">Belanja / pengeluaran dibayar langsung · ${cfRp_(x.belanja)}</div>
-    ${kat.length ? `<table style="width:100%;font-size:11px;border-collapse:collapse;">${kat.map(k => `<tr><td style="${td}">${k}</td><td style="${tdr}">${cfRp_(x.kat[k])}</td></tr>`).join('')}</table>` : '<div style="font-size:11px;color:var(--inks);">Tidak ada.</div>'}
+    ${kat.length ? `<table style="width:100%;font-size:11px;border-collapse:collapse;">${kat.map((k, ki) => `<tr style="cursor:pointer;" onclick="arusKasItemToggle_('${d}', ${ki})" title="Klik untuk melihat rincian item"><td style="${td}"><span id="ak-pan-${ki}" style="display:inline-block;width:12px;color:var(--inks);">▸</span><span style="color:var(--blu);text-decoration:underline;">${k}</span></td><td style="${tdr}">${cfRp_(x.kat[k])}</td></tr><tr id="ak-item-${ki}" style="display:none;"><td colspan="2" style="padding:0 0 6px 14px;"></td></tr>`).join('')}</table>` : '<div style="font-size:11px;color:var(--inks);">Tidak ada.</div>'}
     <div style="font-weight:700;font-size:12px;margin:10px 0 4px;">Bayar hutang supplier · ${cfRp_(x.bayarHutang)}</div>
     ${x.notaLunas.length ? `<table style="width:100%;font-size:11px;border-collapse:collapse;">${x.notaLunas.map(n => `<tr><td style="${td}">${n.no} · ${String(n.supplier||'—').replace(/</g,'&lt;')} <span style="color:var(--inks);">(nota ${fd(n.tgl)})</span></td><td style="${tdr}">${cfRp_(n.total)}</td></tr>`).join('')}</table>` : '<div style="font-size:11px;color:var(--inks);">Tidak ada.</div>'}`;
 }
