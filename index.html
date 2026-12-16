@@ -6733,6 +6733,11 @@ function waDriverKlik_(a, no, mode){
   const o = allOrders.find(x => String(x.no_order) === String(no)) || (typeof OD_TERAKHIR_ !== 'undefined' ? OD_TERAKHIR_ : null);
   if(!o) return true;
   const polos = 'https://wa.me/' + normalizeWA(String(o.no_hp_penerima));
+  const sudah = ANTAR_.wa[String(o.no_order)];
+  if(sudah){
+    if(mode === 'tombol'){ toast('🚚 Pesan driver sudah dikirim ' + antarJam_(sudah.waktu) + (sudah.oleh ? ' oleh ' + sudah.oleh : '') + '.', 'err'); return false; }
+    a.href = polos; return true; // nomor HP tetap bisa dipakai chat biasa
+  }
   const st = waDriverStatus_(o);
   if(st !== 'aktif'){
     if(mode === 'tombol'){
@@ -6745,7 +6750,7 @@ function waDriverKlik_(a, no, mode){
   // "✅ Ketuk lagi: buka WhatsApp"; ketukan 2 = link wa.me biasa → WhatsApp terbuka langsung.
   // (Dulu: jendela kosong dibuka lalu diisi belakangan → di Android tertinggal "about:blank".) Pesan siap berlaku 2 menit.
   const siap = Number(a.dataset.waSiap || 0);
-  if(siap && Date.now() - siap < 120000) return true; // href sudah berisi pesan lengkap
+  if(siap && Date.now() - siap < 120000){ antarCatatWa_(o); return true; } // href sudah berisi pesan lengkap → WhatsApp dibuka, dicatat terkirim
   if(a.dataset.waProses === '1') return false;
   if(!a.dataset.waAsli) a.dataset.waAsli = a.innerHTML;
   a.dataset.waProses = '1'; a.innerHTML = '⏳ Menyiapkan pesan…';
@@ -6762,6 +6767,45 @@ function waDriverKlik_(a, no, mode){
     a._waReset = setTimeout(() => { a.dataset.waSiap = ''; a.href = polos; a.innerHTML = a.dataset.waAsli || a.innerHTML; }, 120000);
   });
   return false;
+}
+// ══ STATUS ANTAR: pesan driver & foto serah terima yang sudah dieksekusi → tombol nonaktif (dicatat di server, berlaku di semua HP) ══
+const ANTAR_ = { wa: {}, foto: {} };
+function antarJam_(iso){
+  const t = new Date(iso); if(isNaN(t)) return '';
+  const p = n => String(n).padStart(2,'0'), hariIni = t.toDateString() === new Date().toDateString();
+  return 'jam ' + p(t.getHours()) + ':' + p(t.getMinutes()) + (hariIni ? '' : ' (' + t.toLocaleDateString('id-ID', {day:'numeric', month:'short'}) + ')');
+}
+function antarMuat_(o){
+  if(!o) return;
+  antarTerapkan_(o); // dari cache dulu
+  const nos = [o.no_order].concat(waDriverKembar_(o).map(x => x.no_order)).map(String);
+  gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'statusAntar', no: nos.join(',')}).toString() + '&t=' + Date.now())
+    .then(j => { if(!j || !j.success) return; Object.assign(ANTAR_.wa, j.wa || {}); Object.assign(ANTAR_.foto, j.foto || {}); antarTerapkan_(o); })
+    .catch(() => {});
+}
+function antarTerapkan_(o){
+  if(!o || !OD_TERAKHIR_ || String(OD_TERAKHIR_.no_order) !== String(o.no_order)) return; // detail sudah ganti order
+  const no = String(o.no_order), w = ANTAR_.wa[no], f = ANTAR_.foto[no];
+  const b = document.getElementById('wa-drv-btn');
+  if(w && b){
+    clearTimeout(b._waReset); b.dataset.waSiap = ''; b.href = 'javascript:void(0)';
+    b.innerHTML = '✓ Pesan driver terkirim ' + antarJam_(w.waktu);
+    b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.title = 'Sudah dikirim' + (w.oleh ? ' oleh ' + w.oleh : '');
+  }
+  if(f && SERAH_ && String(SERAH_.o.no_order) === no && !SERAH_.selesai){
+    SERAH_.selesai = f; serahHenti_(); serahTampil_();
+    const box = document.getElementById('serah-hasil');
+    if(box && !box.innerHTML.trim() && f.link) box.innerHTML = '<div style="font-size:11px;margin-top:4px;"><a href="' + f.link.replace(/"/g,'&quot;') + '" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📷 lihat foto serah terima</a></div>';
+  }
+}
+function antarCatatWa_(o){
+  const nos = [o.no_order].concat(waDriverGabungan_().map(x => x.no_order)).map(String), waktu = new Date().toISOString();
+  const oleh = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && CURRENT_USER.nama) || '';
+  nos.forEach(n => ANTAR_.wa[n] = { waktu, oleh });
+  setTimeout(() => antarTerapkan_(o), 600); // setelah WhatsApp terbuka
+  gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'catatPesanDriver', no: nos.join(',')}).toString() + '&t=' + Date.now())
+    .then(j => { if(!j || !j.success) toast('Pesan driver terkirim, tapi gagal dicatat di server' + (j && j.message ? ': ' + j.message : ''), 'err'); })
+    .catch(() => toast('Pesan driver terkirim, tapi gagal dicatat di server.', 'err'));
 }
 // Waktu tempuh (menit) dari posisi driver ke lokasi kirim menurut Google Maps (lewat server, maks 10 detik); gagal → null
 function waDriverTempuh_(o, lok){
@@ -6828,8 +6872,8 @@ function serahTombol_(o){
 }
 function serahMulai_(o, otomatis){
   serahHenti_();
-  SERAH_ = { o, tujuan: serahKoord_(o.koordinat), pos: null, posWaktu: 0, jarak: null, err: '', pantau: false };
-  if(SERAH_.tujuan && otomatis) serahPantau_();
+  SERAH_ = { o, tujuan: serahKoord_(o.koordinat), pos: null, posWaktu: 0, jarak: null, err: '', pantau: false, selesai: ANTAR_.foto[String(o.no_order)] || null };
+  if(SERAH_.tujuan && otomatis && !SERAH_.selesai) serahPantau_();
   serahTampil_();
 }
 function serahPantau_(){
@@ -6853,6 +6897,7 @@ function serahAktif_(){
 }
 function serahTampil_(){
   const b = document.getElementById('serah-btn'); if(!b || !SERAH_) return;
+  if(SERAH_.selesai){ b.textContent = '✓ Foto serah terima terkirim ' + antarJam_(SERAH_.selesai.waktu); b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.disabled = true; return; }
   const ok = serahAktif_(), km = m => m >= 1000 ? (m/1000).toLocaleString('id-ID', {maximumFractionDigits:1}) + ' km' : Math.round(m) + ' m';
   let t = '📷 Foto serah terima';
   if(!SERAH_.tujuan) t += '';
@@ -6865,6 +6910,7 @@ function serahTampil_(){
 }
 function serahKlik_(){
   if(!SERAH_) return;
+  if(SERAH_.selesai){ toast('📷 Foto serah terima sudah dikirim ' + antarJam_(SERAH_.selesai.waktu) + '.', 'err'); return; }
   if(serahAktif_()){ const f = document.getElementById('serah-file'); if(f){ f.value = ''; f.click(); } return; } // langsung buka kamera
   if(!SERAH_.pantau || SERAH_.err){ serahPantau_(); serahTampil_(); return; }
   toast(SERAH_.jarak === null ? 'Sedang mencari lokasi GPS…' : 'Belum sampai di lokasi serah terima (±' + Math.round(SERAH_.jarak) + ' m lagi). Tombol aktif dalam ' + SERAH_RADIUS_ + ' m.', 'err');
@@ -6933,6 +6979,8 @@ async function serahFoto_(input){
     if(!j.success) throw new Error(j.message || 'ditolak server');
     const st = document.getElementById('serah-status');
     const g = j.wa_grup || {};
+    nos.forEach(n => ANTAR_.foto[String(n)] = { waktu: j.waktu || new Date().toISOString(), link: j.link });
+    if(SERAH_){ SERAH_.selesai = ANTAR_.foto[String(o.no_order)]; serahHenti_(); serahTampil_(); }
     if(st) st.innerHTML = `✅ Foto serah terima tersimpan (${nos.join(', ')}) · <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">lihat di Drive</a><br>`
       + (g.ok ? '✅ Terkirim ke ' + String(g.tujuan || 'WA').replace(/</g,'&lt;') : '⚠️ Belum terkirim lewat WA: ' + String(g.alasan || 'tidak diketahui').replace(/</g,'&lt;'));
     toast(g.ok ? 'Foto serah terima tersimpan & terkirim ke ' + (g.tujuan || 'WA') + ' ✓' : 'Foto tersimpan, tapi gagal kirim lewat WA', g.ok ? 'ok' : 'err');
@@ -6963,7 +7011,7 @@ function openOrderDetail(no, infoSaja, oPre){
   const bc={Baru:'bb',Proses:'bp',Selesai:'bs',Batal:'bx'};
 
   OD_TERAKHIR_ = o; waDriverSiapkan_(o);
-  setTimeout(() => { if(serahBerlaku_(o)) serahMulai_(o, waDriverPakai_(o)); else serahHenti_(); }, 0);
+  setTimeout(() => { if(serahBerlaku_(o)) serahMulai_(o, waDriverPakai_(o)); else serahHenti_(); antarMuat_(o); }, 0);
   document.getElementById('od-body').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
       ${(!infoSaja && o.status !== 'Batal' && document.getElementById('tab-form') && !document.getElementById('tab-form').classList.contains('hide'))
@@ -6983,8 +7031,8 @@ function openOrderDetail(no, infoSaja, oPre){
       <strong>${o.nama_penerima||o.customer_id||'—'}</strong><br>
       📱 ${o.no_hp_penerima
         ? (waDriverPakai_(o)
-          ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','nomor')" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima — pesan pembuka driver otomatis jam ${waDriverLabelJendela_(o)}">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','tombol')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:${waDriverAktif_(o) ? '#25D366' : '#B0A89E'};color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="Pesan driver aktif jam ${waDriverLabelJendela_(o)} (2 jam sebelum s.d. 1 jam setelah jam sampai)">🚚 WA pesan driver${waDriverAktif_(o) ? '' : ' · ' + (waDriverStatus_(o) === 'lewat' ? 'selesai' : waDriverLabelJendela_(o))}</a>`
-          : `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','tombol')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:${waDriverAktif_(o) ? '#25D366' : '#B0A89E'};color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="Pesan driver aktif jam ${waDriverLabelJendela_(o)} (2 jam sebelum s.d. 1 jam setelah jam sampai)">🚚 WA pesan driver${waDriverAktif_(o) ? '' : ' · ' + (waDriverStatus_(o) === 'lewat' ? 'selesai' : waDriverLabelJendela_(o))}</a>`)
+          ? `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" onclick="return waDriverKlik_(this,'${o.no_order}','nomor')" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima — pesan pembuka driver otomatis jam ${waDriverLabelJendela_(o)}">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" id="wa-drv-btn" onclick="return waDriverKlik_(this,'${o.no_order}','tombol')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:${waDriverAktif_(o) ? '#25D366' : '#B0A89E'};color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="Pesan driver aktif jam ${waDriverLabelJendela_(o)} (2 jam sebelum s.d. 1 jam setelah jam sampai)">🚚 WA pesan driver${waDriverAktif_(o) ? '' : ' · ' + (waDriverStatus_(o) === 'lewat' ? 'selesai' : waDriverLabelJendela_(o))}</a>`
+          : `<a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" style="color:#25D366;font-weight:600;text-decoration:underline;" title="Chat WhatsApp penerima">${o.no_hp_penerima}</a> <a href="https://wa.me/${normalizeWA(String(o.no_hp_penerima))}" target="_blank" rel="noopener" id="wa-drv-btn" onclick="return waDriverKlik_(this,'${o.no_order}','tombol')" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:${waDriverAktif_(o) ? '#25D366' : '#B0A89E'};color:#fff;font-size:11px;font-weight:600;text-decoration:none;" title="Pesan driver aktif jam ${waDriverLabelJendela_(o)} (2 jam sebelum s.d. 1 jam setelah jam sampai)">🚚 WA pesan driver${waDriverAktif_(o) ? '' : ' · ' + (waDriverStatus_(o) === 'lewat' ? 'selesai' : waDriverLabelJendela_(o))}</a>`)
         : '—'}${serahTombol_(o)}<br>
       📍 ${o.alamat_pengiriman||'—'}
       ${o.koordinat?`<br>🗺️ ${o.koordinat}`:''}
