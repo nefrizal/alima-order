@@ -2391,7 +2391,8 @@ function antarTerapkan_(o){
   if(f && SERAH_ && String(SERAH_.o.no_order) === no && !SERAH_.selesai){
     SERAH_.selesai = f; serahHenti_(); serahTampil_();
     const box = document.getElementById('serah-hasil');
-    if(box && !box.innerHTML.trim() && f.link) box.innerHTML = '<div style="font-size:11px;margin-top:4px;"><a href="' + f.link.replace(/"/g,'&quot;') + '" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📷 lihat foto serah terima</a></div>';
+    const ln = (u, t) => '<a href="' + String(u).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">' + t + '</a>';
+    if(box && !box.innerHTML.trim() && f.link) box.innerHTML = '<div style="font-size:11px;margin-top:4px;">' + (f.penerima ? 'Diterima ' + String(f.penerima).replace(/</g,'&lt;') + ' · ' : '') + ln(f.link, '📷 foto serah terima') + (f.sj ? ' · ' + ln(f.sj, '📄 surat jalan') : '') + '</div>';
   }
 }
 function antarCatatWa_(o){
@@ -2556,6 +2557,9 @@ function serahCaption_(o, gab, pos){
   if(typeof CURRENT_USER !== 'undefined' && CURRENT_USER && CURRENT_USER.nama) b.push('Oleh: ' + CURRENT_USER.nama);
   return b.join('\n');
 }
+// ══ SERAH TERIMA 3 TAHAP: (1) foto serah terima → (2) scan surat jalan jadi PDF (opsional, default scan) → (3) form penerima → kirim ══
+// Foto → Drive "Arsip Foto Serah Terima", PDF surat jalan → "Arsip Surat Jalan"; penerima dikirimi WA berisi link bukti.
+let SJ_ = null; // { foto, pos, nos, gab, o, hal: [jpegDataUrl], edit: {img, sudut, skala} }
 async function serahFoto_(input){
   const f = input.files && input.files[0]; if(!f || !SERAH_) return;
   const o = SERAH_.o, gab = (typeof waDriverGabungan_ === 'function' ? waDriverGabungan_() : []), nos = [o.no_order].concat(gab.map(x => x.no_order));
@@ -2563,27 +2567,229 @@ async function serahFoto_(input){
   try{
     if(box) box.innerHTML = '<div style="font-size:11px;color:var(--inks);margin-top:6px;">⏳ Memproses foto…</div>';
     const pos = await serahPosisi_();
-    const dataUrl = await serahCap_(f, pos, nos);
-    if(box) box.innerHTML = `<div style="margin-top:6px;"><img src="${dataUrl}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--bdr);"><div id="serah-status" style="font-size:11px;color:var(--inks);">⏳ Mengunggah…</div></div>`;
+    const foto = await serahCap_(f, pos, nos);
+    if(box) box.innerHTML = '';
+    SJ_ = { foto, pos, nos, gab, o, hal: [], edit: null };
+    sjTahap2_();
+  }catch(e){ if(box) box.innerHTML = ''; toast('Foto serah terima gagal: ' + e.message, 'err'); }
+}
+function sjModal_(isi){
+  let m = document.getElementById('sj-modal');
+  if(!m){
+    m = document.createElement('div'); m.id = 'sj-modal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:12px 8px;';
+    document.body.appendChild(m);
+  }
+  m.innerHTML = `<div style="background:var(--card,#fff);border-radius:14px;max-width:440px;width:100%;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);">${isi}</div>`;
+  m.style.display = 'flex';
+}
+function sjTutup_(tanya){
+  if(tanya && !confirm('Batalkan serah terima? Foto & scan yang belum dikirim akan dibuang.')) return;
+  const m = document.getElementById('sj-modal'); if(m){ m.style.display = 'none'; m.innerHTML = ''; }
+  if(tanya) SJ_ = null;
+}
+function sjJudul_(n, teks){
+  return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <div><div style="font-size:10px;color:var(--inks);font-weight:700;">TAHAP ${n} DARI 3 · No. Order ${SJ_.nos.join(', ')}</div><div style="font-weight:700;font-size:15px;">${teks}</div></div>
+    <button type="button" onclick="sjTutup_(true)" style="border:none;background:none;font-size:20px;cursor:pointer;color:var(--inks);">✕</button></div>`;
+}
+const SJ_BTN_ = 'border:none;border-radius:10px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer;';
+// ── TAHAP 2: daftar halaman surat jalan ──
+function sjTahap2_(){
+  if(!SJ_) return;
+  const hal = SJ_.hal.map((d, i) => `<div style="position:relative;display:inline-block;margin:0 6px 6px 0;"><img src="${d}" style="height:110px;border:1px solid var(--bdr);border-radius:6px;background:#fff;">
+      <div style="position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;border-radius:6px;padding:0 5px;">hal ${i+1}</div>
+      <button type="button" onclick="SJ_.hal.splice(${i},1);sjTahap2_()" style="position:absolute;top:2px;right:2px;border:none;border-radius:50%;width:22px;height:22px;background:#C0392B;color:#fff;font-size:12px;cursor:pointer;">✕</button></div>`).join('');
+  sjModal_(sjJudul_(2, '📄 Scan surat jalan') + `
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:11px;color:var(--inks);"><img src="${SJ_.foto}" style="height:48px;border-radius:6px;border:1px solid var(--bdr);">✅ Foto serah terima siap</div>
+    ${hal ? `<div style="margin-bottom:8px;">${hal}</div>` : '<div style="font-size:12px;color:var(--inkm);margin-bottom:10px;">Foto surat jalan dengan kamera, lalu geser 4 titik ke sudut kertas. Hasilnya diluruskan & dipertajam seperti hasil scanner, lalu dijadikan PDF.</div>'}
+    <input type="file" id="sj-file" accept="image/*" capture="environment" style="display:none" onchange="sjMuatHal_(this)">
+    <button type="button" onclick="document.getElementById('sj-file').value='';document.getElementById('sj-file').click()" style="${SJ_BTN_}width:100%;background:#1565C0;color:#fff;margin-bottom:8px;">📷 ${SJ_.hal.length ? 'Scan halaman berikutnya' : 'Scan surat jalan'}</button>
+    <div style="display:flex;gap:8px;">
+      ${SJ_.hal.length
+        ? `<button type="button" onclick="sjTahap3_()" style="${SJ_BTN_}flex:1;background:#1B7A4A;color:#fff;">Lanjut → (${SJ_.hal.length} hal)</button>`
+        : `<button type="button" onclick="sjTahap3_()" style="${SJ_BTN_}flex:1;background:#EDE3D8;color:var(--inkm);">Lewati (tanpa surat jalan) →</button>`}
+    </div>`);
+}
+function sjMuatHal_(input){
+  const f = input.files && input.files[0]; if(!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    // kerja di resolusi maks 2000 px agar ringan di HP
+    const r = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const w = c.width, h = c.height, a = 0.08;
+    SJ_.edit = { src: c, sudut: [[w*a, h*a], [w*(1-a), h*a], [w*(1-a), h*(1-a)], [w*a, h*(1-a)]] };
+    sjSudut_();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('Foto surat jalan tidak bisa dibuka.', 'err'); };
+  img.src = url;
+}
+// ── editor 4 sudut ──
+function sjSudut_(){
+  const E = SJ_.edit;
+  sjModal_(sjJudul_(2, '📐 Geser 4 titik ke sudut kertas') + `
+    <div id="sj-wrap" style="position:relative;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 auto;">
+      <canvas id="sj-cv" style="display:block;width:100%;border-radius:6px;"></canvas>
+      ${[0,1,2,3].map(i => `<div class="sj-titik" data-i="${i}" style="position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(21,101,192,.35);border:3px solid #1565C0;box-sizing:border-box;touch-action:none;"></div>`).join('')}
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <button type="button" onclick="SJ_.edit=null;sjTahap2_()" style="${SJ_BTN_}background:#EDE3D8;color:var(--inkm);">↺ Ulang</button>
+      <button type="button" id="sj-pakai" onclick="sjPakai_()" style="${SJ_BTN_}flex:1;background:#1B7A4A;color:#fff;">✓ Pakai halaman ini</button>
+    </div>`);
+  const cv = document.getElementById('sj-cv'), wrap = document.getElementById('sj-wrap');
+  const lebar = wrap.clientWidth || 400, s = Math.min(lebar / E.src.width, (window.innerHeight * 0.62) / E.src.height);
+  cv.width = Math.round(E.src.width * s); cv.height = Math.round(E.src.height * s);
+  cv.style.width = cv.width + 'px'; wrap.style.width = cv.width + 'px'; E.skala = s;
+  const gambar = () => {
+    const x = cv.getContext('2d'); x.drawImage(E.src, 0, 0, cv.width, cv.height);
+    x.beginPath(); E.sudut.forEach(([px, py], i) => i ? x.lineTo(px*s, py*s) : x.moveTo(px*s, py*s)); x.closePath();
+    x.fillStyle = 'rgba(21,101,192,.12)'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#1565C0'; x.stroke();
+    wrap.querySelectorAll('.sj-titik').forEach(t => { const [px, py] = E.sudut[t.dataset.i]; t.style.left = px*s + 'px'; t.style.top = py*s + 'px'; });
+  };
+  wrap.querySelectorAll('.sj-titik').forEach(t => {
+    t.onpointerdown = ev => {
+      ev.preventDefault(); t.setPointerCapture(ev.pointerId);
+      t.onpointermove = mv => {
+        const b = wrap.getBoundingClientRect();
+        const px = Math.max(0, Math.min(cv.width, mv.clientX - b.left)), py = Math.max(0, Math.min(cv.height, mv.clientY - b.top));
+        E.sudut[t.dataset.i] = [px / s, py / s]; gambar();
+      };
+      t.onpointerup = t.onpointercancel = () => { t.onpointermove = null; };
+    };
+  });
+  gambar();
+}
+// Homografi: 4 titik sumber → persegi panjang tujuan (dipakai terbalik: tiap piksel tujuan mencari piksel sumber)
+function sjHomografi_(dari, ke){
+  const A = [], B = [];
+  for(let i = 0; i < 4; i++){
+    const [x, y] = dari[i], [u, v] = ke[i];
+    A.push([x, y, 1, 0, 0, 0, -u*x, -u*y]); B.push(u);
+    A.push([0, 0, 0, x, y, 1, -v*x, -v*y]); B.push(v);
+  }
+  for(let c = 0; c < 8; c++){ // eliminasi Gauss
+    let p = c; for(let r = c+1; r < 8; r++) if(Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [B[c], B[p]] = [B[p], B[c]];
+    for(let r = 0; r < 8; r++){ if(r === c) continue; const k = A[r][c] / A[c][c]; for(let j = c; j < 8; j++) A[r][j] -= k * A[c][j]; B[r] -= k * B[c]; }
+  }
+  return B.map((b, i) => b / A[i][i]).concat(1);
+}
+function sjLuruskan_(src, sudut){
+  const d = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]), [tl, tr, br, bl] = sudut;
+  const lw = (d(tl, tr) + d(bl, br)) / 2, lh = (d(tl, bl) + d(tr, br)) / 2;
+  const W = Math.round(Math.min(1240, Math.max(lw, 600))), H = Math.round(W * lh / lw);
+  const m = sjHomografi_([[0,0],[W,0],[W,H],[0,H]], sudut); // tujuan → sumber
+  const si = src.getContext('2d').getImageData(0, 0, src.width, src.height), sd = si.data, sw = src.width, sh = src.height;
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const oi = out.getContext('2d').createImageData(W, H), od = oi.data, abu = new Float32Array(W * H);
+  for(let y = 0; y < H; y++) for(let x = 0; x < W; x++){
+    const z = m[6]*x + m[7]*y + m[8], sx = (m[0]*x + m[1]*y + m[2]) / z, sy = (m[3]*x + m[4]*y + m[5]) / z;
+    const xi = Math.min(sw - 1, Math.max(0, sx | 0)), yi = Math.min(sh - 1, Math.max(0, sy | 0)), k = (yi * sw + xi) * 4;
+    abu[y * W + x] = 0.299 * sd[k] + 0.587 * sd[k+1] + 0.114 * sd[k+2];
+  }
+  // efek scanner: bagi dgn latar (blur besar) → bayangan/cahaya tidak rata hilang, kertas jadi putih, tulisan tegas
+  const R = Math.max(8, Math.round(W / 40)), ii = new Float64Array((W+1) * (H+1));
+  for(let y = 0; y < H; y++){ let s = 0; for(let x = 0; x < W; x++){ s += abu[y*W + x]; ii[(y+1)*(W+1) + x+1] = ii[y*(W+1) + x+1] + s; } }
+  for(let y = 0; y < H; y++) for(let x = 0; x < W; x++){
+    const x0 = Math.max(0, x-R), x1 = Math.min(W, x+R+1), y0 = Math.max(0, y-R), y1 = Math.min(H, y+R+1);
+    const bg = (ii[y1*(W+1)+x1] - ii[y0*(W+1)+x1] - ii[y1*(W+1)+x0] + ii[y0*(W+1)+x0]) / ((x1-x0) * (y1-y0));
+    let v = abu[y*W + x] / Math.max(bg, 1) * 255;
+    v = (v - 120) * 255 / (235 - 120); v = v < 0 ? 0 : v > 255 ? 255 : v;
+    const k = (y*W + x) * 4; od[k] = od[k+1] = od[k+2] = v; od[k+3] = 255;
+  }
+  out.getContext('2d').putImageData(oi, 0, 0);
+  return out.toDataURL('image/jpeg', 0.75);
+}
+function sjPakai_(){
+  const b = document.getElementById('sj-pakai'); if(b){ b.disabled = true; b.textContent = '⏳ Memproses…'; }
+  setTimeout(() => {
+    try{ SJ_.hal.push(sjLuruskan_(SJ_.edit.src, SJ_.edit.sudut)); SJ_.edit = null; sjTahap2_(); }
+    catch(e){ toast('Gagal memproses scan: ' + e.message, 'err'); if(b){ b.disabled = false; b.textContent = '✓ Pakai halaman ini'; } }
+  }, 30);
+}
+// PDF sederhana: tiap halaman = 1 gambar JPEG (lebar 595 pt = A4)
+function sjPdf_(hal){
+  const ukur = d => new Promise(ok => { const i = new Image(); i.onload = () => ok({ w: i.width, h: i.height, d }); i.src = d; });
+  return Promise.all(hal.map(ukur)).then(info => {
+    const bagian = [], posisi = []; let pjg = 0;
+    const tulis = x => { const b = typeof x === 'string' ? Uint8Array.from(x, c => c.charCodeAt(0) & 255) : x; bagian.push(b); pjg += b.length; };
+    const obj = (n, isi) => { posisi[n] = pjg; tulis(n + ' 0 obj\n'); isi(); tulis('\nendobj\n'); };
+    const n = info.length, kids = info.map((_, i) => (3 + i*3) + ' 0 R').join(' ');
+    tulis('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    obj(1, () => tulis('<< /Type /Catalog /Pages 2 0 R >>'));
+    obj(2, () => tulis(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+    info.forEach((p, i) => {
+      const pw = 595, ph = Math.round(595 * p.h / p.w), np = 3 + i*3;
+      const jpg = Uint8Array.from(atob(p.d.split(',')[1]), c => c.charCodeAt(0));
+      const isi = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+      obj(np, () => tulis(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${np+1} 0 R >> >> /Contents ${np+2} 0 R >>`));
+      obj(np+1, () => { tulis(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); tulis(jpg); tulis('\nendstream'); });
+      obj(np+2, () => tulis(`<< /Length ${isi.length} >>\nstream\n${isi}\nendstream`));
+    });
+    const jml = 3 + n*3, xref = pjg;
+    tulis(`xref\n0 ${jml}\n0000000000 65535 f \n` + posisi.slice(1, jml).map(p => String(p).padStart(10, '0') + ' 00000 n \n').join(''));
+    tulis(`trailer\n<< /Size ${jml} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    const semua = new Uint8Array(pjg); let o = 0; bagian.forEach(b => { semua.set(b, o); o += b.length; });
+    let s = ''; for(let i = 0; i < semua.length; i += 0x8000) s += String.fromCharCode.apply(null, semua.subarray(i, i + 0x8000));
+    return btoa(s);
+  });
+}
+// ── TAHAP 3: form penerima ──
+function sjTahap3_(){
+  if(!SJ_) return;
+  const o = SJ_.o, esc = s => String(s || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  if(SJ_.nama === undefined){ SJ_.nama = o.nama_penerima || ''; SJ_.hp = o.no_hp_penerima || ''; }
+  const inp = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--bdr);border-radius:8px;font-size:14px;margin:4px 0 10px;';
+  sjModal_(sjJudul_(3, '👤 Data penerima') + `
+    <div style="font-size:11px;color:var(--inks);margin-bottom:10px;">✅ Foto serah terima · ${SJ_.hal.length ? '✅ Surat jalan ' + SJ_.hal.length + ' halaman (PDF)' : '— tanpa surat jalan'}</div>
+    <label style="font-size:12px;font-weight:700;">Nama penerima</label>
+    <input id="sj-nama" type="text" value="${esc(SJ_.nama)}" oninput="SJ_.nama=this.value" style="${inp}">
+    <label style="font-size:12px;font-weight:700;">No WA penerima</label>
+    <input id="sj-hp" type="tel" inputmode="tel" value="${esc(SJ_.hp)}" oninput="SJ_.hp=this.value" style="${inp}">
+    <div style="font-size:10.5px;color:var(--inks);margin:-4px 0 12px;">Terisi sesuai Detail Order — ubah bila yang menerima orang lain. Penerima akan dikirimi WA berisi link foto serah terima${SJ_.hal.length ? ' & surat jalan' : ''}.</div>
+    <div id="sj-status" style="font-size:12px;margin-bottom:8px;"></div>
+    <div style="display:flex;gap:8px;">
+      <button type="button" onclick="sjTahap2_()" style="${SJ_BTN_}background:#EDE3D8;color:var(--inkm);">← Kembali</button>
+      <button type="button" id="sj-kirim" onclick="sjKirim_()" style="${SJ_BTN_}flex:1;background:#1B7A4A;color:#fff;">📤 Kirim serah terima</button>
+    </div>`);
+}
+async function sjKirim_(){
+  if(!SJ_) return;
+  const nama = String(SJ_.nama || '').trim(), hp = String(SJ_.hp || '').trim();
+  if(!nama){ toast('Nama penerima wajib diisi.', 'err'); return; }
+  const b = document.getElementById('sj-kirim'), st = document.getElementById('sj-status');
+  const sibuk = t => { if(b){ b.disabled = true; b.textContent = t; } };
+  try{
+    sibuk('⏳ Menyusun PDF…');
+    const pdf = SJ_.hal.length ? await sjPdf_(SJ_.hal) : '';
+    sibuk('⏳ Mengunggah…');
     if(typeof pastikanTokenSegar_ === 'function') await pastikanTokenSegar_();
+    const pos = SJ_.pos, o = SJ_.o, nos = SJ_.nos;
     const res = await fetch(APP.GAS_URL, {method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({action:'fotoSerahTerima', id_token: ID_TOKEN, no_orders: nos.join(','), image_base64: dataUrl.split(',')[1],
-        lat: pos ? pos.latitude : '', lng: pos ? pos.longitude : '', akurasi: pos ? pos.accuracy : '', caption: serahCaption_(o, gab, pos)})});
+      body: JSON.stringify({action:'fotoSerahTerima', id_token: ID_TOKEN, no_orders: nos.join(','), image_base64: SJ_.foto.split(',')[1], pdf_base64: pdf,
+        penerima_nama: nama, penerima_hp: hp,
+        lat: pos ? pos.latitude : '', lng: pos ? pos.longitude : '', akurasi: pos ? pos.accuracy : '', caption: serahCaption_(o, SJ_.gab, pos)})});
     const text = await res.text();
     if(text.trim().startsWith('<')) throw new Error('server mengembalikan HTML');
     const j = JSON.parse(text);
     if(!j.success) throw new Error(j.message || 'ditolak server');
-    const st = document.getElementById('serah-status');
-    const g = j.wa_grup || {};
-    nos.forEach(n => ANTAR_.foto[String(n)] = { waktu: j.waktu || new Date().toISOString(), link: j.link });
-    if(SERAH_){ SERAH_.selesai = ANTAR_.foto[String(o.no_order)]; serahHenti_(); serahTampil_(); }
-    if(st) st.innerHTML = `✅ Foto serah terima tersimpan (${nos.join(', ')}) · <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">lihat di Drive</a><br>`
-      + (g.ok ? '✅ Terkirim ke ' + String(g.tujuan || 'WA').replace(/</g,'&lt;') : '⚠️ Belum terkirim lewat WA: ' + String(g.alasan || 'tidak diketahui').replace(/</g,'&lt;'));
-    toast(g.ok ? 'Foto serah terima tersimpan & terkirim ke ' + (g.tujuan || 'WA') + ' ✓' : 'Foto tersimpan, tapi gagal kirim lewat WA', g.ok ? 'ok' : 'err');
-  }catch(e){
-    const st = document.getElementById('serah-status');
-    if(st) st.innerHTML = '❌ Gagal mengunggah: ' + e.message + ' — ketuk 📷 untuk mengulang.'; else if(box) box.innerHTML = '';
-    toast('Foto serah terima gagal: ' + e.message, 'err');
+    const g = j.wa_grup || {}, wp = j.wa_penerima || {}, e = s => String(s || '').replace(/</g,'&lt;');
+    nos.forEach(n => ANTAR_.foto[String(n)] = { waktu: j.waktu || new Date().toISOString(), link: j.link, sj: j.link_sj || '', penerima: nama });
+    if(SERAH_ && String(SERAH_.o.no_order) === String(o.no_order)){ SERAH_.selesai = ANTAR_.foto[String(o.no_order)]; serahHenti_(); serahTampil_(); }
+    const box = document.getElementById('serah-hasil');
+    if(box) box.innerHTML = `<div style="font-size:11px;margin-top:6px;line-height:1.6;">✅ Serah terima tersimpan (${nos.join(', ')}) · diterima <b>${e(nama)}</b><br>
+      <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📷 foto</a>${j.link_sj ? ` · <a href="${j.link_sj}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📄 surat jalan</a>` : ''}<br>
+      ${g.ok ? '✅ Terkirim ke ' + e(g.tujuan || 'WA') : '⚠️ Grup WA: ' + e(g.alasan || 'gagal')}<br>
+      ${wp.ok ? '✅ WA ke penerima terkirim' : '⚠️ WA ke penerima: ' + e(wp.alasan || 'gagal')}</div>`;
+    sjTutup_(false); SJ_ = null;
+    toast('Serah terima tersimpan ✓' + (wp.ok ? ' · WA penerima terkirim' : ''), g.ok && wp.ok ? 'ok' : 'err');
+  }catch(err){
+    if(st) st.innerHTML = '<span style="color:#C0392B;">❌ Gagal: ' + String(err.message).replace(/</g,'&lt;') + ' — ketuk Kirim untuk mengulang.</span>';
+    if(b){ b.disabled = false; b.textContent = '📤 Kirim serah terima'; }
+    toast('Serah terima gagal: ' + err.message, 'err');
   }
 }
 let OD_TERAKHIR_ = null;
