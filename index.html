@@ -1771,7 +1771,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-17-sumber-data';
+const FE_BUILD_ = '2026-12-17-sumber-link';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -1786,6 +1786,39 @@ function cekVersiApp_(){
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') cekVersiApp_(); });
 setInterval(cekVersiApp_, 600000);
+// ══ SUMBER DATA → LINK: <b>NamaTab</b> di kotak "Sumber data" pop up diubah jadi link ke tab Google Sheet (gid dari server, disimpan di HP) ══
+let SHEET_GID_ = null, SHEET_GID_MUAT_ = null;
+try { SHEET_GID_ = JSON.parse(localStorage.getItem('alima_sheet_gid') || 'null'); } catch(e) {}
+function sumberGid_(){
+  if(SHEET_GID_ && Date.now() - (SHEET_GID_.t || 0) < 7 * 864e5) return Promise.resolve(SHEET_GID_);
+  if(!SHEET_GID_MUAT_) SHEET_GID_MUAT_ = gasFetch(APP.GAS_URL + '?action=getSheetGids&t=' + Date.now()).then(j => {
+    if(!j || !j.success) return SHEET_GID_;
+    const tab = {}; (j.tab || []).forEach(([n, g]) => { tab[String(n).trim().toLowerCase().replace(/\s+/g, '')] = g; });
+    SHEET_GID_ = { ss: j.ss, tab, t: Date.now() };
+    try { localStorage.setItem('alima_sheet_gid', JSON.stringify(SHEET_GID_)); } catch(e) {}
+    return SHEET_GID_;
+  }).catch(() => SHEET_GID_).finally(() => { SHEET_GID_MUAT_ = null; });
+  return SHEET_GID_MUAT_;
+}
+function sumberLink_(el){
+  if(!el) return;
+  sumberGid_().then(G => {
+    if(!G || !G.ss) return;
+    el.querySelectorAll('b').forEach(b => {
+      const nama = b.textContent.trim(), gid = G.tab[nama.toLowerCase().replace(/\s+/g, '')];
+      if(gid === undefined) return;
+      const a = document.createElement('a');
+      a.href = 'https://docs.google.com/spreadsheets/d/' + G.ss + '/edit#gid=' + gid; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = nama; a.title = 'Buka tab ' + nama + ' di Google Sheet';
+      a.style.cssText = 'color:var(--blu,#1565C0);font-weight:700;text-decoration:underline;';
+      b.replaceWith(a);
+    });
+  });
+}
+// pop up statis: ubah saat pop up dibuka (kotak sumber-data terlihat)
+document.addEventListener('click', () => setTimeout(() => {
+  document.querySelectorAll('.modal-bg:not(.hide) .sumber-data, .modal-bg:not(.hide) #cf-modal-sumber').forEach(el => { if(el.querySelector('b')) sumberLink_(el); });
+}, 60), true);
 // Daftarkan service worker — WAJIB supaya Chrome mau menawarkan "Add to Home screen"/"Install app"
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -5518,7 +5551,7 @@ let CF_REOPEN_ = null;
 // Sumber data pop up (nama tab Google Sheet): pemanggil mengisi CF_SUMBER_ tepat sebelum tampilCfModal_; default Orders
 let CF_SUMBER_ = null;
 function tampilCfModal_(judul, rows, kolomNilai, hariAcuan){
-  { const s = document.getElementById('cf-modal-sumber'); if(s) s.innerHTML = '📄 Sumber data (tab Google Sheet): ' + (CF_SUMBER_ || '<b>Orders</b>'); CF_SUMBER_ = null; }
+  { const s = document.getElementById('cf-modal-sumber'); if(s){ s.innerHTML = '📄 Sumber data (tab Google Sheet): ' + (CF_SUMBER_ || '<b>Orders</b>'); sumberLink_(s); } CF_SUMBER_ = null; }
   const body = document.getElementById('cf-modal-body');
   document.getElementById('cf-modal-title').textContent = judul;
   const th = 'style="text-align:left;padding:4px;border-bottom:1px solid var(--bdr);white-space:nowrap;"', thr = th.replace('left','right');
