@@ -1764,7 +1764,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-cap-wilayah';
+const FE_BUILD_ = '2026-12-16-reset-antar';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -5445,13 +5445,17 @@ function renderHutangTagihan_(){
   const tagihan = j.orders.filter(o => o.selesai && o.sisa > 0);
   CF_HT_ = {hutang, tagihan};
   const sum = (rows,f) => rows.reduce((t,o)=>t+f(o),0);
-  // Gaji karyawan terutang = 20% omset terlaksana BULAN BERJALAN − gaji yang sudah tercatat dibayar (kategori Gaji di PermintaanBahan)
+  // Gaji karyawan terutang = (omset terlaksana BULAN BERJALAN − tagihan snack Bu Anti/Syafaza bulan berjalan) × 20%
+  //   − gaji yang sudah tercatat dibayar (kategori Gaji di PermintaanBahan)
   const bIni = String(j.today||'').slice(0,7);
   const omsetIni = sum(j.orders.filter(o=>o.tgl.slice(0,7)===bIni && o.tgl<=j.today), o=>o.total);
+  const SNK = (j.snackSyafaza && typeof j.snackSyafaza === 'object' && !j.snackSyafaza.error) ? j.snackSyafaza : null;
+  const snackS = d => SNK ? Object.keys(SNK).filter(k => k.slice(0,7) === d.slice(0,7) && k <= d).reduce((t,k)=>t+(Number(SNK[k])||0),0) : 0; // kumulatif bulan itu s.d. tanggal d
+  const snackIni = snackS(j.today||'');
   const gajiBayar = (GF_BELI_ && GF_BELI_.dataBpp && GF_BELI_.dataBpp[bIni]) ? (Number(GF_BELI_.dataBpp[bIni]['Gaji'])||0) : 0;
   const beliAda = !!(GF_BELI_ && GF_BELI_.dataBpp);
-  const gaji = Math.max(0, omsetIni * GAJI_PCT_ - gajiBayar);
-  CF_HT_.gaji = {bulan:bIni, omset:omsetIni, bayar:gajiBayar, nilai:gaji, beliAda};
+  const gaji = Math.max(0, Math.max(0, omsetIni - snackIni) * GAJI_PCT_ - gajiBayar);
+  CF_HT_.gaji = {bulan:bIni, omset:omsetIni, snack:snackIni, snackAda:!!SNK, bayar:gajiBayar, nilai:gaji, beliAda};
   const nota = Array.isArray(j.hutangNota) ? j.hutangNota : [];
   const tNota = nota.reduce((t,n)=>t+n.total,0);
   CF_HT_.nota = nota;
@@ -5482,14 +5486,15 @@ function renderHutangTagihan_(){
   const hari = []; { const e = new Date(j.today + 'T12:00:00'); for(let i = 14; i >= 0; i--){ const d = new Date(e); d.setDate(e.getDate() - i); hari.push(d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0')); } }
   const omsetS = d => sum(j.orders.filter(o => o.tgl.slice(0,7) === d.slice(0,7) && o.tgl <= d), o=>o.total);
   const omsetBln = b => sum(j.orders.filter(o => o.tgl.slice(0,7) === b && (b !== bIni || o.tgl <= j.today)), o=>o.total);
-  const effGaji = b => { const om = omsetBln(b), gb = (GF_BELI_ && GF_BELI_.dataBpp && GF_BELI_.dataBpp[b]) ? (Number(GF_BELI_.dataBpp[b]['Gaji'])||0) : 0; return om > 0 ? (GAJI_PCT_ - gb/om) : GAJI_PCT_; }; // gaji dibayar dianggap merata sepanjang omset bulan itu
+  const snackBln = b => snackS(b === bIni ? j.today : b + '-31');
+  const effGaji = b => { const om = Math.max(0, omsetBln(b) - snackBln(b)), gb = (GF_BELI_ && GF_BELI_.dataBpp && GF_BELI_.dataBpp[b]) ? (Number(GF_BELI_.dataBpp[b]['Gaji'])||0) : 0; return om > 0 ? (GAJI_PCT_ - gb/om) : GAJI_PCT_; }; // gaji dibayar dianggap merata sepanjang (omset − snack) bulan itu
   const KAS = j.kas || {};
   const seri = hari.map(d => {
     if(d === j.today) return { d, dp:tDP, gj:gaji, nt:tNota, pt:tT, lb:tLaba };
     return {
       d,
       dp: sum(j.orders.filter(o => o.tgl >= d && o.bayar > 0), o=>o.bayar),
-      gj: Math.max(0, omsetS(d) * effGaji(d.slice(0,7))),
+      gj: Math.max(0, Math.max(0, omsetS(d) - snackS(d)) * effGaji(d.slice(0,7))),
       nt: sum(cfNotaSemua_().filter(n => (n.tgl||'') <= d && (n.status === 'Hutang' || (n.lunasTgl||'') > d)), n=>n.total),
       pt: sum(j.orders.filter(o => o.tgl < d && o.sisa > 0), o=>o.sisa),
       lb: LABA_KOTOR_PCT_ * sum(j.orders.filter(o => o.tgl >= d && o.tgl.slice(0,7) === d.slice(0,7)), o=>o.total)
@@ -5678,7 +5683,9 @@ function bukaGajiTerutang_(){
   tampilCfModal_('👥 Gaji karyawan terutang — ' + formatBulanLabel_(g.bulan), []);
   document.getElementById('cf-modal-body').innerHTML = `<table style="width:100%;font-size:12px;border-collapse:collapse;">
     <tr><td style="padding:5px 2px;">Omset terlaksana bulan ini</td><td style="text-align:right;">${cfRp_(g.omset)}</td></tr>
-    <tr><td style="padding:5px 2px;">Gaji ${Math.round(GAJI_PCT_*100)}% omset</td><td style="text-align:right;">${cfRp_(g.omset*GAJI_PCT_)}</td></tr>
+    <tr><td style="padding:5px 2px;">Tagihan snack Bu Anti (Syafaza) bulan ini</td><td style="text-align:right;">${g.snackAda ? '− ' + cfRp_(g.snack) : '<span style="color:#C0392B;">belum dimuat (klik ↻)</span>'}</td></tr>
+    <tr><td style="padding:5px 2px;">Dasar gaji (omset − snack)</td><td style="text-align:right;">${cfRp_(Math.max(0, g.omset - g.snack))}</td></tr>
+    <tr><td style="padding:5px 2px;">Gaji ${Math.round(GAJI_PCT_*100)}% × dasar gaji</td><td style="text-align:right;">${cfRp_(Math.max(0, g.omset - g.snack)*GAJI_PCT_)}</td></tr>
     <tr><td style="padding:5px 2px;">Gaji sudah dicatat dibayar (kategori Gaji)</td><td style="text-align:right;">− ${cfRp_(g.bayar)}</td></tr>
     <tr style="font-weight:700;border-top:1px solid var(--bdr);"><td style="padding:5px 2px;">Gaji terutang</td><td style="text-align:right;">${cfRp_(g.nilai)}</td></tr></table>`;
 }
@@ -6806,9 +6813,12 @@ function antarTerapkan_(o){
   const no = String(o.no_order), w = ANTAR_.wa[no], f = ANTAR_.foto[no];
   const b = document.getElementById('wa-drv-btn');
   if(w && b){
+    if(!b.dataset.waAsli) b.dataset.waAsli = b.innerHTML;
+    if(!b.dataset.waBg) b.dataset.waBg = b.style.background;
     clearTimeout(b._waReset); b.dataset.waSiap = ''; b.href = 'javascript:void(0)';
     b.innerHTML = '✓ Pesan driver terkirim ' + antarJam_(w.waktu);
     b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.title = 'Sudah dikirim' + (w.oleh ? ' oleh ' + w.oleh : '');
+    antarTombolReset_('wa', b);
   }
   if(f && SERAH_ && String(SERAH_.o.no_order) === no && !SERAH_.selesai){
     SERAH_.selesai = f; serahHenti_(); serahTampil_();
@@ -6816,6 +6826,35 @@ function antarTerapkan_(o){
     const ln = (u, t) => '<a href="' + String(u).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">' + t + '</a>';
     if(box && !box.innerHTML.trim() && f.link) box.innerHTML = '<div style="font-size:11px;margin-top:4px;">' + (f.penerima ? 'Diterima ' + String(f.penerima).replace(/</g,'&lt;') + ' · ' : '') + ln(f.link, '📷 foto serah terima') + (f.sj ? ' · ' + ln(f.sj, '📄 surat jalan') : '') + '</div>';
   }
+}
+// Admin: "↺ Aktifkan lagi" di samping tombol yang sudah nonaktif → driver bisa kirim ulang (perbaikan data salah)
+function antarTombolReset_(jenis, setelah){
+  if(typeof CURRENT_USER === 'undefined' || !CURRENT_USER || CURRENT_USER.role !== 'admin' || !setelah) return;
+  if(document.getElementById('antar-reset-' + jenis)) return;
+  const t = document.createElement('button'); t.type = 'button'; t.id = 'antar-reset-' + jenis;
+  t.textContent = '↺ Aktifkan lagi'; t.title = 'Admin: aktifkan lagi tombol ini agar bisa dikirim ulang';
+  t.style.cssText = 'margin-left:4px;padding:1px 7px;border-radius:10px;border:1px solid #E8600A;background:#fff;color:#E8600A;font-size:10.5px;font-weight:700;cursor:pointer;';
+  t.onclick = () => antarReset_(jenis);
+  setelah.insertAdjacentElement('afterend', t);
+}
+function antarReset_(jenis){
+  const o = OD_TERAKHIR_; if(!o) return;
+  const no = String(o.no_order), nm = jenis === 'wa' ? '🚚 WA pesan driver' : '📷 Foto serah terima';
+  if(!confirm('Aktifkan lagi tombol ' + nm + ' untuk order ' + no + '?\nDriver bisa mengirim ulang. Catatan lama tetap tersimpan di sheet (ditandai "Dibuka ulang").')) return;
+  const t = document.getElementById('antar-reset-' + jenis); if(t){ t.disabled = true; t.textContent = '⏳'; }
+  gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'resetStatusAntar', no, jenis}).toString() + '&t=' + Date.now()).then(j => {
+    if(!j || !j.success) throw new Error((j && j.message) || 'ditolak server');
+    delete ANTAR_[jenis][no]; if(t) t.remove();
+    if(jenis === 'wa'){
+      const b = document.getElementById('wa-drv-btn');
+      if(b){ b.href = 'https://wa.me/' + normalizeWA(String(o.no_hp_penerima)); b.innerHTML = b.dataset.waAsli || '🚚 WA pesan driver';
+        b.style.background = b.dataset.waBg || '#25D366'; b.style.cursor = 'pointer'; b.title = ''; }
+    } else {
+      const box = document.getElementById('serah-hasil'); if(box) box.innerHTML = '';
+      if(serahBerlaku_(o)) serahMulai_(o, waDriverPakai_(o));
+    }
+    toast(nm + ' aktif lagi untuk order ' + no + ' ✓', 'ok');
+  }).catch(e => { if(t){ t.disabled = false; t.textContent = '↺ Aktifkan lagi'; } toast('Gagal mengaktifkan lagi: ' + e.message, 'err'); });
 }
 function antarCatatWa_(o){
   const nos = [o.no_order].concat(waDriverGabungan_().map(x => x.no_order)).map(String), waktu = new Date().toISOString();
@@ -6916,7 +6955,8 @@ function serahAktif_(){
 }
 function serahTampil_(){
   const b = document.getElementById('serah-btn'); if(!b || !SERAH_) return;
-  if(SERAH_.selesai){ b.textContent = '✓ Foto serah terima terkirim ' + antarJam_(SERAH_.selesai.waktu); b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.disabled = true; return; }
+  if(SERAH_.selesai){ b.textContent = '✓ Foto serah terima terkirim ' + antarJam_(SERAH_.selesai.waktu); b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.disabled = true; antarTombolReset_('foto', b); return; }
+  b.disabled = false; b.style.cursor = 'pointer';
   const ok = serahAktif_(), km = m => m >= 1000 ? (m/1000).toLocaleString('id-ID', {maximumFractionDigits:1}) + ' km' : Math.round(m) + ' m';
   let t = '📷 Foto serah terima';
   if(!SERAH_.tujuan) t += '';

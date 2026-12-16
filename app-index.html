@@ -944,7 +944,7 @@ async function segarkanUserDiamDiam_(){
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-cap-wilayah';
+const FE_BUILD_ = '2026-12-16-reset-antar';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -2402,9 +2402,12 @@ function antarTerapkan_(o){
   const no = String(o.no_order), w = ANTAR_.wa[no], f = ANTAR_.foto[no];
   const b = document.getElementById('wa-drv-btn');
   if(w && b){
+    if(!b.dataset.waAsli) b.dataset.waAsli = b.innerHTML;
+    if(!b.dataset.waBg) b.dataset.waBg = b.style.background;
     clearTimeout(b._waReset); b.dataset.waSiap = ''; b.href = 'javascript:void(0)';
     b.innerHTML = '✓ Pesan driver terkirim ' + antarJam_(w.waktu);
     b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.title = 'Sudah dikirim' + (w.oleh ? ' oleh ' + w.oleh : '');
+    antarTombolReset_('wa', b);
   }
   if(f && SERAH_ && String(SERAH_.o.no_order) === no && !SERAH_.selesai){
     SERAH_.selesai = f; serahHenti_(); serahTampil_();
@@ -2412,6 +2415,35 @@ function antarTerapkan_(o){
     const ln = (u, t) => '<a href="' + String(u).replace(/"/g,'&quot;') + '" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">' + t + '</a>';
     if(box && !box.innerHTML.trim() && f.link) box.innerHTML = '<div style="font-size:11px;margin-top:4px;">' + (f.penerima ? 'Diterima ' + String(f.penerima).replace(/</g,'&lt;') + ' · ' : '') + ln(f.link, '📷 foto serah terima') + (f.sj ? ' · ' + ln(f.sj, '📄 surat jalan') : '') + '</div>';
   }
+}
+// Admin: "↺ Aktifkan lagi" di samping tombol yang sudah nonaktif → driver bisa kirim ulang (perbaikan data salah)
+function antarTombolReset_(jenis, setelah){
+  if(typeof CURRENT_USER === 'undefined' || !CURRENT_USER || CURRENT_USER.role !== 'admin' || !setelah) return;
+  if(document.getElementById('antar-reset-' + jenis)) return;
+  const t = document.createElement('button'); t.type = 'button'; t.id = 'antar-reset-' + jenis;
+  t.textContent = '↺ Aktifkan lagi'; t.title = 'Admin: aktifkan lagi tombol ini agar bisa dikirim ulang';
+  t.style.cssText = 'margin-left:4px;padding:1px 7px;border-radius:10px;border:1px solid #E8600A;background:#fff;color:#E8600A;font-size:10.5px;font-weight:700;cursor:pointer;';
+  t.onclick = () => antarReset_(jenis);
+  setelah.insertAdjacentElement('afterend', t);
+}
+function antarReset_(jenis){
+  const o = OD_TERAKHIR_; if(!o) return;
+  const no = String(o.no_order), nm = jenis === 'wa' ? '🚚 WA pesan driver' : '📷 Foto serah terima';
+  if(!confirm('Aktifkan lagi tombol ' + nm + ' untuk order ' + no + '?\nDriver bisa mengirim ulang. Catatan lama tetap tersimpan di sheet (ditandai "Dibuka ulang").')) return;
+  const t = document.getElementById('antar-reset-' + jenis); if(t){ t.disabled = true; t.textContent = '⏳'; }
+  gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'resetStatusAntar', no, jenis}).toString() + '&t=' + Date.now()).then(j => {
+    if(!j || !j.success) throw new Error((j && j.message) || 'ditolak server');
+    delete ANTAR_[jenis][no]; if(t) t.remove();
+    if(jenis === 'wa'){
+      const b = document.getElementById('wa-drv-btn');
+      if(b){ b.href = 'https://wa.me/' + normalizeWA(String(o.no_hp_penerima)); b.innerHTML = b.dataset.waAsli || '🚚 WA pesan driver';
+        b.style.background = b.dataset.waBg || '#25D366'; b.style.cursor = 'pointer'; b.title = ''; }
+    } else {
+      const box = document.getElementById('serah-hasil'); if(box) box.innerHTML = '';
+      if(serahBerlaku_(o)) serahMulai_(o, waDriverPakai_(o));
+    }
+    toast(nm + ' aktif lagi untuk order ' + no + ' ✓', 'ok');
+  }).catch(e => { if(t){ t.disabled = false; t.textContent = '↺ Aktifkan lagi'; } toast('Gagal mengaktifkan lagi: ' + e.message, 'err'); });
 }
 function antarCatatWa_(o){
   const nos = [o.no_order].concat(waDriverGabungan_().map(x => x.no_order)).map(String), waktu = new Date().toISOString();
@@ -2512,7 +2544,8 @@ function serahAktif_(){
 }
 function serahTampil_(){
   const b = document.getElementById('serah-btn'); if(!b || !SERAH_) return;
-  if(SERAH_.selesai){ b.textContent = '✓ Foto serah terima terkirim ' + antarJam_(SERAH_.selesai.waktu); b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.disabled = true; return; }
+  if(SERAH_.selesai){ b.textContent = '✓ Foto serah terima terkirim ' + antarJam_(SERAH_.selesai.waktu); b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.disabled = true; antarTombolReset_('foto', b); return; }
+  b.disabled = false; b.style.cursor = 'pointer';
   const ok = serahAktif_(), km = m => m >= 1000 ? (m/1000).toLocaleString('id-ID', {maximumFractionDigits:1}) + ' km' : Math.round(m) + ' m';
   let t = '📷 Foto serah terima';
   if(!SERAH_.tujuan) t += '';
