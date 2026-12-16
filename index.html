@@ -1771,7 +1771,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-hapus-perbandingan';
+const FE_BUILD_ = '2026-12-16-porsi-okt';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4874,11 +4874,11 @@ const PORSI_KOMP_ = [
   ['Sayur', 'Sayur', 'sayur'], ['Sambal', 'Sambal', 'sambal'], ['Kerupuk', 'Kerupuk', 'kerupuk'], ['Buah', 'Buah', 'buah'],
   ['Air Mineral', 'Air Mineral', 'air mineral'], ['Bumbu', 'Bumbu', 'nasi']
 ];
-const PORSI_WARNA_ = '#C2560A', PORSI_BULAN_ = 6;
+const PORSI_WARNA_ = '#C2560A', PORSI_BULAN_ = 6, PORSI_MULAI_ = '2026-10'; // semua grafik porsi dimulai Oktober 2026 (permintaan pemilik)
 function hargaPorsiData_(){
   if(!GF_BELI_ || !GF_BELI_.porsiKomponen || GF_BELI_.porsiKomponen.error) return null;
   const P = GF_BELI_.porsiKomponen, bulanIni = (GF_BELI_.hariIniStr || '').slice(0,7);
-  const bulan = Object.keys(P).filter(b => b <= bulanIni).sort().slice(-PORSI_BULAN_);
+  const bulan = Object.keys(P).filter(b => b >= PORSI_MULAI_ && b <= bulanIni).sort().slice(-PORSI_BULAN_);
   const belanja = (b, kat) => { const src = b === bulanIni && GF_BELI_.dataBppSd ? GF_BELI_.dataBppSd : (GF_BELI_.dataBpp || {}); return Number(((src[b]) || {})[kat]) || 0; };
   const seri = PORSI_KOMP_.map(([nama, kat, kol]) => ({ nama, kat, kol, titik: bulan.map(b => {
     const q = Number((P[b] || {})[kol]) || 0, bl = belanja(b, kat);
