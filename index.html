@@ -648,7 +648,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
 <div class="panel" id="panel-nota">
     <!-- Baca Nota — foto nota → Gemini → PermintaanBahan. Hanya finance & admin. -->
     <div id="kbo-baca-nota-view">
-      <div class="stitle" style="font-size:13px;">🧾 Baca Nota <span style="font-weight:400;font-size:10px;color:var(--inks);">(foto nota → masuk sheet PermintaanBahan)</span></div>
+      <div class="stitle" style="font-size:13px;">🧾 Baca Nota <span class="sheet-link-box" style="font-weight:400;font-size:10px;color:var(--inks);">(foto nota → masuk sheet <b>PermintaanBahan</b>)</span></div>
       <div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;">
         <input type="file" id="bn-cam" accept="image/*" capture="environment" class="hide" onchange="if(this.files[0]){document.getElementById('bn-file').value='';bacaNotaFoto(this.files[0]);}">
         <button class="bico" onclick="document.getElementById('bn-cam').click()">📷 Ambil Foto</button>
@@ -1771,7 +1771,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-17-porsi-packaging';
+const FE_BUILD_ = '2026-12-17-link-baca-nota';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -1828,6 +1828,7 @@ if ('serviceWorker' in navigator) {
 
 
 function initAppContent(){
+  setTimeout(() => document.querySelectorAll('.sheet-link-box').forEach(sumberLink_), 2000); // nama tab di judul (mis. Baca Nota) → link ke tab Google Sheet
   setDefaults();
   initNoDisplay();
   loadSalesLocal();
