@@ -1764,7 +1764,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-serah-3-tahap';
+const FE_BUILD_ = '2026-12-16-sj-sudut-otomatis';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -7033,6 +7033,71 @@ function sjTahap2_(){
         : `<button type="button" onclick="sjTahap3_()" style="${SJ_BTN_}flex:1;background:#EDE3D8;color:var(--inkm);">Lewati (tanpa surat jalan) →</button>`}
     </div>`);
 }
+// Deteksi otomatis 4 sudut kertas: kertas = area putih/terang & tidak berwarna (nilai kanal RGB terkecil tinggi).
+// Gambar diperkecil (maks 360 px) → blur → ambang Otsu → komponen terang terbesar → convex hull → segi empat
+// dgn luas terbesar di hull. Gagal/ragu → null (titik default, geser manual).
+function sjDeteksiSudut_(src){
+  try{
+    const S = Math.min(1, 360 / Math.max(src.width, src.height)), w = Math.max(8, Math.round(src.width * S)), h = Math.max(8, Math.round(src.height * S));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(src, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, N = w * h;
+    let v = new Float32Array(N);
+    for(let i = 0; i < N; i++){ const k = i * 4; v[i] = Math.min(d[k], d[k+1], d[k+2]); }
+    // blur kotak 5×5 (2 lintasan terpisah) agar tulisan tidak memecah kertas
+    const blur = (a, horiz) => { const o = new Float32Array(N), R = 2;
+      for(let y = 0; y < h; y++) for(let xx = 0; xx < w; xx++){ let s = 0, n = 0;
+        for(let t = -R; t <= R; t++){ const X = horiz ? xx + t : xx, Y = horiz ? y : y + t; if(X >= 0 && X < w && Y >= 0 && Y < h){ s += a[Y*w + X]; n++; } }
+        o[y*w + xx] = s / n; } return o; };
+    v = blur(blur(v, true), false);
+    // Otsu
+    const hist = new Float64Array(256); for(let i = 0; i < N; i++) hist[v[i] | 0]++;
+    let sum = 0; for(let i = 0; i < 256; i++) sum += i * hist[i];
+    let sB = 0, wB = 0, best = -1, T = 128, beda = 0;
+    for(let t = 0; t < 256; t++){ wB += hist[t]; if(!wB) continue; const wF = N - wB; if(!wF) break;
+      sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, b = wB * wF * (mB - mF) * (mB - mF); if(b > best){ best = b; T = t; beda = mF - mB; } }
+    if(beda < 45) return null; // tidak ada area yg jelas lebih terang (tanpa kertas / kertas di alas putih)
+    // komponen terang terbesar (4-tetangga)
+    const lab = new Int32Array(N), q = new Int32Array(N); let nLab = 0, besar = 0, labBesar = 0;
+    for(let i = 0; i < N; i++){
+      if(lab[i] || v[i] <= T) continue;
+      nLab++; let a = 0, b = 0; q[b++] = i; lab[i] = nLab;
+      while(a < b){ const p = q[a++], px = p % w, py = (p / w) | 0;
+        if(px > 0 && !lab[p-1] && v[p-1] > T){ lab[p-1] = nLab; q[b++] = p-1; }
+        if(px < w-1 && !lab[p+1] && v[p+1] > T){ lab[p+1] = nLab; q[b++] = p+1; }
+        if(py > 0 && !lab[p-w] && v[p-w] > T){ lab[p-w] = nLab; q[b++] = p-w; }
+        if(py < h-1 && !lab[p+w] && v[p+w] > T){ lab[p+w] = nLab; q[b++] = p+w; } }
+      if(b > besar){ besar = b; labBesar = nLab; }
+    }
+    if(besar < N * 0.12) return null; // kertas terlalu kecil / tidak ketemu
+    // titik tepi kiri-kanan per baris → convex hull (monotone chain)
+    const pts = [];
+    for(let y = 0; y < h; y++){ let a = -1, b = -1; for(let xx = 0; xx < w; xx++) if(lab[y*w + xx] === labBesar){ if(a < 0) a = xx; b = xx; }
+      if(a >= 0){ pts.push([a, y]); if(b !== a) pts.push([b, y]); } }
+    pts.sort((p, r) => p[0] - r[0] || p[1] - r[1]);
+    const cr = (o, a, b) => (a[0]-o[0]) * (b[1]-o[1]) - (a[1]-o[1]) * (b[0]-o[0]);
+    const bawah = [], atas = [];
+    for(const p of pts){ while(bawah.length >= 2 && cr(bawah[bawah.length-2], bawah[bawah.length-1], p) <= 0) bawah.pop(); bawah.push(p); }
+    for(let i = pts.length - 1; i >= 0; i--){ const p = pts[i]; while(atas.length >= 2 && cr(atas[atas.length-2], atas[atas.length-1], p) <= 0) atas.pop(); atas.push(p); }
+    let hull = bawah.slice(0, -1).concat(atas.slice(0, -1));
+    if(hull.length < 4) return null;
+    const luas = P => { let s = 0; for(let i = 0; i < P.length; i++){ const a = P[i], b = P[(i+1) % P.length]; s += a[0]*b[1] - b[0]*a[1]; } return Math.abs(s) / 2; };
+    const luasHull = luas(hull);
+    if(hull.length > 48){ const st = hull.length / 48; hull = Array.from({length: 48}, (_, i) => hull[Math.floor(i * st)]); }
+    // segi empat terbesar dari titik hull (urut → selalu cembung)
+    const n = hull.length; let quad = null, maks = 0;
+    for(let i = 0; i < n; i++) for(let j = i+1; j < n; j++) for(let k = j+1; k < n; k++) for(let l = k+1; l < n; l++){
+      const L = luas([hull[i], hull[j], hull[k], hull[l]]); if(L > maks){ maks = L; quad = [hull[i], hull[j], hull[k], hull[l]]; } }
+    if(!quad || maks < luasHull * 0.88) return null; // bentuk bukan segi empat (mis. kertas terlipat/tertutup tangan)
+    // urutkan: kiri-atas, kanan-atas, kanan-bawah, kiri-bawah
+    const cx = quad.reduce((s, p) => s + p[0], 0) / 4, cy = quad.reduce((s, p) => s + p[1], 0) / 4;
+    quad.sort((a, b) => Math.atan2(a[1]-cy, a[0]-cx) - Math.atan2(b[1]-cy, b[0]-cx)); // searah jarum jam (y ke bawah)
+    let i0 = 0; quad.forEach((p, i) => { if(p[0] + p[1] < quad[i0][0] + quad[i0][1]) i0 = i; });
+    quad = quad.slice(i0).concat(quad.slice(0, i0));
+    // kembali ke skala asli, +0,5 px ke tengah piksel
+    return quad.map(([px, py]) => [Math.min(src.width, (px + 0.5) / S), Math.min(src.height, (py + 0.5) / S)]);
+  }catch(e){ return null; }
+}
 function sjMuatHal_(input){
   const f = input.files && input.files[0]; if(!f) return;
   const img = new Image(), url = URL.createObjectURL(f);
@@ -7042,8 +7107,8 @@ function sjMuatHal_(input){
     const r = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
     c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const w = c.width, h = c.height, a = 0.08;
-    SJ_.edit = { src: c, sudut: [[w*a, h*a], [w*(1-a), h*a], [w*(1-a), h*(1-a)], [w*a, h*(1-a)]] };
+    const w = c.width, h = c.height, a = 0.08, det = sjDeteksiSudut_(c);
+    SJ_.edit = { src: c, otomatis: !!det, sudut: det || [[w*a, h*a], [w*(1-a), h*a], [w*(1-a), h*(1-a)], [w*a, h*(1-a)]] };
     sjSudut_();
   };
   img.onerror = () => { URL.revokeObjectURL(url); toast('Foto surat jalan tidak bisa dibuka.', 'err'); };
@@ -7053,6 +7118,7 @@ function sjMuatHal_(input){
 function sjSudut_(){
   const E = SJ_.edit;
   sjModal_(sjJudul_(2, '📐 Geser 4 titik ke sudut kertas') + `
+    <div style="font-size:11px;margin:-4px 0 8px;color:${E.otomatis ? '#1B7A4A' : '#C0392B'};">${E.otomatis ? '✓ Sudut kertas terdeteksi otomatis — geser titik bila kurang pas.' : '⚠️ Sudut kertas tidak terdeteksi otomatis — geser 4 titik ke sudut kertas. (Tips: foto kertas di atas alas gelap.)'}</div>
     <div id="sj-wrap" style="position:relative;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 auto;">
       <canvas id="sj-cv" style="display:block;width:100%;border-radius:6px;"></canvas>
       ${[0,1,2,3].map(i => `<div class="sj-titik" data-i="${i}" style="position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(21,101,192,.35);border:3px solid #1565C0;box-sizing:border-box;touch-action:none;"></div>`).join('')}
