@@ -421,7 +421,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   </div>
 
   <div class="gf-sec" data-gf="gf_piutang">
-    <div class="stitle" style="margin-top:20px;">💵 Arus Kas: Uang Masuk vs Uang Keluar (15 Hari) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik batang = rincian hari itu</span></div>
+    <div class="stitle" style="margin-top:20px;">💵 Arus Kas: Saldo Kas vs Pengeluaran (3 Hari) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik batang = rincian hari itu</span></div>
     <div id="cf-aruskas"></div>
   </div>
 
@@ -5325,50 +5325,62 @@ function renderArusKas_(){
   if(gfTundaCek_('cf-aruskas', renderArusKas_)) return;
   const el = document.getElementById('cf-aruskas'); if(!el || !CF_DATA_) return;
   if(!CF_DATA_.arusKeluar){ el.innerHTML = '<div class="empty"><div class="eico">💵</div><p>Data arus kas belum ada — klik ↻ untuk memuat ulang.</p></div>'; return; }
-  if(CF_DATA_.arusKeluar.error){ el.innerHTML = `<div class="empty"><div class="eico">⚠️</div><p>Gagal menghitung uang keluar: ${String(CF_DATA_.arusKeluar.error).replace(/</g,'&lt;')}</p></div>`; return; }
-  const seri = arusKasSeri_(); if(!seri.length){ el.innerHTML = '<div class="empty"><div class="eico">💵</div><p>Belum ada data.</p></div>'; return; }
-  const W_MASUK = '#1B7A4A', W_BELANJA = '#C0392B', W_HUTANG = '#E08A00', W_KAS = '#0097A7';
-  const maxBar = Math.max(1e6, ...seri.map(x => Math.max(x.keluar, x.masuk || 0)));
-  const maxKas = Math.max(1e6, ...seri.map(x => x.kas || 0));
+  if(CF_DATA_.arusKeluar.error){ el.innerHTML = `<div class="empty"><div class="eico">⚠️</div><p>Gagal menghitung pengeluaran: ${String(CF_DATA_.arusKeluar.error).replace(/</g,'&lt;')}</p></div>`; return; }
+  // 3 hari: kemarin lusa, kemarin, hari ini. Batang 1 = saldo kas (bank + tunai) per 23:59; batang 2 = semua pengeluaran hari itu.
+  const seri = arusKasSeri_().slice(-3); if(!seri.length){ el.innerHTML = '<div class="empty"><div class="eico">💵</div><p>Belum ada data.</p></div>'; return; }
+  const W_KAS = '#0097A7', W_BELANJA = '#C0392B', W_HUTANG = '#E08A00';
+  const maxV = Math.max(1e6, ...seri.map(x => Math.max(x.kas || 0, x.keluar)));
   const NICE = [1,2,5,10,20,25,50,100,200,250,500,1000];
-  const stepJ = (NICE.find(n => n*1e6 >= maxBar/5) || 2000) * 1e6, numGrid = Math.max(1, Math.ceil(maxBar/stepJ)), topJ = stepJ*numGrid;
-  const stepK = (NICE.find(n => n*1e6*numGrid >= maxKas) || Math.ceil(maxKas/numGrid/1e6)) * 1e6, topK = stepK*numGrid;
-  const barMaxH = 170, leftM = 40, gW = 34, bW = 13, rightM = 46, W = leftM + seri.length*gW + 14 + rightM, H = barMaxH + 52;
-  const yJ = v => 20 + barMaxH - Math.max(0, v)/topJ*barMaxH, yK = v => 20 + barMaxH - v/topK*barMaxH;
+  const step = (NICE.find(n => n*1e6 >= maxV/5) || 2000) * 1e6, numGrid = Math.max(1, Math.ceil(maxV/step)), top = step*numGrid;
+  const barMaxH = 170, leftM = 44, gW = 96, bW = 34, W = leftM + seri.length*gW + 10, H = barMaxH + 56;
+  const y = v => 20 + barMaxH - Math.max(0, v)/top*barMaxH;
   const jt = v => (v/1e6).toLocaleString('id-ID',{maximumFractionDigits:1});
-  let svg = `<text x="${leftM-6}" y="11" font-size="9" font-weight="700" fill="#5C4A35" text-anchor="end">Rp juta</text><text x="${W-rightM+10}" y="11" font-size="9" font-weight="700" fill="${W_KAS}" text-anchor="start">kas</text>`;
-  for(let g=0; g<=numGrid; g++){ const y = yJ(g*stepJ); svg += `<line x1="${leftM}" y1="${y}" x2="${W-rightM+6}" y2="${y}" stroke="#EDE3D8"/><text x="${leftM-6}" y="${y+3}" font-size="9" fill="#9C8672" text-anchor="end">${jt(g*stepJ)}</text><text x="${W-rightM+10}" y="${y+3}" font-size="9" fill="${W_KAS}" text-anchor="start">${jt(g*stepK)}</text>`; }
-  const today = CF_DATA_.today, pts = [];
+  let svg = `<text x="${leftM-6}" y="11" font-size="9" font-weight="700" fill="#5C4A35" text-anchor="end">Rp juta</text>`;
+  for(let g=0; g<=numGrid; g++){ const yy = y(g*step); svg += `<line x1="${leftM}" y1="${yy}" x2="${W-6}" y2="${yy}" stroke="#EDE3D8"/><text x="${leftM-6}" y="${yy+3}" font-size="9" fill="#9C8672" text-anchor="end">${jt(g*step)}</text>`; }
+  const today = CF_DATA_.today, label = d => d === today ? 'Hari ini' : (seri.length === 3 && d === seri[1].d ? 'Kemarin' : 'Kemarin lusa');
   seri.forEach((x, i) => {
-    const gx = leftM + 8 + i*gW, klik = `style="cursor:pointer;" onclick="bukaArusKasHari_('${x.d}')"`;
-    svg += `<rect x="${gx-2}" y="20" width="${bW*2+5}" height="${barMaxH}" fill="transparent" ${klik}><title>${x.d} · klik = rincian</title></rect>`;
-    // batang kiri: uang masuk
-    if(x.masuk === null) svg += `<text x="${gx + bW/2}" y="${20 + barMaxH - 3}" font-size="9" fill="#B0A89E" text-anchor="middle" ${klik}>–</text>`;
-    else if(x.masuk > 0) svg += `<rect x="${gx}" y="${yJ(x.masuk)}" width="${bW}" height="${20 + barMaxH - yJ(x.masuk)}" fill="${W_MASUK}" rx="1" ${klik}><title>${x.d} · uang masuk ${cfRp_(x.masuk)}</title></rect>`;
-    // batang kanan: uang keluar (belanja bawah, bayar hutang atas)
+    const gx = leftM + 12 + i*gW, klik = `style="cursor:pointer;" onclick="bukaArusKasHari_('${x.d}')"`;
+    svg += `<rect x="${gx-4}" y="20" width="${bW*2+12}" height="${barMaxH}" fill="transparent" ${klik}><title>${x.d} · klik = rincian</title></rect>`;
+    // batang 1: saldo kas 23:59
+    if(x.kas === null) svg += `<text x="${gx + bW/2}" y="${20 + barMaxH - 4}" font-size="9" fill="#B0A89E" text-anchor="middle" ${klik}>belum diisi</text>`;
+    else {
+      svg += `<rect x="${gx}" y="${y(x.kas)}" width="${bW}" height="${20 + barMaxH - y(x.kas)}" fill="${W_KAS}" rx="2" ${klik}><title>${x.d} · saldo kas (bank + tunai) per 23:59: ${cfRp_(x.kas)}</title></rect>`;
+      svg += `<text x="${gx + bW/2}" y="${y(x.kas) - 3}" font-size="9" font-weight="700" fill="${W_KAS}" text-anchor="middle">${jt(x.kas)}</text>`;
+    }
+    // batang 2: pengeluaran (belanja dibayar langsung + bayar hutang)
     let acc = 0;
     [[x.belanja, W_BELANJA, 'belanja/pengeluaran'], [x.bayarHutang, W_HUTANG, 'bayar hutang supplier']].forEach(([v, c, n]) => {
-      if(v <= 0) return; const hg = v/topJ*barMaxH, y = 20 + barMaxH - acc - hg; acc += hg;
-      svg += `<rect x="${gx + bW + 1}" y="${y}" width="${bW}" height="${hg}" fill="${c}" rx="1" ${klik}><title>${x.d} · ${n} ${cfRp_(v)} (uang keluar ${cfRp_(x.keluar)})</title></rect>`;
+      if(v <= 0) return; const hg = v/top*barMaxH, yy = 20 + barMaxH - acc - hg; acc += hg;
+      svg += `<rect x="${gx + bW + 4}" y="${yy}" width="${bW}" height="${hg}" fill="${c}" rx="2" ${klik}><title>${x.d} · ${n} ${cfRp_(v)} (total pengeluaran ${cfRp_(x.keluar)})</title></rect>`;
     });
-    const dd = x.d.slice(8,10) + '/' + x.d.slice(5,7);
-    svg += `<text x="${gx + bW}" y="${barMaxH + 34}" font-size="9" fill="${x.d === today ? '#E8600A' : '#5C4A35'}" font-weight="${x.d === today ? 700 : 400}" text-anchor="middle">${dd}</text>`;
-    if(x.kas !== null) pts.push([gx + bW, yK(x.kas), x]);
+    svg += `<text x="${gx + bW*1.5 + 4}" y="${20 + barMaxH - acc - 3}" font-size="9" font-weight="700" fill="${W_BELANJA}" text-anchor="middle">${jt(x.keluar)}</text>`;
+    svg += `<text x="${gx + bW + 2}" y="${barMaxH + 34}" font-size="10" fill="${x.d === today ? '#E8600A' : '#5C4A35'}" font-weight="700" text-anchor="middle">${label(x.d)}</text>`;
+    svg += `<text x="${gx + bW + 2}" y="${barMaxH + 47}" font-size="9" fill="#9C8672" text-anchor="middle">${x.d.slice(8,10)}/${x.d.slice(5,7)}</text>`;
   });
-  if(pts.length > 1) svg += `<polyline points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="none" stroke="${W_KAS}" stroke-width="2" stroke-dasharray="4 3"/>`;
-  pts.forEach(p => { svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.8" fill="#fff" stroke="${W_KAS}" stroke-width="1.8"><title>${p[2].d} · saldo kas (bank + tunai) ${cfRp_(p[2].kas)}</title></circle>`; });
-  const totM = seri.reduce((t,x) => t + (x.masuk || 0), 0), totK = seri.reduce((t,x) => t + x.keluar, 0), nM = seri.filter(x => x.masuk !== null).length;
-  const kasAkhir = [...seri].reverse().find(x => x.kas !== null);
-  const kartu = (lbl, v, w, ket) => `<div style="flex:1;min-width:110px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">${lbl}</div><div style="font-size:14px;font-weight:700;color:${w};">${v}</div>${ket ? `<div style="font-size:10px;color:var(--inks);">${ket}</div>` : ''}</div>`;
-  el.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-      ${kartu('Uang masuk (15 hari)', cfRp_(totM), W_MASUK, nM < seri.length ? nM + '/' + seri.length + ' hari terhitung (kas terisi)' : '')}
-      ${kartu('Uang keluar (15 hari)', cfRp_(totK), W_BELANJA, 'bayar hutang ' + cfRp_(seri.reduce((t,x) => t + x.bayarHutang, 0)))}
-      ${kartu('Selisih masuk − keluar', (totM - totK < 0 ? '−' : '') + cfRp_(Math.abs(totM - totK)), totM - totK >= 0 ? W_MASUK : W_BELANJA, '')}
-      ${kartu('Saldo kas terakhir', kasAkhir ? cfRp_(kasAkhir.kas) : '—', W_KAS, kasAkhir ? kasAkhir.d.split('-').reverse().join('/') : 'belum diisi')}
-    </div>
-    <div style="font-size:11px;margin-bottom:4px;"><span style="color:${W_MASUK};">■</span> uang masuk &nbsp;<span style="color:${W_BELANJA};">■</span> belanja/pengeluaran dibayar langsung &nbsp;<span style="color:${W_HUTANG};">■</span> bayar hutang supplier &nbsp;<span style="color:${W_KAS};">┄●</span> saldo kas bank + tunai (sumbu kanan)</div>
+  // BALANCING KEMARIN: saldo kemarin lusa 23:59 − pengeluaran kemarin vs saldo kemarin 23:59 → selisih = uang masuk kemarin
+  const kmr = seri.length >= 2 ? seri[seri.length - 2] : null;
+  let bal = '';
+  if(kmr){
+    const tdl = 'padding:4px 6px;border-bottom:1px solid var(--bdr);', tdr = tdl + 'text-align:right;white-space:nowrap;';
+    const ok = kmr.kasKemarin !== null && kmr.kas !== null, seharusnya = ok ? kmr.kasKemarin - kmr.keluar : null, selisih = ok ? kmr.kas - seharusnya : null;
+    const rp = v => (v < 0 ? '−' : '') + cfRp_(Math.abs(v));
+    bal = `<div style="margin-top:10px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:10px 12px;">
+      <div style="font-weight:700;font-size:12px;margin-bottom:6px;">⚖️ Balancing kemarin — ${fd(kmr.d)}</div>
+      <table style="width:100%;font-size:12px;border-collapse:collapse;">
+        <tr><td style="${tdl}">Saldo kas awal (${kmr.d === seri[0].d ? 'hari sebelumnya' : fd(seri[0].d)}, 23:59)</td><td style="${tdr}">${kmr.kasKemarin !== null ? cfRp_(kmr.kasKemarin) : '<span style="color:var(--inks);">belum diisi</span>'}</td></tr>
+        <tr><td style="${tdl}">− Pengeluaran kemarin (tunai & transfer)</td><td style="${tdr};color:${W_BELANJA};">${cfRp_(kmr.keluar)}</td></tr>
+        <tr><td style="${tdl}">= Saldo seharusnya tanpa pemasukan</td><td style="${tdr}">${ok ? rp(seharusnya) : '—'}</td></tr>
+        <tr><td style="${tdl}">Saldo kas aktual (kemarin, 23:59)</td><td style="${tdr};color:${W_KAS};font-weight:700;">${kmr.kas !== null ? cfRp_(kmr.kas) : '<span style="color:var(--inks);">belum diisi</span>'}</td></tr>
+        <tr style="font-weight:700;"><td style="padding:5px 6px;">Selisih = uang masuk kemarin</td><td style="padding:5px 6px;text-align:right;white-space:nowrap;color:${!ok ? 'var(--inks)' : selisih >= 0 ? '#1B7A4A' : '#C0392B'};">${ok ? rp(selisih) : '—'}</td></tr>
+      </table>
+      ${!ok ? '<div style="font-size:10px;color:var(--inks);margin-top:4px;">Isi Kas Bank & Tunai untuk kemarin dan hari sebelumnya (klik batang kanan grafik Hutang, Piutang, Kas) agar balancing bisa dihitung.</div>'
+        : selisih < 0 ? '<div style="font-size:10px;color:#C0392B;margin-top:4px;">⚠️ Selisih negatif: ada uang keluar yang belum tercatat di nota/pengeluaran, atau isian kas perlu dicek.</div>' : ''}
+    </div>`;
+  }
+  el.innerHTML = `<div style="font-size:11px;margin-bottom:4px;"><span style="color:${W_KAS};">■</span> saldo kas bank + tunai (per 23:59) &nbsp;<span style="color:${W_BELANJA};">■</span> pengeluaran dibayar langsung &nbsp;<span style="color:${W_HUTANG};">■</span> bayar hutang supplier</div>
     <div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:12px;box-shadow:var(--sh);"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Uang keluar (basis kas) = belanja & pengeluaran yang sudah dibeli (PermintaanBahan: Sudah Dicetak / Baca Nota, semua kategori: bahan, gas, BBM, gaji, sales cost, expenses, pajak, peralatan, sewa, dll) pada tanggalnya; nota yang dibeli secara hutang dihitung saat dilunasi (bayar hutang supplier, tanggal Waktu Lunas). Uang masuk = (saldo kas hari itu − saldo kas kemarin) + uang keluar hari itu; saldo kas = Kas Bank + Kas Tunai yang diisi lewat grafik Hutang, Piutang, Kas (klik batang kanan). "–" = kas hari itu atau kemarin belum diisi.</div>`;
+    ${bal}
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Saldo kas = Kas Bank + Kas Tunai yang diisi lewat grafik Hutang, Piutang, Kas (klik batang kanan), dianggap posisi pukul 23:59 tanggal itu. Pengeluaran (tunai & transfer) = belanja & pengeluaran yang sudah dibeli (PermintaanBahan: Sudah Dicetak / Baca Nota, semua kategori) pada tanggalnya; nota yang dibeli secara hutang dihitung saat dilunasi (tanggal Waktu Lunas). Klik batang = rincian hari itu.</div>`;
 }
 function bukaArusKasHari_(d){
   const x = arusKasSeri_().find(s => s.d === d); if(!x) return;
