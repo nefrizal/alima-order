@@ -443,6 +443,11 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-peng-harian-chart" style="display:none;"></div>
   </div>
 
+  <div class="gf-sec" data-gf="gf_peng">
+  <div class="stitle" style="margin-top:20px;">🍽️ Harga per Porsi per Komponen (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
+  <div id="gf-porsi-chart"><div class="empty"><div class="eico">🍽️</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
+  </div>
+
     <div class="gf-sec" data-gf="gf_posisi">
   <div class="stitle" style="margin-top:20px;">🔁 Omset: Order Pertama vs Order Berulang (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik warna = daftar order</span></div>
     <div id="cf-ulang"></div>
@@ -1764,7 +1769,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-laba-gaji';
+const FE_BUILD_ = '2026-12-16-harga-porsi';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4578,7 +4583,7 @@ async function bukaRincianBahan_(i, bln){
 // Kategori NON-BPP (di luar COGS bahan baku). Sisanya = BPP/COGS.
 const NON_BPP_ = ['Bahan Bakar','Gaji','Sales Cost','Expenses','Pajak','Peralatan'];
 let GF_BPP_MODE_ = 'bpp';
-function renderGrafikBppSemua_(){ renderGrafikLaba_(); renderPengBulanan_(); } // grafik Rasio Non-BPP dihapus
+function renderGrafikBppSemua_(){ renderGrafikLaba_(); renderPengBulanan_(); renderHargaPorsi_(); } // grafik Rasio Non-BPP dihapus
 // Batang bulanan = hanya BPP (Sudah Dicetak/Baca Nota, bukan kategori non-BPP) + garis rasio BPP ÷ penjualan (sumbu kanan).
 // Rasio bulan berjalan = bahan baku yg sudah dieksekusi ÷ penjualan yg sudah dieksekusi (bulan lalu: penuh). Klik segmen = batang perbandingan 3 bulan per bahan.
 function renderPengBulanan_(){
@@ -4858,6 +4863,82 @@ function hitungLabaRows_(){
     const variable = bpp + gaji + lain.reduce((t,x)=>t+x.v,0);
     return {b, berjalan:!!berjalan, masaDepan, omset, bpp, snack, gaji, lain, variable, fix: fix.total, laba: omset - variable - fix.total};
   });
+}
+// ══ HARGA PER PORSI per KOMPONEN (bulanan) ══
+// Rp/porsi = belanja kategori bulan itu (PermintaanBahan sudah dibeli) ÷ porsi komponen bulan itu (Σ Qty order yg kolomnya terisi).
+// Bumbu dibagi porsi NASI. Bulan berjalan: belanja s.d. hari ini ÷ porsi order s.d. besok (belanja hari H utk order H+1).
+const PORSI_KOMP_ = [
+  ['Nasi', 'Karbo', 'nasi'], ['Lauk Utama', 'Lauk Utama', 'lauk utama'], ['Tambahan', 'Lauk Tambahan', 'tambahan'],
+  ['Sayur', 'Sayur', 'sayur'], ['Sambal', 'Sambal', 'sambal'], ['Kerupuk', 'Kerupuk', 'kerupuk'], ['Buah', 'Buah', 'buah'],
+  ['Air Mineral', 'Air Mineral', 'air mineral'], ['Bumbu', 'Bumbu', 'nasi']
+];
+const PORSI_WARNA_ = '#C2560A', PORSI_BULAN_ = 6;
+function hargaPorsiData_(){
+  if(!GF_BELI_ || !GF_BELI_.porsiKomponen || GF_BELI_.porsiKomponen.error) return null;
+  const P = GF_BELI_.porsiKomponen, bulanIni = (GF_BELI_.hariIniStr || '').slice(0,7);
+  const bulan = Object.keys(P).filter(b => b <= bulanIni).sort().slice(-PORSI_BULAN_);
+  const belanja = (b, kat) => { const src = b === bulanIni && GF_BELI_.dataBppSd ? GF_BELI_.dataBppSd : (GF_BELI_.dataBpp || {}); return Number(((src[b]) || {})[kat]) || 0; };
+  const seri = PORSI_KOMP_.map(([nama, kat, kol]) => ({ nama, kat, kol, titik: bulan.map(b => {
+    const q = Number((P[b] || {})[kol]) || 0, bl = belanja(b, kat);
+    return { b, berjalan: b === bulanIni, belanja: bl, porsi: q, rp: q > 0 && bl > 0 ? bl / q : null };
+  }) }));
+  // total per porsi = jumlah Rp/porsi semua komponen (perkiraan biaya bahan 1 porsi nasi kotak lengkap)
+  const total = { nama: 'Total bahan per porsi', total: true, titik: bulan.map((b, i) => {
+    const ada = seri.filter(s => s.titik[i].rp !== null);
+    return { b, berjalan: b === bulanIni, rp: ada.length ? ada.reduce((t, s) => t + s.titik[i].rp, 0) : null, isi: ada.length };
+  }) };
+  return { bulan, seri, total, bulanIni };
+}
+function renderHargaPorsi_(){
+  if(gfTundaCek_('gf-porsi-chart', renderHargaPorsi_)) return;
+  const el = document.getElementById('gf-porsi-chart'); if(!el) return;
+  const D = hargaPorsiData_();
+  if(!D){ el.innerHTML = '<div class="empty"><div class="eico">🍽️</div><p>' + (GF_BELI_ ? 'Data porsi belum ada — klik ↻ untuk memuat ulang.' : 'Klik Refresh Grafik untuk memuat.') + '</p></div>'; return; }
+  if(!D.bulan.length){ el.innerHTML = '<div class="empty"><div class="eico">🍽️</div><p>Belum ada data.</p></div>'; return; }
+  const rp = v => v === null ? '—' : 'Rp ' + Math.round(v).toLocaleString('id-ID');
+  const bln = b => formatBulanLabel_(b).replace(/\s+\d{4}$/, '').slice(0,3);
+  const kartu = (s, idx) => {
+    const t = s.titik, akhir = [...t].reverse().find(x => x.rp !== null) || null, iAkhir = akhir ? t.indexOf(akhir) : -1;
+    const sblm = iAkhir > 0 ? [...t.slice(0, iAkhir)].reverse().find(x => x.rp !== null) : null;
+    const pct = akhir && sblm && sblm.rp ? (akhir.rp - sblm.rp) / sblm.rp * 100 : null;
+    const W = 168, H = 64, n = t.length, gap = 4, bw = Math.max(6, Math.floor((W - gap * (n - 1)) / n)), maks = Math.max(1, ...t.map(x => x.rp || 0));
+    let svg = `<line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="#EDE3D8"/>`;
+    t.forEach((x, i) => {
+      const xx = i * (bw + gap), lbl = `<text x="${xx + bw/2}" y="${H + 11}" font-size="8.5" fill="#9C8672" text-anchor="middle">${bln(x.b)}</text>`;
+      if(x.rp === null){ svg += lbl; return; }
+      const hh = Math.max(2, x.rp / maks * (H - 4)), y = H - hh;
+      const tip = `${formatBulanLabel_(x.b)}${x.berjalan ? ' (berjalan)' : ''} · ${rp(x.rp)}/porsi` + (s.total ? ` (${x.isi} komponen)` : ` · belanja ${rp(x.belanja)} ÷ ${Math.round(x.porsi).toLocaleString('id-ID')} porsi`);
+      svg += `<path d="M${xx},${H} V${y + 3} Q${xx},${y} ${xx + 3},${y} H${xx + bw - 3} Q${xx + bw},${y} ${xx + bw},${y + 3} V${H} Z" fill="${x.berjalan ? 'url(#porsi-arsir)' : PORSI_WARNA_}" stroke="${PORSI_WARNA_}" stroke-width="${x.berjalan ? 1.5 : 0}"><title>${tip}</title></path>`;
+      svg += `<rect x="${xx - gap/2}" y="0" width="${bw + gap}" height="${H}" fill="transparent"><title>${tip}</title></rect>` + lbl;
+    });
+    const naik = pct !== null && pct > 0.5, turun = pct !== null && pct < -0.5;
+    return `<div onclick="bukaHargaPorsi_(${idx})" style="cursor:pointer;background:var(--card);border:1px solid ${s.total ? PORSI_WARNA_ : 'var(--bdr)'};border-radius:10px;padding:8px 9px;min-width:0;">
+      <div style="font-size:11px;font-weight:700;color:var(--inkm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.total ? '🍽️ ' : ''}${s.nama}${s.kol === 'nasi' && s.nama === 'Bumbu' ? ' <span style="font-weight:400;color:var(--inks);font-size:9.5px;">÷ porsi nasi</span>' : ''}</div>
+      <div style="display:flex;align-items:baseline;gap:6px;margin:2px 0 4px;"><span style="font-size:${s.total ? 17 : 15}px;font-weight:700;color:var(--ink,#2B1D0E);">${akhir ? rp(akhir.rp) : '—'}</span>
+        ${pct !== null ? `<span style="font-size:10px;font-weight:700;color:${naik ? '#C0392B' : turun ? '#1B7A4A' : 'var(--inks)'};">${naik ? '▲' : turun ? '▼' : '='} ${Math.abs(pct).toLocaleString('id-ID',{maximumFractionDigits:1})}%</span>` : ''}</div>
+      <svg width="100%" viewBox="0 0 ${W} ${H + 13}" style="display:block;">${svg}</svg>
+    </div>`;
+  };
+  const semua = [D.total].concat(D.seri);
+  HARGA_PORSI_ = { D, semua };
+  el.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">${semua.map(kartu).join('')}</div>
+    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Rp/porsi = belanja kategori bulan itu (sudah dibeli) ÷ jumlah porsi order yang memuat komponen itu (Bumbu ÷ porsi nasi; Nasi = kategori Karbo). Batang arsir = bulan berjalan (belanja s.d. hari ini ÷ porsi order s.d. besok). ▲/▼ = dibanding bulan sebelumnya. Klik kartu = tabel rincian.</div>`;
+}
+let HARGA_PORSI_ = null;
+function bukaHargaPorsi_(idx){
+  if(!HARGA_PORSI_) return;
+  const s = HARGA_PORSI_.semua[idx]; if(!s) return;
+  const rp = v => v === null || v === undefined ? '—' : Math.round(v).toLocaleString('id-ID');
+  tampilCfModal_('🍽️ Harga per porsi — ' + s.nama, []);
+  const th = 'padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;', td = 'padding:4px;border-bottom:1px solid var(--bdr);';
+  document.getElementById('cf-modal-body').innerHTML = s.total
+    ? `<table style="width:100%;font-size:11.5px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Komponen</th>${HARGA_PORSI_.D.bulan.map(b => `<th style="${th}">${formatBulanLabel_(b).slice(0,3)}</th>`).join('')}</tr>
+        ${HARGA_PORSI_.D.seri.map(x => `<tr><td style="${td}">${x.nama}</td>${x.titik.map(t => `<td style="${th}">${rp(t.rp)}</td>`).join('')}</tr>`).join('')}
+        <tr style="font-weight:700;"><td style="${td}">Total</td>${s.titik.map(t => `<td style="${th}">${rp(t.rp)}</td>`).join('')}</tr></table>
+        <div style="font-size:10px;color:var(--inks);margin-top:6px;">Rupiah per porsi. Total = jumlah Rp/porsi semua komponen.</div>`
+    : `<table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Bulan</th><th style="${th}">Belanja ${s.kat}</th><th style="${th}">Porsi ${s.kol}</th><th style="${th}">Rp/porsi</th></tr>
+        ${s.titik.map(t => `<tr><td style="${td}">${formatBulanLabel_(t.b)}${t.berjalan ? ' <span style="font-size:10px;color:var(--inks);">(berjalan)</span>' : ''}</td><td style="${th}">${rp(t.belanja)}</td><td style="${th}">${rp(t.porsi)}</td><td style="${th}font-weight:700;">${rp(t.rp)}</td></tr>`).join('')}</table>`;
 }
 function renderGrafikLaba_(){
   const el = document.getElementById('gf-laba-chart'); if(!el || !GF_JUAL_ || !GF_BELI_) return;
