@@ -944,7 +944,7 @@ async function segarkanUserDiamDiam_(){
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-cap-penerima';
+const FE_BUILD_ = '2026-12-16-cap-wilayah';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -2538,7 +2538,7 @@ function serahPosisi_(){
   });
 }
 // Cap foto: pita gelap di bawah berisi No Order, hari-tanggal-jam WIB, koordinat
-function serahCap_(file, pos, nos, ekstra, waktu){
+function serahCap_(file, pos, nos, ekstra, waktu, bawah){
   return new Promise((ok, gagal) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
@@ -2551,7 +2551,8 @@ function serahCap_(file, pos, nos, ekstra, waktu){
         'SERAH TERIMA · No. Order ' + nos.join(', '),
         ...(ekstra || []),
         now.toLocaleDateString('id-ID', Object.assign({weekday:'long', day:'numeric', month:'long', year:'numeric'}, tz)) + ' · ' + now.toLocaleTimeString('id-ID', Object.assign({hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false}, tz)).replace(/\./g, ':') + ' WIB',
-        pos ? 'Koordinat: ' + pos.latitude.toFixed(6) + ', ' + pos.longitude.toFixed(6) + (pos.accuracy ? ' (±' + Math.round(pos.accuracy) + ' m)' : '') : 'Koordinat: tidak terdeteksi'
+        pos ? 'Koordinat: ' + pos.latitude.toFixed(6) + ', ' + pos.longitude.toFixed(6) + (pos.accuracy ? ' (±' + Math.round(pos.accuracy) + ' m)' : '') : 'Koordinat: tidak terdeteksi',
+        ...(bawah || [])
       ];
       const fs = Math.max(14, Math.round(Math.min(w, h * 1.3) / 30)), lh = Math.round(fs * 1.35), pad = Math.round(fs * 0.6);
       const tinggi = baris.length * lh + pad * 2;
@@ -2588,9 +2589,17 @@ async function serahFoto_(input){
     const pos = await serahPosisi_();
     const waktu = new Date(), foto = await serahCap_(f, pos, nos, null, waktu);
     if(box) box.innerHTML = '';
-    SJ_ = { foto, file: f, waktu, pos, nos, gab, o, hal: [], edit: null };
+    SJ_ = { foto, file: f, waktu, pos, nos, gab, o, hal: [], edit: null, wilayahP: serahWilayah_(pos) }; // wilayah dicari sambil driver scan surat jalan
     sjTahap2_();
   }catch(e){ if(box) box.innerHTML = ''; toast('Foto serah terima gagal: ' + e.message, 'err'); }
+}
+// "Kel. X, Kec. Y" dari koordinat (server → Google Maps); gagal/lebih 8 dtk → null (cap tanpa wilayah)
+function serahWilayah_(pos){
+  if(!pos) return Promise.resolve(null);
+  const p = gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'wilayahKoordinat', lat: pos.latitude, lng: pos.longitude}).toString() + '&t=' + Date.now())
+    .then(j => (j && j.success && (j.kelurahan || j.kecamatan)) ? [j.kelurahan ? 'Kel. ' + j.kelurahan : '', j.kecamatan ? 'Kec. ' + j.kecamatan : '', j.kota || ''].filter(Boolean).join(', ') : null)
+    .catch(() => null);
+  return Promise.race([p, new Promise(ok => setTimeout(() => ok(null), 8000))]);
 }
 function sjModal_(isi){
   let m = document.getElementById('sj-modal');
@@ -2849,7 +2858,8 @@ async function sjKirim_(){
   const sibuk = t => { if(b){ b.disabled = true; b.textContent = t; } };
   try{
     sibuk('⏳ Menyusun foto & PDF…');
-    const fotoAkhir = SJ_.file ? await serahCap_(SJ_.file, SJ_.pos, SJ_.nos, ['Penerima: ' + nama + (hp ? ' · WA ' + hp : '')], SJ_.waktu) : SJ_.foto;
+    const wil = SJ_.wilayahP ? await SJ_.wilayahP : null;
+    const fotoAkhir = SJ_.file ? await serahCap_(SJ_.file, SJ_.pos, SJ_.nos, ['Penerima: ' + nama + (hp ? ' · WA ' + hp : '')], SJ_.waktu, wil ? [wil] : []) : SJ_.foto;
     const pdf = SJ_.hal.length ? await sjPdf_(SJ_.hal) : '';
     sibuk('⏳ Mengunggah…');
     if(typeof pastikanTokenSegar_ === 'function') await pastikanTokenSegar_();
