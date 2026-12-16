@@ -1775,7 +1775,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-porsi-batang';
+const FE_BUILD_ = '2026-12-16-udang-sotong';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4969,7 +4969,7 @@ function renderHargaPorsi_(){
 // ── Kartu per komponen (di bawah grafik bertumpuk): Lauk Utama dipisah ayam/ikan/daging/dendeng/telur,
 // Bumbu dipisah santan/minyak goreng/bumbu lain (semua bumbu ÷ porsi nasi). Belanja dipilah dari Nama Bahan (backend: subLaukBahan_/subBumbuBahan_).
 const PORSI_SUB_ = [
-  { grup: 'Lauk Utama', item: [['Ayam','lauk:ayam','lauk:ayam'],['Ikan & seafood','lauk:ikan','lauk:ikan'],['Daging','lauk:daging','lauk:daging'],['Dendeng','lauk:dendeng','lauk:dendeng'],['Telur','lauk:telur','lauk:telur'],['Lauk utama lain','lauk:lain',null]] },
+  { grup: 'Lauk Utama', item: [['Ayam','lauk:ayam','lauk:ayam'],['Ikan','lauk:ikan','lauk:ikan'],['Udang','lauk:udang','lauk:udang'],['Sotong / cumi','lauk:sotong','lauk:sotong'],['Daging','lauk:daging','lauk:daging'],['Dendeng','lauk:dendeng','lauk:dendeng'],['Telur','lauk:telur','lauk:telur'],['Lauk utama lain','lauk:lain',null]] },
   { grup: 'Sambal (÷ porsi sambal)', item: [['Cabe merah','sambal:cabemerah','sambal'],['Cabe hijau','sambal:cabehijau','sambal'],['Tomat','sambal:tomat','sambal'],['Sambal lain','sambal:lain','sambal']] },
   { grup: 'Bumbu (÷ porsi nasi)', item: [['Santan','bumbu:santan','nasi'],['Minyak goreng','bumbu:minyak','nasi'],['Bumbu lain','bumbu:lain','nasi']] }
 ];
@@ -5021,15 +5021,15 @@ function renderHargaPorsiKomp_(D){
   HARGA_PORSI_KOMP_ = daftar;
   el.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>
     <div style="font-size:12.5px;font-weight:700;margin-top:14px;">Per komponen <span style="font-weight:400;font-size:10px;color:var(--inks);">· Rp/porsi per bulan · batang arsir = bulan berjalan · klik kartu = tabel</span></div>${isi}
-    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Lauk utama: belanja dipilah dari Nama Bahan (telur → dendeng → ayam → ikan/udang/cumi → daging/sapi), dibagi porsi order yang lauk utamanya memuat jenis itu (1 order "Ayam + Daging" dihitung di keduanya). "Lauk utama lain" (tahu, tempe, dll) ÷ semua porsi lauk utama. Sambal: tomat, cabe/cabai hijau, cabe/cabai lainnya (merah, keriting, rawit) = cabe merah — ÷ porsi sambal. Bumbu: santan/kelapa, minyak, sisanya bumbu lain — semua ÷ porsi nasi.</div>`;
+    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Lauk utama: belanja dipilah dari Nama Bahan (telur → dendeng → ayam → udang → sotong/cumi → ikan → daging/sapi), dibagi porsi order yang lauk utamanya memuat jenis itu (1 order "Ayam + Daging" dihitung di keduanya). "Lauk utama lain" (tahu, tempe, dll) ÷ semua porsi lauk utama. Sambal: tomat, cabe/cabai hijau, cabe/cabai lainnya (merah, keriting, rawit) = cabe merah — ÷ porsi sambal. Bumbu: santan/kelapa, minyak, sisanya bumbu lain — semua ÷ porsi nasi.</div>`;
 }
 // ── Grafik batang per komponen (1 bulan dipilih): Rp/porsi tiap komponen + penanda bulan sebelumnya ──
 // [label, belanja: {kat} atau {sub}, porsi: kolom porsi]
 const PORSI_BTG_ = [
   ['Nasi / Karbo', {kat:'Karbo'}, 'nasi'], ['Ayam', {sub:'lauk:ayam'}, 'lauk:ayam'], ['Dendeng', {sub:'lauk:dendeng'}, 'lauk:dendeng'],
-  ['Daging', {sub:'lauk:daging'}, 'lauk:daging'], ['Ikan fillet', {sub:'lauk:ikan'}, 'lauk:ikan'], ['Telur', {sub:'lauk:telur'}, 'lauk:telur'],
+  ['Daging', {sub:'lauk:daging'}, 'lauk:daging'], ['Ikan fillet', {sub:'lauk:ikan'}, 'lauk:ikan'], ['Telur', {sub:'lauk:telur'}, 'lauk:telur'], ['Udang', {sub:'lauk:udang'}, 'lauk:udang'], ['Sotong', {sub:'lauk:sotong'}, 'lauk:sotong'],
   ['Lauk tambahan', {kat:'Lauk Tambahan'}, 'tambahan'], ['Sayur', {kat:'Sayur'}, 'sayur'], ['Sambal', {kat:'Sambal'}, 'sambal'],
-  ['Air mineral', {kat:'Air Mineral'}, 'air mineral'], ['Kerupuk', {kat:'Kerupuk'}, 'kerupuk'], ['Kotak warna 19x19', {sub:'kemasan:kotakwarna'}, 'kotakwarna']
+  ['Air mineral', {kat:'Air Mineral'}, 'air mineral'], ['Kerupuk', {kat:'Kerupuk'}, 'kerupuk']
 ];
 let PORSI_BTG_BULAN_ = null;
 function porsiBtgNilai_(b, bulanIni, def){
@@ -5070,7 +5070,7 @@ function renderPorsiBatang_(){
   el.innerHTML = `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">${D.bulan.map(chip).join('')}</div>
     <div style="font-size:10.5px;color:var(--inkm);margin-bottom:4px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${PORSI_WARNA_};vertical-align:-1px;"></span> ${formatBulanLabel_(b)}${b === D.bulanIni ? ' (berjalan, arsir)' : ''} &nbsp;${bPrev ? `<span style="display:inline-block;width:2px;height:11px;background:#1A1208;vertical-align:-1px;"></span> ${formatBulanLabel_(bPrev)} · ▲/▼ = dibanding ${formatBulanLabel_(bPrev)}` : ''}</div>
     <div style="background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:10px;box-shadow:var(--sh);"><svg width="100%" viewBox="0 0 ${W} ${H}" style="display:block;"><defs><pattern id="porsi-arsir2" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs>${svg}</svg></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Rupiah per porsi = belanja ÷ porsi order yang memuat komponen itu. Nasi/Karbo = kategori Karbo ÷ porsi nasi. Ayam/Dendeng/Daging/Ikan fillet/Telur = belanja Lauk Utama dipilah dari Nama Bahan ÷ porsi lauk utama jenis itu. Kotak warna = belanja Packaging bernama "kotak warna"/"19x19" ÷ qty pesanan berkemasan Kotak warna 19x19.</div>`;
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Rupiah per porsi = belanja ÷ porsi order yang memuat komponen itu. Nasi/Karbo = kategori Karbo ÷ porsi nasi. Ayam/Dendeng/Daging/Ikan fillet/Telur/Udang/Sotong = belanja Lauk Utama dipilah dari Nama Bahan ÷ porsi lauk utama jenis itu.</div>`;
 }
 let HARGA_PORSI_KOMP_ = [];
 function bukaHargaPorsiKomp_(idx){
