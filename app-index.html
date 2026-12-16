@@ -403,6 +403,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <button class="modal-close" onclick="closeOrderDetail()">×</button>
     </div>
     <div id="od-body"><!-- diisi JS --></div>
+    <div class="sumber-data" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin-top:10px;padding-top:6px;line-height:1.5;">📄 Sumber data (tab Google Sheet): <b>Orders</b> · <b>Pelanggan</b> · <b>PesanDriver</b> (status pesan driver) · <b>SerahTerima</b> (foto serah terima)</div>
   </div>
 </div>
 </div><!-- /app-content -->
@@ -944,7 +945,7 @@ async function segarkanUserDiamDiam_(){
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-reset-antar';
+const FE_BUILD_ = '2026-12-17-sumber-data';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();

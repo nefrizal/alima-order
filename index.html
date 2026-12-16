@@ -780,6 +780,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <button class="modal-close" onclick="tutupBppBesar_()">×</button>
     </div>
     <div id="gf-bpp-big-body" style="flex:1;overflow:auto;padding:10px 14px;"></div>
+    <div class="sumber-data" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin:0 14px 10px;padding-top:6px;line-height:1.5;">📄 Sumber data (tab Google Sheet): <b>PermintaanBahan</b> (belanja) · <b>Orders</b> (omset)</div>
   </div>
 </div>
 
@@ -790,6 +791,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <button class="modal-close" onclick="document.getElementById('gf-rencana-modal').classList.add('hide')">×</button>
     </div>
     <div id="gf-rencana-body"></div>
+    <div class="sumber-data" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin-top:10px;padding-top:6px;line-height:1.5;">📄 Sumber data (tab Google Sheet): <b>gramasi</b> · <b>HargaBahanOtomatis</b> · <b>PermintaanBahan</b> (harga beli terbaru) · <b>Orders</b></div>
   </div>
 </div>
 
@@ -809,6 +811,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <button class="modal-close" onclick="document.getElementById('gf-pie-modal').classList.add('hide')">×</button>
     </div>
     <div id="gf-pie-body"></div>
+    <div class="sumber-data" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin-top:10px;padding-top:6px;line-height:1.5;">📄 Sumber data (tab Google Sheet): <b>PermintaanBahan</b></div>
   </div>
 </div>
 
@@ -819,6 +822,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <button class="modal-close" onclick="document.getElementById('gf-rinci-modal').classList.add('hide')">×</button>
     </div>
     <div id="gf-rinci-body"></div>
+    <div class="sumber-data" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin-top:10px;padding-top:6px;line-height:1.5;">📄 Sumber data (tab Google Sheet): <b>PermintaanBahan</b></div>
   </div>
 </div>
 
@@ -829,6 +833,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <button class="modal-close" onclick="document.getElementById('plg-modal').classList.add('hide')">×</button>
     </div>
     <div id="plg-modal-body"></div>
+    <div class="sumber-data" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin-top:10px;padding-top:6px;line-height:1.5;">📄 Sumber data (tab Google Sheet): <b>Pelanggan</b> · <b>Orders</b> (riwayat order)</div>
   </div>
 </div>
 <div class="modal-bg hide" id="cf-modal">
@@ -838,6 +843,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <button class="modal-close" onclick="document.getElementById('cf-modal').classList.add('hide')">×</button>
     </div>
     <div id="cf-modal-body"></div>
+    <div id="cf-modal-sumber" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin-top:10px;padding-top:6px;line-height:1.5;"></div>
   </div>
 </div>
 
@@ -858,6 +864,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <button class="modal-close" onclick="document.getElementById('gf-bahan-modal').classList.add('hide')">×</button>
     </div>
     <div id="gf-bahan-body"></div>
+    <div class="sumber-data" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin-top:10px;padding-top:6px;line-height:1.5;">📄 Sumber data (tab Google Sheet): <b>gramasi</b> · <b>Orders</b></div>
   </div>
 </div>
 
@@ -869,6 +876,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <button class="modal-close" onclick="document.getElementById('gf-day-modal').classList.add('hide')">×</button>
     </div>
     <div id="gf-day-body"></div>
+    <div class="sumber-data" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin-top:10px;padding-top:6px;line-height:1.5;">📄 Sumber data (tab Google Sheet): <b>Orders</b></div>
   </div>
 </div>
 
@@ -879,6 +887,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <button class="modal-close" onclick="closeOrderDetail()">×</button>
     </div>
     <div id="od-body"><!-- diisi JS --></div>
+    <div class="sumber-data" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin-top:10px;padding-top:6px;line-height:1.5;">📄 Sumber data (tab Google Sheet): <b>Orders</b> · <b>Pelanggan</b> · <b>PesanDriver</b> (status pesan driver) · <b>SerahTerima</b> (foto serah terima)</div>
   </div>
 </div>
 
@@ -1762,7 +1771,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-17-hapus-teori-dibeli';
+const FE_BUILD_ = '2026-12-17-sumber-data';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -5043,6 +5052,7 @@ let HARGA_PORSI_KOMP_ = [];
 function bukaHargaPorsiKomp_(idx){
   const s = HARGA_PORSI_KOMP_[idx]; if(!s) return;
   const rp = v => v === null || v === undefined ? '—' : Math.round(v).toLocaleString('id-ID');
+  CF_SUMBER_ = '<b>PermintaanBahan</b> (belanja) · <b>Orders</b> (porsi)';
   tampilCfModal_('🍽️ Harga per porsi — ' + s.nama, []);
   const th = 'padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;', td = 'padding:4px;border-bottom:1px solid var(--bdr);';
   document.getElementById('cf-modal-body').innerHTML = `<table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Bulan</th><th style="${th}">Belanja</th><th style="${th}">Porsi</th><th style="${th}">Rp/porsi</th></tr>
@@ -5054,6 +5064,7 @@ function bukaBelanjaPorsi_(idx, b){
   const s = HARGA_PORSI_KOMP_[idx]; if(!s) return;
   const esc = v => String(v || '').replace(/&/g,'&amp;').replace(/</g,'&lt;'), n = v => (Math.round(v*100)/100).toLocaleString('id-ID');
   const t = s.titik.find(x => x.b === b), judul = '🧾 Belanja ' + s.nama + ' — ' + formatBulanLabel_(b) + (t && t.berjalan ? ' (s.d. hari ini)' : '');
+  CF_SUMBER_ = '<b>PermintaanBahan</b> (baris sudah dibeli: Sudah Dicetak = Ya / Baca Nota, bukan Batal)';
   tampilCfModal_(judul, []);
   const body = document.getElementById('cf-modal-body'), kembali = `<button type="button" onclick="bukaHargaPorsiKomp_(${idx})" style="border:1px solid var(--bdr);background:var(--card);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer;margin-bottom:8px;">← kembali</button>`;
   body.innerHTML = kembali + '<div style="font-size:12px;color:var(--inks);">⏳ Memuat rincian belanja…</div>';
@@ -5073,6 +5084,7 @@ function bukaHargaPorsi_(idx){
   if(!HARGA_PORSI_) return;
   const s = HARGA_PORSI_.semua[idx]; if(!s) return;
   const rp = v => v === null || v === undefined ? '—' : Math.round(v).toLocaleString('id-ID');
+  CF_SUMBER_ = '<b>PermintaanBahan</b> (belanja, Sudah Dicetak = Ya / Baca Nota) · <b>Orders</b> (porsi per komponen & omset harga jual)';
   tampilCfModal_('🍽️ Harga per porsi — ' + s.nama, []);
   const th = 'padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;', td = 'padding:4px;border-bottom:1px solid var(--bdr);';
   document.getElementById('cf-modal-body').innerHTML = s.total
@@ -5118,6 +5130,7 @@ let LH_ = {rows:[], laba:0, i:-1};
 function bukaHutangLaba_(i){
   const P = GF_LABA_ROWS_[i]; if(!P) return;
   const nota = (typeof CF_DATA_ !== 'undefined' && CF_DATA_ && Array.isArray(CF_DATA_.hutangNota)) ? CF_DATA_.hutangNota : null;
+  CF_SUMBER_ = '<b>NotaFoto</b> (nota Hutang) · <b>Orders</b> (omset) · <b>PermintaanBahan</b> (bahan & biaya) · <b>fixcost</b>';
   tampilCfModal_('📋 Hutang bahan baku vs laba kotor berjalan', []);
   if(!nota){ document.getElementById('cf-modal-body').innerHTML = '<div class="empty"><div class="eico">⏳</div><p>Data hutang supplier belum termuat. Buka grafik Cashflow / klik Refresh, lalu coba lagi.</p></div>'; return; }
   const rows = nota.slice().sort((a,b)=> a.tgl<b.tgl ? -1 : a.tgl>b.tgl ? 1 : 0).map(x=>({no:x.no, tgl:x.tgl, supplier:x.supplier||'—', total:Number(x.total)||0, on:false}));
@@ -5151,6 +5164,7 @@ function bukaLabaBulan_(i){
   const fix = (GF_BELI_||{}).fixcost || {items:[]};
   const r = v => (v<0?'− ':'') + cfRp_(Math.abs(v)), td = 'style="padding:4px 2px;"', tr = 'style="text-align:right;white-space:nowrap;"';
   const bar = (t,v,b) => `<tr${b?' style="font-weight:700;border-top:1px solid var(--bdr);"':''}><td ${td}>${t}</td><td ${tr}>${v}</td></tr>`;
+  CF_SUMBER_ = '<b>Orders</b> (omset) · <b>PermintaanBahan</b> (bahan & biaya; snack Syafaza) · <b>fixcost</b>';
   tampilCfModal_('💰 Laba kotor — ' + formatBulanLabel_(P.b) + (P.berjalan ? ' (s.d. hari ini)' : '') + (P.masaDepan ? ' (perkiraan)' : ''), []);
   document.getElementById('cf-modal-body').innerHTML = `<table style="width:100%;font-size:12px;border-collapse:collapse;">
     ${bar('Omset' + (P.berjalan ? ' terlaksana s.d. hari ini' : ''), cfRp_(P.omset))}
@@ -5437,6 +5451,7 @@ function bukaPelangganOrder_(i){
   const k = x.nama.toLowerCase().replace(/\s+/g,' ');
   const rows = (CF_DATA_.orders || []).filter(o => (String(o.cust || '').trim() || '(tanpa nama)').toLowerCase().replace(/\s+/g,' ') === k).sort((a,b) => a.tgl < b.tgl ? -1 : 1);
   CF_REOPEN_ = () => bukaPelangganOrder_(i);
+  CF_SUMBER_ = '<b>Orders</b> · <b>Pelanggan</b> (jenis pelanggan)';
   tampilCfModal_('👥 ' + x.nama + ' — ' + rows.length + ' order', rows);
 }
 // ══ OMSET: ORDER PERTAMA vs BERULANG — o.ke = order ke-berapa pelanggan itu (dihitung backend dari seluruh riwayat) ═══
@@ -5500,7 +5515,10 @@ function cfFilter_(kelas, o, today){
 }
 let CF_REOPEN_ = null;
 // hariAcuan (yyyy-mm-dd, opsional): tampilkan kolom "Menunggu" = hari sejak tanggal kirim sampai hariAcuan (piutang)
+// Sumber data pop up (nama tab Google Sheet): pemanggil mengisi CF_SUMBER_ tepat sebelum tampilCfModal_; default Orders
+let CF_SUMBER_ = null;
 function tampilCfModal_(judul, rows, kolomNilai, hariAcuan){
+  { const s = document.getElementById('cf-modal-sumber'); if(s) s.innerHTML = '📄 Sumber data (tab Google Sheet): ' + (CF_SUMBER_ || '<b>Orders</b>'); CF_SUMBER_ = null; }
   const body = document.getElementById('cf-modal-body');
   document.getElementById('cf-modal-title').textContent = judul;
   const th = 'style="text-align:left;padding:4px;border-bottom:1px solid var(--bdr);white-space:nowrap;"', thr = th.replace('left','right');
@@ -5647,6 +5665,7 @@ function arusKasItemToggle_(d, ki){
 function bukaArusKasHari_(d){
   const x = arusKasSeri_().find(s => s.d === d); if(!x) return;
   CF_REOPEN_ = () => bukaArusKasHari_(d);
+  CF_SUMBER_ = '<b>PermintaanBahan</b> (belanja & pengeluaran) · <b>NotaFoto</b> (nota hutang & Waktu Lunas) · Kas Bank & Tunai = isian di aplikasi (disimpan di server, bukan tab sheet)';
   tampilCfModal_('💵 Arus kas — ' + fd(d), []);
   const td = 'padding:4px;border-bottom:1px solid var(--bdr);', tdr = td + 'text-align:right;white-space:nowrap;';
   const kat = Object.keys(x.kat).sort((a,b) => x.kat[b] - x.kat[a]);
@@ -5777,6 +5796,7 @@ function bukaNotaHutang_(){
   const per = {}; n.forEach(x => { const k = x.supplier || '—'; (per[k] = per[k] || {nama:k, total:0, n:0}); per[k].total += x.total; per[k].n++; });
   const sup = Object.values(per).sort((a,b)=>b.total-a.total); CF_NOTA_SUP_ = sup;
   const tot = sup.reduce((t,x)=>t+x.total,0), r = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
+  CF_SUMBER_ = '<b>NotaFoto</b> (status Hutang)';
   tampilCfModal_('🏭 Hutang supplier', []);
   if(!sup.length){ document.getElementById('cf-modal-body').innerHTML = '<div class="empty"><div class="eico">✅</div><p>Tidak ada nota berstatus Hutang.</p></div>'; return; }
   const warna = i => GRAFIK_COLORS[i % GRAFIK_COLORS.length];
@@ -5797,6 +5817,7 @@ function bukaNotaSupplier_(i){
   const sp = CF_NOTA_SUP_[i]; if(!sp) return;
   const n = cfNotaSemua_().filter(x => (x.supplier||'—') === sp.nama && cfNotaAktif_(x)).sort((a,b)=>a.tgl<b.tgl?-1:1);
   CF_REOPEN_ = () => bukaNotaSupplier_(i);
+  CF_SUMBER_ = '<b>NotaFoto</b>';
   tampilCfModal_('🏭 ' + sp.nama + ' — nota Hutang (+ dilunasi hari ini)', []);
   const r = v => Math.round(v).toLocaleString('id-ID'), td = 'style="padding:4px;border-bottom:1px solid var(--bdr);"', tdr = 'style="padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;"';
   document.getElementById('cf-modal-body').innerHTML = `<div style="margin-bottom:6px;"><a href="#" onclick="bukaNotaHutang_();return false;" style="font-size:12px;color:var(--blu);">← Kembali ke diagram</a></div><div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:left;">Status</th><th style="text-align:right;">Total</th></tr>
@@ -5853,6 +5874,7 @@ function bukaHutPiutHari_(d, isiKas){
     .sort((a,b)=>a.tgl<b.tgl?-1:1);
   const pt = (isT ? (CF_HT_.tagihan||[]) : j.orders.filter(o => o.tgl < d && o.sisa > 0)).slice().sort((a,b)=>a.tgl<b.tgl?-1:1);
   CF_REOPEN_ = () => bukaHutPiutHari_(d, isiKas);
+  CF_SUMBER_ = '<b>NotaFoto</b> (hutang supplier) · <b>Orders</b> (piutang) · Kas = isian di aplikasi (bukan tab sheet)';
   tampilCfModal_('📊 Hutang supplier & piutang — ' + fd(d) + (isT ? ' (hari ini)' : ''), pt, null, d);
   const r = v => Math.round(v).toLocaleString('id-ID'), td = 'style="padding:4px;border-bottom:1px solid var(--bdr);"', tdr = 'style="padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;"';
   const per = {}; nota.forEach(n => { const k = n.supplier || '—'; (per[k] = per[k] || {nama:k, hutang:0, total:0, rows:[]}); per[k].total += n.total; if(n.status==='Hutang') per[k].hutang += n.total; per[k].rows.push(n); });
@@ -5905,6 +5927,7 @@ function bukaLabaPerkiraan_(){
 }
 function bukaGajiTerutang_(){
   const g = CF_HT_.gaji; if(!g) return;
+  CF_SUMBER_ = '<b>Orders</b> (omset) · <b>PermintaanBahan</b> (kategori Gaji & tagihan snack Syafaza)';
   tampilCfModal_('👥 Gaji karyawan terutang — ' + formatBulanLabel_(g.bulan), []);
   document.getElementById('cf-modal-body').innerHTML = `<table style="width:100%;font-size:12px;border-collapse:collapse;">
     <tr><td style="padding:5px 2px;">Omset terlaksana bulan ini</td><td style="text-align:right;">${cfRp_(g.omset)}</td></tr>
