@@ -421,7 +421,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   </div>
 
   <div class="gf-sec" data-gf="gf_piutang">
-    <div class="stitle" style="margin-top:20px;">💵 Arus Kas: Saldo Kas vs Pengeluaran (3 Hari) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik batang = rincian hari itu</span></div>
+    <div class="stitle" style="margin-top:20px;">💵 Arus Kas: Saldo Kas vs Pengeluaran (3 Hari Terakhir) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik batang = rincian hari itu</span></div>
     <div id="cf-aruskas"></div>
   </div>
 
@@ -5326,8 +5326,8 @@ function renderArusKas_(){
   const el = document.getElementById('cf-aruskas'); if(!el || !CF_DATA_) return;
   if(!CF_DATA_.arusKeluar){ el.innerHTML = '<div class="empty"><div class="eico">💵</div><p>Data arus kas belum ada — klik ↻ untuk memuat ulang.</p></div>'; return; }
   if(CF_DATA_.arusKeluar.error){ el.innerHTML = `<div class="empty"><div class="eico">⚠️</div><p>Gagal menghitung pengeluaran: ${String(CF_DATA_.arusKeluar.error).replace(/</g,'&lt;')}</p></div>`; return; }
-  // 3 hari: kemarin lusa, kemarin, hari ini. Batang 1 = saldo kas (bank + tunai) per 23:59; batang 2 = semua pengeluaran hari itu.
-  const seri = arusKasSeri_().slice(-3); if(!seri.length){ el.innerHTML = '<div class="empty"><div class="eico">💵</div><p>Belum ada data.</p></div>'; return; }
+  // 3 hari TERAKHIR SEBELUM HARI INI (mis. hari ini 16 → 13, 14, 15). Batang 1 = saldo kas (bank + tunai) per 23:59; batang 2 = semua pengeluaran hari itu.
+  const seri = arusKasSeri_().filter(x => x.d < CF_DATA_.today).slice(-3); if(!seri.length){ el.innerHTML = '<div class="empty"><div class="eico">💵</div><p>Belum ada data.</p></div>'; return; }
   const W_KAS = '#0097A7', W_BELANJA = '#C0392B', W_HUTANG = '#E08A00';
   const maxV = Math.max(1e6, ...seri.map(x => Math.max(x.kas || 0, x.keluar)));
   const NICE = [1,2,5,10,20,25,50,100,200,250,500,1000];
@@ -5337,7 +5337,7 @@ function renderArusKas_(){
   const jt = v => (v/1e6).toLocaleString('id-ID',{maximumFractionDigits:1});
   let svg = `<text x="${leftM-6}" y="11" font-size="9" font-weight="700" fill="#5C4A35" text-anchor="end">Rp juta</text>`;
   for(let g=0; g<=numGrid; g++){ const yy = y(g*step); svg += `<line x1="${leftM}" y1="${yy}" x2="${W-6}" y2="${yy}" stroke="#EDE3D8"/><text x="${leftM-6}" y="${yy+3}" font-size="9" fill="#9C8672" text-anchor="end">${jt(g*step)}</text>`; }
-  const today = CF_DATA_.today, label = d => d === today ? 'Hari ini' : (seri.length === 3 && d === seri[1].d ? 'Kemarin' : 'Kemarin lusa');
+  const today = CF_DATA_.today, label = d => d === seri[seri.length - 1].d ? 'Kemarin' : new Date(d + 'T12:00:00').toLocaleDateString('id-ID', {weekday:'long'});
   seri.forEach((x, i) => {
     const gx = leftM + 12 + i*gW, klik = `style="cursor:pointer;" onclick="bukaArusKasHari_('${x.d}')"`;
     svg += `<rect x="${gx-4}" y="20" width="${bW*2+12}" height="${barMaxH}" fill="transparent" ${klik}><title>${x.d} · klik = rincian</title></rect>`;
@@ -5354,11 +5354,11 @@ function renderArusKas_(){
       svg += `<rect x="${gx + bW + 4}" y="${yy}" width="${bW}" height="${hg}" fill="${c}" rx="2" ${klik}><title>${x.d} · ${n} ${cfRp_(v)} (total pengeluaran ${cfRp_(x.keluar)})</title></rect>`;
     });
     svg += `<text x="${gx + bW*1.5 + 4}" y="${20 + barMaxH - acc - 3}" font-size="9" font-weight="700" fill="${W_BELANJA}" text-anchor="middle">${jt(x.keluar)}</text>`;
-    svg += `<text x="${gx + bW + 2}" y="${barMaxH + 34}" font-size="10" fill="${x.d === today ? '#E8600A' : '#5C4A35'}" font-weight="700" text-anchor="middle">${label(x.d)}</text>`;
+    svg += `<text x="${gx + bW + 2}" y="${barMaxH + 34}" font-size="10" fill="${i === seri.length - 1 ? '#E8600A' : '#5C4A35'}" font-weight="700" text-anchor="middle">${label(x.d)}</text>`;
     svg += `<text x="${gx + bW + 2}" y="${barMaxH + 47}" font-size="9" fill="#9C8672" text-anchor="middle">${x.d.slice(8,10)}/${x.d.slice(5,7)}</text>`;
   });
   // BALANCING KEMARIN: saldo kemarin lusa 23:59 − pengeluaran kemarin vs saldo kemarin 23:59 → selisih = uang masuk kemarin
-  const kmr = seri.length >= 2 ? seri[seri.length - 2] : null;
+  const kmr = seri.length ? seri[seri.length - 1] : null; // kemarin = batang terakhir
   let bal = '';
   if(kmr){
     const tdl = 'padding:4px 6px;border-bottom:1px solid var(--bdr);', tdr = tdl + 'text-align:right;white-space:nowrap;';
@@ -5367,7 +5367,7 @@ function renderArusKas_(){
     bal = `<div style="margin-top:10px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:10px 12px;">
       <div style="font-weight:700;font-size:12px;margin-bottom:6px;">⚖️ Balancing kemarin — ${fd(kmr.d)}</div>
       <table style="width:100%;font-size:12px;border-collapse:collapse;">
-        <tr><td style="${tdl}">Saldo kas awal (${kmr.d === seri[0].d ? 'hari sebelumnya' : fd(seri[0].d)}, 23:59)</td><td style="${tdr}">${kmr.kasKemarin !== null ? cfRp_(kmr.kasKemarin) : '<span style="color:var(--inks);">belum diisi</span>'}</td></tr>
+        <tr><td style="${tdl}">Saldo kas awal (${seri.length >= 2 ? fd(seri[seri.length - 2].d) : 'hari sebelumnya'}, 23:59)</td><td style="${tdr}">${kmr.kasKemarin !== null ? cfRp_(kmr.kasKemarin) : '<span style="color:var(--inks);">belum diisi</span>'}</td></tr>
         <tr><td style="${tdl}">− Pengeluaran kemarin (tunai & transfer)</td><td style="${tdr};color:${W_BELANJA};">${cfRp_(kmr.keluar)}</td></tr>
         <tr><td style="${tdl}">= Saldo seharusnya tanpa pemasukan</td><td style="${tdr}">${ok ? rp(seharusnya) : '—'}</td></tr>
         <tr><td style="${tdl}">Saldo kas aktual (kemarin, 23:59)</td><td style="${tdr};color:${W_KAS};font-weight:700;">${kmr.kas !== null ? cfRp_(kmr.kas) : '<span style="color:var(--inks);">belum diisi</span>'}</td></tr>
