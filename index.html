@@ -1764,7 +1764,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-reset-antar';
+const FE_BUILD_ = '2026-12-16-laba-gaji';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4835,7 +4835,7 @@ function renderGrafikSisa_(){
 
 
 // Grafik Laba Kotor per bulan = Omset − Fixcost (tab fixcost, nilai tetap tiap bulan) − Variable cost.
-// Variable = bahan baku (BPP) + gaji 20% omset + Sales Cost/Expenses/Pajak/Peralatan. BBM masuk fixcost (tidak dihitung lagi sbg variable).
+// Variable = bahan baku (BPP) + gaji 20% × (omset − tagihan snack Bu Anti/Syafaza) + Sales Cost/Expenses/Pajak/Peralatan. BBM masuk fixcost (tidak dihitung lagi sbg variable).
 // Bulan berjalan: omset s.d. hari ini & bahan baku yang sudah dieksekusi.
 let GF_LABA_ROWS_ = [];
 const BPP_ASUMSI_ = 0.70; // asumsi BPP (bahan baku) = 70% × omset utk bulan yang akan datang
@@ -4853,9 +4853,10 @@ function hitungLabaRows_(){
     const masaDepan = b > bulanIni; // bulan yg akan datang: belum ada belanja → BPP diasumsikan 70% × omset
     const bpp = masaDepan ? omset * BPP_ASUMSI_ : Object.keys(per).filter(k=>!NON_BPP_.includes(k)).reduce((t,k)=>t+(Number(per[k])||0),0);
     const lain = ['Sales Cost','Expenses','Pajak','Peralatan'].map(k=>({k, v:Number(per[k])||0}));
-    const gaji = omset * GAJI_PCT_;
+    const snack = Number((GF_BELI_.snackSyafazaBln || {})[b]) || 0; // tagihan snack Bu Anti (Syafaza) bulan itu
+    const gaji = Math.max(0, omset - snack) * GAJI_PCT_;
     const variable = bpp + gaji + lain.reduce((t,x)=>t+x.v,0);
-    return {b, berjalan:!!berjalan, masaDepan, omset, bpp, gaji, lain, variable, fix: fix.total, laba: omset - variable - fix.total};
+    return {b, berjalan:!!berjalan, masaDepan, omset, bpp, snack, gaji, lain, variable, fix: fix.total, laba: omset - variable - fix.total};
   });
 }
 function renderGrafikLaba_(){
@@ -4886,7 +4887,7 @@ function renderGrafikLaba_(){
     bars += `<text x="${x+barW/2}" y="${barMaxH+38}" font-size="10" fill="#5C4A35" text-anchor="middle">${formatBulanLabel_(r.b)}</text>`;
   });
   el.innerHTML = `<div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:12px;box-shadow:var(--sh);"><svg width="${totalW}" height="${chartH}" viewBox="0 0 ${totalW} ${chartH}">${grid}${bars}</svg></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Laba kotor = Omset − Fixcost (tab fixcost: ${cfRp_(fix.total)}/bulan, termasuk BBM) − Variable cost (bahan baku, gaji ${Math.round(GAJI_PCT_*100)}% omset, Sales Cost, Expenses, Pajak, Peralatan). Bulan berjalan = omset s.d. hari ini − semua pengeluaran tercatat s.d. hari ini (tunai maupun hutang) − gaji 20% × omset s.d. hari ini. Bulan yang akan datang: bahan baku diasumsikan ${Math.round(BPP_ASUMSI_*100)}% × omset (belum ada belanja). Klik batang utk rincian.</div>`;
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Laba kotor = Omset − Fixcost (tab fixcost: ${cfRp_(fix.total)}/bulan, termasuk BBM) − Variable cost (bahan baku, gaji ${Math.round(GAJI_PCT_*100)}% × (omset − tagihan snack Bu Anti/Syafaza), Sales Cost, Expenses, Pajak, Peralatan). Bulan berjalan = omset s.d. hari ini − semua pengeluaran tercatat s.d. hari ini (tunai maupun hutang) − gaji 20% × omset s.d. hari ini. Bulan yang akan datang: bahan baku diasumsikan ${Math.round(BPP_ASUMSI_*100)}% × omset (belum ada belanja). Klik batang utk rincian.</div>`;
 }
 // Laba kotor bulan berjalan > 0: daftar hutang supplier (nota berstatus Hutang) + centang otomatis yang tercukupi laba (terlama dulu)
 let LH_ = {rows:[], laba:0, i:-1};
@@ -4931,7 +4932,7 @@ function bukaLabaBulan_(i){
     ${bar('Omset' + (P.berjalan ? ' terlaksana s.d. hari ini' : ''), cfRp_(P.omset))}
     <tr><td colspan="2" style="padding:6px 2px 2px;font-size:11px;font-weight:700;color:var(--inks);">Variable cost</td></tr>
     ${bar('&nbsp;&nbsp;Bahan baku (BPP)' + (P.berjalan ? ' — semua pengeluaran tunai &amp; hutang s.d. hari ini' : '') + (P.masaDepan ? ' — asumsi ' + Math.round(BPP_ASUMSI_*100) + '% × omset' : ''), '− ' + cfRp_(P.bpp))}
-    ${bar('&nbsp;&nbsp;Gaji ' + Math.round(GAJI_PCT_*100) + '% omset', '− ' + cfRp_(P.gaji))}
+    ${bar('&nbsp;&nbsp;Gaji ' + Math.round(GAJI_PCT_*100) + '% × (omset − snack Bu Anti ' + cfRp_(P.snack || 0) + ')', '− ' + cfRp_(P.gaji))}
     ${P.lain.filter(x=>x.v>0).map(x=>bar('&nbsp;&nbsp;'+x.k, '− ' + cfRp_(x.v))).join('')}
     ${bar('Total variable cost', '− ' + cfRp_(P.variable), true)}
     <tr><td colspan="2" style="padding:6px 2px 2px;font-size:11px;font-weight:700;color:var(--inks);">Fixcost bulanan (tab fixcost)</td></tr>
