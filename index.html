@@ -1770,7 +1770,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-16-porsi-sub';
+const FE_BUILD_ = '2026-12-16-porsi-avg';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4903,7 +4903,16 @@ function renderHargaPorsi_(){
   const SEG = [['Lauk Utama','#2a78d6'],['Tambahan','#eb6834'],['Nasi','#1baf7a'],['Sayur','#eda100'],['Buah','#e87ba4'],['Bumbu','#008300'],['Air Mineral','#6250d6'],['Sambal & Kerupuk','#e34948']]
     .map(([nama, w]) => ({ nama, w, isi: nama === 'Sambal & Kerupuk' ? [S('Sambal'), S('Kerupuk')] : [S(nama)] }));
   const nilai = (g, i) => g.isi.reduce((t, s) => t + (s.titik[i].rp || 0), 0);
-  const tot = D.total.titik.map(t => t.rp || 0), maxV = Math.max(1000, ...tot);
+  const tot = D.total.titik.map(t => t.rp || 0);
+  // GARIS: harga jual rata-rata per porsi = omset (prasmanan + nasi kotak + tumpeng) ÷ qty-nya, per bulan (data grafik Sales)
+  const JUAL_PRODUK_RE = /prasmanan|nasi kotak|nasi box|tumpeng/i;
+  const avg = D.bulan.map(b => {
+    if(!GF_JUAL_ || !GF_JUAL_.data || !GF_JUAL_.qty) return null;
+    const ks = Object.keys(GF_JUAL_.data[b] || {}).filter(k => JUAL_PRODUK_RE.test(k));
+    const om = ks.reduce((t, k) => t + (Number(GF_JUAL_.data[b][k]) || 0), 0), q = ks.reduce((t, k) => t + (Number((GF_JUAL_.qty[b] || {})[k]) || 0), 0);
+    return q > 0 ? { v: om / q, om, q } : null;
+  });
+  const maxV = Math.max(1000, ...tot, ...avg.map(a => a ? a.v : 0));
   const NICE = [500,1000,2000,2500,5000,10000,20000,25000,50000];
   const step = NICE.find(n => n * 5 >= maxV) || 50000, numGrid = Math.ceil(maxV / step), top = step * numGrid;
   const barMaxH = 190, leftM = 42, n = D.bulan.length, gW = Math.min(64, Math.floor((370 - leftM) / n)), bW = Math.round(gW * 0.62);
@@ -4926,15 +4935,29 @@ function renderHargaPorsi_(){
     if(tot[i] > 0) svg += `<text x="${gx + bW/2}" y="${y(tot[i]) - 4}" font-size="9.5" font-weight="700" fill="#1A1208" text-anchor="middle">${rb(tot[i])}</text>`;
     svg += `<text x="${gx + bW/2}" y="${barMaxH + 31}" font-size="10" font-weight="${ber ? 700 : 400}" fill="${ber ? '#E8600A' : '#5C4A35'}" text-anchor="middle">${formatBulanLabel_(b).slice(0,3)}${ber ? '*' : ''}</text>`;
   });
+  // garis harga jual rata-rata (sumbu yang sama: Rp per porsi)
+  const titikX = i => leftM + i * gW + gW / 2, adaAvg = avg.some(a => a);
+  if(adaAvg){
+    let d = ''; avg.forEach((a, i) => { if(!a) return; d += (d ? ' L' : 'M') + titikX(i) + ',' + y(a.v); });
+    svg += `<path d="${d}" fill="none" stroke="#1A1208" stroke-width="2" stroke-linejoin="round"/>`;
+    const iTerakhir = avg.map(a => !!a).lastIndexOf(true);
+    avg.forEach((a, i) => { if(!a) return;
+      const tip = `${formatBulanLabel_(D.bulan[i])} · harga jual rata-rata ${rp(a.v)}/porsi (omset prasmanan + nasi kotak + tumpeng ${rp(a.om)} ÷ ${Math.round(a.q).toLocaleString('id-ID')} porsi)`;
+      svg += `<circle cx="${titikX(i)}" cy="${y(a.v)}" r="4" fill="#1A1208" stroke="#fff" stroke-width="2"><title>${tip}</title></circle><circle cx="${titikX(i)}" cy="${y(a.v)}" r="12" fill="transparent"><title>${tip}</title></circle>`;
+      if(i === iTerakhir) svg += `<text x="${titikX(i)}" y="${y(a.v) - 9}" font-size="9.5" font-weight="700" fill="#1A1208" text-anchor="middle">${rb(a.v)}</text>`;
+    });
+  }
   // angka utama: total Rp/porsi bulan terakhir yang ada + perubahan dari bulan sebelumnya
   const tt = D.total.titik, iA = tt.map(t => t.rp !== null).lastIndexOf(true), iB = iA > 0 ? tt.slice(0, iA).map(t => t.rp !== null).lastIndexOf(true) : -1;
   const pct = iA >= 0 && iB >= 0 && tt[iB].rp ? (tt[iA].rp - tt[iB].rp) / tt[iB].rp * 100 : null;
   const head = iA < 0 ? '' : `<div style="display:flex;align-items:baseline;gap:8px;margin-bottom:6px;"><span style="font-size:11px;color:var(--inks);">Total bahan per porsi ${formatBulanLabel_(tt[iA].b)}${tt[iA].berjalan ? '*' : ''}</span>
       <span style="font-size:17px;font-weight:700;color:var(--ink);">${rp(tt[iA].rp)}</span>
       ${pct === null ? '' : `<span style="font-size:11px;font-weight:700;color:${pct > 0.5 ? '#C0392B' : pct < -0.5 ? '#1B7A4A' : 'var(--inks)'};">${pct > 0.5 ? '▲' : pct < -0.5 ? '▼' : '='} ${Math.abs(pct).toLocaleString('id-ID',{maximumFractionDigits:1})}%</span>`}</div>`;
-  const legenda = `<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;color:var(--inkm);margin-bottom:6px;">${SEG.slice().reverse().map(g => `<span style="white-space:nowrap;"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${g.w};margin-right:3px;vertical-align:-1px;"></span>${g.nama}</span>`).join('')}</div>`;
-  el.innerHTML = head + legenda + `<div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:10px;box-shadow:var(--sh);"><svg width="100%" style="display:block;max-width:${W}px;margin:0 auto;" viewBox="0 0 ${W} ${H}">${svg}</svg></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Rp/porsi tiap komponen = belanja kategori bulan itu (sudah dibeli) ÷ jumlah porsi order yang memuat komponen itu (Bumbu ÷ porsi nasi; Nasi = kategori Karbo). Tinggi batang = total bahan per porsi. * = bulan berjalan (belanja s.d. hari ini ÷ porsi order s.d. besok). Sentuh/tahan segmen = rincian; klik batang = tabel semua komponen.</div>`;
+  const iAv = avg.map(a => !!a).lastIndexOf(true);
+  const headJual = iAv < 0 ? '' : `<div style="font-size:11px;color:var(--inks);margin:-2px 0 6px;">Harga jual rata-rata ${formatBulanLabel_(D.bulan[iAv])}: <b style="color:var(--ink);">${rp(avg[iAv].v)}</b>/porsi${iA >= 0 && tt[iA].rp ? ` · bahan ${Math.round(tt[iA].rp / avg[iAv].v * 100)}% dari harga jual` : ''}</div>`;
+  const legenda = `<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;color:var(--inkm);margin-bottom:6px;">${adaAvg ? '<span style="white-space:nowrap;"><span style="display:inline-block;width:14px;height:2px;background:#1A1208;margin-right:3px;vertical-align:3px;"></span>Harga jual rata-rata</span>' : ''}${SEG.slice().reverse().map(g => `<span style="white-space:nowrap;"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${g.w};margin-right:3px;vertical-align:-1px;"></span>${g.nama}</span>`).join('')}</div>`;
+  el.innerHTML = head + headJual + legenda + `<div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:10px;box-shadow:var(--sh);"><svg width="100%" style="display:block;max-width:${W}px;margin:0 auto;" viewBox="0 0 ${W} ${H}">${svg}</svg></div>
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Rp/porsi tiap komponen = belanja kategori bulan itu (sudah dibeli) ÷ jumlah porsi order yang memuat komponen itu (Bumbu ÷ porsi nasi; Nasi = kategori Karbo). Tinggi batang = total bahan per porsi. Garis = harga jual rata-rata per porsi = omset (prasmanan + nasi kotak + tumpeng) ÷ qty-nya. * = bulan berjalan (belanja s.d. hari ini ÷ porsi order s.d. besok). Sentuh/tahan segmen = rincian; klik batang = tabel semua komponen.</div>`;
   renderHargaPorsiKomp_(D);
 }
 // ── Kartu per komponen (di bawah grafik bertumpuk): Lauk Utama dipisah ayam/ikan/daging/dendeng/telur,
