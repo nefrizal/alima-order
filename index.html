@@ -1776,7 +1776,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-17-keb-minstok';
+const FE_BUILD_ = '2026-12-17-dendeng-min5';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -5138,7 +5138,7 @@ function bukaBelanjaPorsi_(idx, b){
 const KEB_GRAM_ = { ayam: 100, rendang: 50, ladahitam: 40, dendeng: 40, ikanfillet: 55, ikan: 145, udang: 70, sotong: 70 };
 // [nama, jenis, satuan]: ayam dihitung per EKOR (1 ekor = 8 porsi), lainnya kg (porsi × gram)
 // [nama, jenis, satuan, minimum stok (null = belum ditentukan)]
-const KEB_BARIS_ = [['Ayam', ['ayam'], 'ekor', 25], ['Daging', ['rendang'], 'kg', 10], ['Dendeng', ['dendeng','ladahitam'], 'kg', null], ['Ikan fillet', ['ikanfillet'], 'kg', 12], ['Ikan', ['ikan'], 'kg', 0], ['Udang', ['udang'], 'kg', 0], ['Sotong', ['sotong'], 'kg', 0]];
+const KEB_BARIS_ = [['Ayam', ['ayam'], 'ekor', 25], ['Daging', ['rendang'], 'kg', 10], ['Dendeng', ['dendeng','ladahitam'], 'kg', 5], ['Ikan fillet', ['ikanfillet'], 'kg', 12], ['Ikan', ['ikan'], 'kg', 0], ['Udang', ['udang'], 'kg', 0], ['Sotong', ['sotong'], 'kg', 0]];
 const KEB_PORSI_EKOR_ = 8;
 // jumlah dlm satuan baris: ekor = porsi ÷ 8; kg = Σ porsi × gram ÷ 1000
 function kebJumlah_(porsiPerJenis, ks, sat){ return sat === 'ekor' ? ks.reduce((t, k) => t + (porsiPerJenis[k] || 0), 0) / KEB_PORSI_EKOR_ : ks.reduce((t, k) => t + (porsiPerJenis[k] || 0) * KEB_GRAM_[k], 0) / 1000; }
