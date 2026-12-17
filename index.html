@@ -1776,7 +1776,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-17-keb-total';
+const FE_BUILD_ = '2026-12-17-keb-minstok';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -5134,10 +5134,11 @@ function bukaBelanjaPorsi_(idx, b){
   }).catch(e => { body.innerHTML = kembali + '<div style="font-size:12px;color:#C0392B;">Gagal memuat: ' + esc(e.message) + '</div>'; });
 }
 // ══ KEBUTUHAN LAUK UTAMA 15 HARI KE DEPAN: porsi per jenis (server, sheet Orders) × gram per porsi ══
-// Daging = rendang 50 g + sapi lada hitam 40 g per porsi.
+// Daging = rendang 50 g; Dendeng = dendeng 40 g + (daging) sapi lada hitam 40 g per porsi.
 const KEB_GRAM_ = { ayam: 100, rendang: 50, ladahitam: 40, dendeng: 40, ikanfillet: 55, ikan: 145, udang: 70, sotong: 70 };
 // [nama, jenis, satuan]: ayam dihitung per EKOR (1 ekor = 8 porsi), lainnya kg (porsi × gram)
-const KEB_BARIS_ = [['Ayam', ['ayam'], 'ekor'], ['Daging', ['rendang','ladahitam'], 'kg'], ['Dendeng', ['dendeng'], 'kg'], ['Ikan fillet', ['ikanfillet'], 'kg'], ['Ikan', ['ikan'], 'kg'], ['Udang', ['udang'], 'kg'], ['Sotong', ['sotong'], 'kg']];
+// [nama, jenis, satuan, minimum stok (null = belum ditentukan)]
+const KEB_BARIS_ = [['Ayam', ['ayam'], 'ekor', 25], ['Daging', ['rendang'], 'kg', 10], ['Dendeng', ['dendeng','ladahitam'], 'kg', null], ['Ikan fillet', ['ikanfillet'], 'kg', 12], ['Ikan', ['ikan'], 'kg', 0], ['Udang', ['udang'], 'kg', 0], ['Sotong', ['sotong'], 'kg', 0]];
 const KEB_PORSI_EKOR_ = 8;
 // jumlah dlm satuan baris: ekor = porsi ÷ 8; kg = Σ porsi × gram ÷ 1000
 function kebJumlah_(porsiPerJenis, ks, sat){ return sat === 'ekor' ? ks.reduce((t, k) => t + (porsiPerJenis[k] || 0), 0) / KEB_PORSI_EKOR_ : ks.reduce((t, k) => t + (porsiPerJenis[k] || 0) * KEB_GRAM_[k], 0) / 1000; }
@@ -5166,18 +5167,18 @@ function renderKebLauk_(){
   const th = 'padding:5px 6px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;font-weight:700;color:var(--inkm);';
   const st = 'position:sticky;left:0;background:var(--card);z-index:1;';
   const td = 'padding:5px 6px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;';
-  const baris = KEB_BARIS_.map(([nama, ks, sat], bi) => {
+  const baris = KEB_BARIS_.map(([nama, ks, sat, minStok], bi) => {
     const nilai = hari.map(d => kebJumlah_(J.data[d] || {}, ks, sat)), tot = nilai.reduce((t, v) => t + v, 0);
-    return `<tr><td style="${td}${st}text-align:left;font-weight:700;">${nama}</td><td style="${td}text-align:left;color:var(--inks);">${sat}</td><td style="${td}font-weight:700;background:var(--orl);">${kg(tot) || '0,0'}</td>${nilai.map((v, i) => {
+    return `<tr><td style="${td}${st}text-align:left;font-weight:700;">${nama}</td><td style="${td}text-align:left;color:var(--inks);">${sat}</td><td style="${td}font-weight:700;background:var(--orl);">${kg(tot) || '0,0'}</td><td style="${td}">${minStok === null ? '—' : minStok.toLocaleString('id-ID')}</td>${nilai.map((v, i) => {
       const rinci = ks.map(k => { const p = (J.data[hari[i]] || {})[k] || 0; return p ? `${KEB_NAMA_[k]} ${p.toLocaleString('id-ID')} porsi` + (sat === 'ekor' ? ` ÷ ${KEB_PORSI_EKOR_} porsi/ekor` : ` × ${KEB_GRAM_[k]} g`) : ''; }).filter(Boolean).join(' + ');
       return `<td style="${td}${v ? 'cursor:pointer;' : ''}" ${v ? `onclick="bukaKebLauk_('${hari[i]}', ${bi})" title="${rinci}"` : ''}>${kg(v)}</td>`; }).join('')}</tr>`;
   }).join('');
   const lain = (J.lain || []).slice(0, 12);
   el.innerHTML = `<div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);box-shadow:var(--sh);">
     <table style="border-collapse:collapse;font-size:11.5px;min-width:100%;">
-      <tr><th style="${th}${st}text-align:left;">Lauk Utama</th><th style="${th}text-align:left;">Satuan</th><th style="${th}background:var(--orl);">Total</th>${hari.map(d => `<th style="${th}${d === hari[0] ? 'color:#E8600A;' : ''}">${lbl(d)}</th>`).join('')}</tr>
+      <tr><th style="${th}${st}text-align:left;">Lauk Utama</th><th style="${th}text-align:left;">Satuan</th><th style="${th}background:var(--orl);">Total</th><th style="${th}">Min. stok</th>${hari.map(d => `<th style="${th}${d === hari[0] ? 'color:#E8600A;' : ''}">${lbl(d)}</th>`).join('')}</tr>
       ${baris}</table></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;line-height:1.5;">Porsi order (tanggal kirim, bukan Batal): ayam dalam ekor = porsi ÷ 8 (1 ekor = 8 porsi); lainnya dalam kg = porsi × gram per porsi: daging = rendang 50 g + sapi lada hitam 40 g · dendeng 40 g · ikan fillet 55 g · ikan 145 g · udang 70 g · sotong/cumi 70 g. Jenis dibaca dari kolom lauk utama; 1 order berisi 2 lauk dihitung di keduanya. Klik angka = daftar order. Geser tabel ke kanan untuk tanggal berikutnya.</div>
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;line-height:1.5;">Porsi order (tanggal kirim, bukan Batal): ayam dalam ekor = porsi ÷ 8 (1 ekor = 8 porsi); lainnya dalam kg = porsi × gram per porsi: daging = rendang 50 g · dendeng = dendeng 40 g + (daging) sapi lada hitam 40 g · ikan fillet 55 g · ikan 145 g · udang 70 g · sotong/cumi 70 g. Jenis dibaca dari kolom lauk utama; 1 order berisi 2 lauk dihitung di keduanya. Klik angka = daftar order. Geser tabel ke kanan untuk tanggal berikutnya.</div>
     ${lain.length ? `<div style="font-size:10px;color:var(--inks);margin-top:4px;">⚠️ Tidak dihitung (jenis/gram belum ditentukan): ${lain.map(x => `${String(x.nama).replace(/</g,'&lt;')} (${x.porsi.toLocaleString('id-ID')} porsi)`).join(' · ')}${(J.lain || []).length > 12 ? ' · …' : ''}</div>` : ''}
     <div class="sumber-data" style="font-size:10px;color:var(--inks);margin-top:4px;">📄 Sumber data (tab Google Sheet): <b>Orders</b> (kolom Tanggal kirim, Qty, lauk utama)</div>`;
   sumberLink_(el.querySelector('.sumber-data'));
