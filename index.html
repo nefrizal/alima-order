@@ -436,6 +436,22 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-laba-chart"><div class="empty"><div class="eico">💰</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
   </div>
 
+  <div class="gf-sec" data-gf="gf_porsi">
+  <div class="stitle" style="margin-top:20px;">🍽️ Harga per Porsi per Komponen (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
+  <div id="gf-porsi-chart"><div class="empty"><div class="eico">🍽️</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
+  <div id="gf-porsi-komp"></div>
+  </div>
+
+  <div class="gf-sec" data-gf="gf_keblauk">
+  <div class="stitle" style="margin-top:20px;">🍗 Kebutuhan Lauk Utama 15 Hari ke Depan <button class="gf-rf" title="Refresh tabel ini" onclick="muatKebLauk_(true, this)">↻</button></div>
+  <div id="gf-keblauk"><div class="empty"><div class="eico">🍗</div><p>Memuat…</p></div></div>
+  </div>
+
+  <div class="gf-sec" data-gf="gf_piutang">
+    <div class="stitle" style="margin-top:20px;">🧾 Piutang: Umur &amp; Pelanggan <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button></div>
+    <div id="cf-piutang"></div>
+    </div>
+
   <div class="gf-sec" data-gf="gf_peng gf_peng_harian">
   <div class="stitle" style="margin-top:20px;">💸 Pengeluaran Bahan Baku: Bulanan (kiri) &amp; Harian 15 Hari Terakhir (kanan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
   <div id="gf-peng-updated" style="font-size:11px;color:var(--inks);text-align:center;margin-bottom:2px;"></div>
@@ -443,27 +459,6 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-peng-chart"><div class="empty"><div class="eico">💸</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
   <div id="gf-peng-harian-chart" style="display:none;"></div>
   </div>
-
-  <div class="gf-sec" data-gf="gf_porsi">
-  <div class="stitle" style="margin-top:20px;">🍽️ Harga per Porsi per Komponen (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
-  <div id="gf-porsi-chart"><div class="empty"><div class="eico">🍽️</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
-  <div id="gf-porsi-komp"></div>
-  </div>
-
-
-
-
-  <div class="gf-sec" data-gf="gf_piutang">
-    <div class="stitle" style="margin-top:20px;">🧾 Piutang: Umur &amp; Pelanggan <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button></div>
-    <div id="cf-piutang"></div>
-    </div>
-
-  <div class="gf-sec" data-gf="gf_keblauk">
-  <div class="stitle" style="margin-top:20px;">🍗 Kebutuhan Lauk Utama 15 Hari ke Depan <button class="gf-rf" title="Refresh tabel ini" onclick="muatKebLauk_(true, this)">↻</button></div>
-  <div id="gf-keblauk"><div class="empty"><div class="eico">🍗</div><p>Memuat…</p></div></div>
-  </div>
-
-
 
 </div>
 
@@ -1788,7 +1783,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-18-akses-monitor-analisis';
+const FE_BUILD_ = '2026-12-18-urut-monitor';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
