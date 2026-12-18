@@ -165,7 +165,8 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <button class="tbtn" id="tab-masak" onclick="goTab('masak',this)">🍳 Masak</button>
   <button class="tbtn hide" id="tab-akses" onclick="goTab('akses',this)">🔐 Akses Tab</button>
   <button class="tbtn hide" id="tab-stok" onclick="goTab('stok',this)">📦 Stok Opname</button>
-  <button class="tbtn" id="tab-grafik" onclick="goTab('grafik',this)">📊 Grafik</button>
+  <button class="tbtn" id="tab-grafik" onclick="goTab('grafik',this)">📊 Monitor</button>
+  <button class="tbtn" id="tab-analisis" onclick="goTab('analisis',this)">🔬 Analisis</button>
   <button class="tbtn" id="tab-absensi" onclick="goTab('absensi',this)">🕐 Absensi</button>
   <button class="tbtn" id="tab-laporan" onclick="goTab('laporan',this)">📋 Laporan Keluhan</button>
   <button class="tbtn hide" id="tab-keuangan" onclick="goTab('keuangan',this)">💰 Keuangan</button>
@@ -415,12 +416,12 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-chart" style="display:none;"></div>
   </div>
 
-  <div class="gf-sec" data-gf="gf_piutang">
+  <div class="gf-sec" data-gf="gf_hutang">
     <div class="stitle" style="margin-top:20px;">📊 Hutang, Piutang, Kas &amp; Perkiraan Laba Kotor <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash','beli'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik batang = rincian hutang supplier &amp; piutang</span></div>
     <div id="cf-hutang"></div>
   </div>
 
-  <div class="gf-sec" data-gf="gf_piutang">
+  <div class="gf-sec" data-gf="gf_aruskas">
     <div class="stitle" style="margin-top:20px;">💵 Arus Kas: Saldo Kas vs Pengeluaran (3 Hari Terakhir) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik batang = rincian hari itu</span></div>
     <div id="cf-aruskas"></div>
   </div>
@@ -443,46 +444,57 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-peng-harian-chart" style="display:none;"></div>
   </div>
 
-  <div class="gf-sec" data-gf="gf_peng">
+  <div class="gf-sec" data-gf="gf_porsi">
   <div class="stitle" style="margin-top:20px;">🍽️ Harga per Porsi per Komponen (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
   <div id="gf-porsi-chart"><div class="empty"><div class="eico">🍽️</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
   <div id="gf-porsi-komp"></div>
   </div>
 
 
-    <div class="gf-sec" data-gf="gf_posisi">
-  <div class="stitle" style="margin-top:20px;">🔁 Omset: Order Pertama vs Order Berulang (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik warna = daftar order</span></div>
-    <div id="cf-ulang"></div>
-  </div>
 
-    <div class="gf-sec" data-gf="gf_posisi">
-  <div class="stitle" style="margin-top:20px;">👥 Pelanggan: Jumlah Order per Bulan <button class="gf-rf" title="Refresh tabel ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· atas = paling sering order · klik nama = daftar order</span></div>
-    <div id="cf-pelanggan"></div>
-  </div>
 
   <div class="gf-sec" data-gf="gf_piutang">
     <div class="stitle" style="margin-top:20px;">🧾 Piutang: Umur &amp; Pelanggan <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button></div>
     <div id="cf-piutang"></div>
     </div>
 
-  <div class="gf-sec" data-gf="gf_lauk">
+  <div class="gf-sec" data-gf="gf_keblauk">
   <div class="stitle" style="margin-top:20px;">🍗 Kebutuhan Lauk Utama 15 Hari ke Depan <button class="gf-rf" title="Refresh tabel ini" onclick="muatKebLauk_(true, this)">↻</button></div>
   <div id="gf-keblauk"><div class="empty"><div class="eico">🍗</div><p>Memuat…</p></div></div>
   </div>
 
-  <div class="gf-sec" data-gf="gf_lauk">
+
+
+</div>
+
+<!-- ═══ ANALISIS (grafik analisis; data & hak akses sama dgn tab Monitor) ═══ -->
+<div class="panel" id="panel-analisis">
+  <div class="lbar">
+    <button class="bico" onclick="loadGrafikSemua_(true)" style="flex:1;">↻ Refresh Analisis</button>
+  </div>
+  <div class="gf-sec" data-gf="gf_laukpilih">
   <div class="stitle" style="margin-top:20px;">🍛 Lauk Utama Pilihan Pelanggan (Porsi per Bulan) <button class="gf-rf" title="Refresh tabel ini" onclick="refreshGf_(['lauk'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· atas = paling banyak dipesan &amp; rutin tiap bulan</span></div>
   <div id="gf-laukpilih-chart"><div class="empty"><div class="eico">🍛</div><p>Memuat…</p></div></div>
   </div>
 
-  <div class="gf-sec" data-gf="gf_lauk">
+  <div class="gf-sec" data-gf="gf_tambahpilih">
   <div class="stitle" style="margin-top:20px;">🥗 Menu Tambahan Pilihan Pelanggan (Porsi per Bulan) <button class="gf-rf" title="Refresh tabel ini" onclick="refreshGf_(['lauk'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· atas = paling banyak dipesan &amp; rutin tiap bulan</span></div>
   <div id="gf-tambahpilih-chart"><div class="empty"><div class="eico">🥗</div><p>Memuat…</p></div></div>
   </div>
 
-  <div class="gf-sec" data-gf="gf_lauk">
+  <div class="gf-sec" data-gf="gf_sayurpilih">
   <div class="stitle" style="margin-top:20px;">🥬 Sayur Pilihan Pelanggan (Porsi per Bulan) <button class="gf-rf" title="Refresh tabel ini" onclick="refreshGf_(['lauk'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· atas = paling banyak dipesan &amp; rutin tiap bulan</span></div>
   <div id="gf-sayurpilih-chart"><div class="empty"><div class="eico">🥬</div><p>Memuat…</p></div></div>
+  </div>
+
+  <div class="gf-sec" data-gf="gf_pelanggan">
+  <div class="stitle" style="margin-top:20px;">👥 Pelanggan: Jumlah Order per Bulan <button class="gf-rf" title="Refresh tabel ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· atas = paling sering order · klik nama = daftar order</span></div>
+    <div id="cf-pelanggan"></div>
+  </div>
+
+  <div class="gf-sec" data-gf="gf_ulang">
+  <div class="stitle" style="margin-top:20px;">🔁 Omset: Order Pertama vs Order Berulang (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik warna = daftar order</span></div>
+    <div id="cf-ulang"></div>
   </div>
 </div>
 
@@ -1776,7 +1788,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-18-keb-warna-stok';
+const FE_BUILD_ = '2026-12-18-akses-monitor-analisis';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -2027,9 +2039,19 @@ async function handleGoogleCredential(resp){
 // "masuk langsung pakai sesi tersimpan" (masukLangsungDenganSesiTersimpan_), tanpa duplikasi.
 // Matriks akses tab dari sheet "AksesTab" (dikirim backend lewat checkAuth → CURRENT_USER.aksesTab).
 // Dijalankan SETELAH logika role lama, lalu menimpa: tab yg tidak dicentang disembunyikan, yg dicentang tampil.
-const TAB_KUNCI_URUT_ = ['form','jadwal','masak','stok','grafik','absensi','laporan','keuangan','belanja','nota','akses'];
+const TAB_KUNCI_URUT_ = ['form','jadwal','masak','stok','grafik','analisis','absensi','laporan','keuangan','belanja','nota','akses'];
 let MATRIKS_INIT_FORM_ = false;
 // Urutan tab: khusus admin, Grafik paling kiri (lalu Order, Jadwal, dst). Role lain tetap urutan standar.
+// Tab Analisis selalu tepat di kanan tab Monitor (tab-grafik). Hak akses: baris "analisis: …" di AksesTab (tanpa matriks → ikut Monitor).
+// ATURAN: grafik/tab ditambah/dihapus → perbarui juga AKSES_DAFTAR_GRAFIK_ (gas/Aksestabbackend.js) & data-gf section-nya.
+function sinkronTabAnalisis_(){
+  const g = document.getElementById('tab-grafik'), a = document.getElementById('tab-analisis'); if(!g || !a) return;
+  const m = CURRENT_USER && Array.isArray(CURRENT_USER.aksesTab) ? CURRENT_USER.aksesTab : null;
+  a.classList.toggle('hide', m ? !m.includes('analisis') : g.classList.contains('hide'));
+  if(g.nextElementSibling !== a) g.parentNode.insertBefore(a, g.nextElementSibling);
+}
+(function(){ const pasang = () => { const g = document.getElementById('tab-grafik'); if(!g) return; sinkronTabAnalisis_(); new MutationObserver(sinkronTabAnalisis_).observe(g, { attributes: true, attributeFilter: ['class'] }); new MutationObserver(sinkronTabAnalisis_).observe(g.parentNode, { childList: true }); };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang(); })();
 function urutkanTabRole_(){
   const g = document.getElementById('tab-grafik'), box = g && g.parentNode; if(!g || !box) return;
   const admin = CURRENT_USER && CURRENT_USER.role === 'admin';
@@ -4103,12 +4125,12 @@ function gfBoleh_(k){
   return a.includes('grafik') && !a.some(x => x.indexOf('gf_') === 0);
 }
 function terapkanAksesGrafik_(){
-  document.querySelectorAll('#panel-grafik .gf-sec').forEach(el => { el.style.display = String(el.dataset.gf).split(' ').some(k => gfBoleh_(k)) ? '' : 'none'; });
+  document.querySelectorAll('#panel-grafik .gf-sec, #panel-analisis .gf-sec').forEach(el => { el.style.display = String(el.dataset.gf).split(' ').some(k => gfBoleh_(k)) ? '' : 'none'; });
   const sec = document.getElementById('cf-section');
-  if(sec) sec.style.display = (gfBoleh_('gf_posisi') || gfBoleh_('gf_piutang')) ? '' : 'none';
+  if(sec) sec.style.display = ['gf_posisi','gf_piutang','gf_hutang','gf_aruskas','gf_pelanggan','gf_ulang'].some(gfBoleh_) ? '' : 'none';
 }
 function bisaLihatCashflow_(){
-  if(CURRENT_USER && Array.isArray(CURRENT_USER.aksesTab)) return gfBoleh_('gf_posisi') || gfBoleh_('gf_piutang') || CURRENT_USER.aksesTab.includes('cashflow');
+  if(CURRENT_USER && Array.isArray(CURRENT_USER.aksesTab)) return ['gf_posisi','gf_piutang','gf_hutang','gf_aruskas','gf_pelanggan','gf_ulang'].some(gfBoleh_) || CURRENT_USER.aksesTab.includes('cashflow');
   return !!CURRENT_USER && ['admin','sales','finance'].includes(CURRENT_USER.role);
 }
 // ── Cache grafik di browser (tampilkan data terakhir langsung, perbarui di belakang) ──
@@ -4142,7 +4164,7 @@ function gfGeserKanan_(root){
   });
 }
 function gfPasangGeserKanan_(){
-  ['panel-grafik','gf-bpp-modal','cf-modal'].forEach(id => {
+  ['panel-grafik','panel-analisis','gf-bpp-modal','cf-modal'].forEach(id => {
     const el = document.getElementById(id); if(!el) return;
     new MutationObserver(() => gfGeserKanan_(el)).observe(el, { childList: true, subtree: true });
   });
@@ -4155,15 +4177,15 @@ let GF_OBS_ = null;
 function gfMuatGrup_(grup){
   if(GF_SUDAH_[grup]) return; GF_SUDAH_[grup] = true;
   const g = gfBoleh_, a = GF_AMBIL_;
-  if(grup === 'jual'){ if(g('gf_bulanan') || g('gf_bpp') || g('gf_nonbpp') || g('gf_sisa') || g('gf_laba') || g('gf_peng')) loadGrafik(false, a); }
+  if(grup === 'jual'){ if(g('gf_bulanan') || g('gf_laba') || g('gf_peng') || g('gf_porsi')) loadGrafik(false, a); }
   else if(grup === 'beli'){
     // rasio BPP/non-BPP/sisa butuh data penjualan & pembelian sekaligus
-    if(g('gf_bpp') || g('gf_nonbpp') || g('gf_sisa') || g('gf_laba') || g('gf_peng')) gfMuatGrup_('jual');
-    if(g('gf_peng') || g('gf_peng_harian') || g('gf_bpp') || g('gf_nonbpp') || g('gf_sisa') || g('gf_laba')) loadGrafikPengeluaran(false, a);
+    if(g('gf_laba') || g('gf_peng') || g('gf_porsi')) gfMuatGrup_('jual');
+    if(g('gf_peng') || g('gf_peng_harian') || g('gf_laba') || g('gf_porsi')) loadGrafikPengeluaran(false, a);
     if(g('gf_laba')) gfMuatGrup_('cash'); // popup hutang vs laba butuh data hutang supplier (cashflow)
   }
-  else if(grup === 'cash'){ if(g('gf_posisi') || g('gf_piutang') || g('gf_laba')) loadCashflow_(false, a); }
-  else if(grup === 'lauk'){ if(g('gf_lauk')) loadGrafikLauk(false, a); }
+  else if(grup === 'cash'){ if(['gf_posisi','gf_piutang','gf_laba','gf_hutang','gf_aruskas','gf_pelanggan','gf_ulang'].some(g)) loadCashflow_(false, a); }
+  else if(grup === 'lauk'){ if(['gf_keblauk','gf_laukpilih','gf_tambahpilih','gf_sayurpilih'].some(g)) loadGrafikLauk(false, a); }
 }
 // ambil=false (buka tab) → tampilkan cache saja; ambil=true (tombol "↻ Refresh Grafik") → ambil dari server
 function loadGrafikSemua_(ambil){
@@ -4175,10 +4197,11 @@ function loadGrafikSemua_(ambil){
   if(gfBoleh_('gf_harian')) loadGrafikHarian(GF_AMBIL_);
   // dua grafik teratas langsung; sisanya menunggu mendekati layar (rootMargin 400px)
   gfMuatGrup_('jual');
-  const peta = { gf_bpp:'beli', gf_nonbpp:'beli', gf_sisa:'beli', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_lauk:'lauk' };
-  const secs = Array.from(document.querySelectorAll('#panel-grafik .gf-sec')).filter(el => peta[el.dataset.gf] && gfBoleh_(el.dataset.gf));
-  if(!('IntersectionObserver' in window)){ secs.forEach(el => gfMuatGrup_(peta[el.dataset.gf])); return; }
-  GF_OBS_ = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ gfMuatGrup_(peta[e.target.dataset.gf]); GF_OBS_.unobserve(e.target); } }), { rootMargin: '400px 0px' });
+  const peta = { gf_harian:'jual', gf_bulanan:'jual', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_porsi:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_hutang:'cash', gf_saldo:'cash', gf_aruskas:'cash', gf_pelanggan:'cash', gf_ulang:'cash', gf_keblauk:'lauk', gf_laukpilih:'lauk', gf_tambahpilih:'lauk', gf_sayurpilih:'lauk' };
+  const grupSec = el => String(el.dataset.gf).split(' ').map(k => peta[k]).find(Boolean); // section boleh punya >1 kunci
+  const secs = Array.from(document.querySelectorAll('#panel-grafik .gf-sec, #panel-analisis .gf-sec')).filter(el => grupSec(el) && String(el.dataset.gf).split(' ').some(gfBoleh_));
+  if(!('IntersectionObserver' in window)){ secs.forEach(el => gfMuatGrup_(grupSec(el))); return; }
+  GF_OBS_ = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ gfMuatGrup_(grupSec(e.target)); GF_OBS_.unobserve(e.target); } }), { rootMargin: '400px 0px' });
   secs.forEach(el => GF_OBS_.observe(el));
 }
 
@@ -4633,7 +4656,7 @@ function renderPengBulanan_(){
   const bulanList = (j.bulanList||[]).filter(b=>Object.keys(dB[b]||{}).length);
   const kategoriList = (j.kategoriList||[]).filter(k=>!NON_BPP_.includes(k));
   let pct = null;
-  if(GF_JUAL_ && gfBoleh_('gf_bpp')){
+  if(GF_JUAL_ && gfBoleh_('gf_peng')){
     const tot = (jj,b)=> Object.values((jj.data||{})[b]||{}).reduce((s,v)=>s+(Number(v)||0),0);
     pct = {};
     bulanList.forEach(b => {
@@ -8663,7 +8686,7 @@ function goTab(id,btn){
   btn.classList.add('on');
   if(id==='jadwal'){ if(allOrders.length===0) loadOrders().then(renderJadwal); else renderJadwal(); }
   if(id==='masak'){ if(allOrders.length===0) loadOrders().then(renderJadwalMasak); else renderJadwalMasak(); }
-  if(id==='grafik'){ loadGrafikSemua_(); }
+  if(id==='grafik' || id==='analisis'){ loadGrafikSemua_(); }
   if(id==='absensi'){ initAbsensiTab(); if(CURRENT_USER && isFullAccessRole(CURRENT_USER.role)) loadStatusTim(); }
   if(id==='laporan'){ document.querySelectorAll('#panel-laporan .lap-kelola-only').forEach(e => e.style.display = bisaKelolaLaporan_() ? '' : 'none'); loadLaporanList(); }
   if(id==='nota'){ loadDaftarNota(); }
