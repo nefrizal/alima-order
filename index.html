@@ -436,15 +436,15 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-laba-chart"><div class="empty"><div class="eico">💰</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
   </div>
 
+  <div class="gf-sec" data-gf="gf_keblauk">
+  <div class="stitle" style="margin-top:20px;">🍗 Kebutuhan Lauk Utama 15 Hari ke Depan <button class="gf-rf" title="Refresh tabel ini" onclick="muatKebLauk_(true, this)">↻</button></div>
+  <div id="gf-keblauk"><div class="empty"><div class="eico">🍗</div><p>Memuat…</p></div></div>
+  </div>
+
   <div class="gf-sec" data-gf="gf_porsi">
   <div class="stitle" style="margin-top:20px;">🍽️ Harga per Porsi per Komponen (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
   <div id="gf-porsi-chart"><div class="empty"><div class="eico">🍽️</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
   <div id="gf-porsi-komp"></div>
-  </div>
-
-  <div class="gf-sec" data-gf="gf_keblauk">
-  <div class="stitle" style="margin-top:20px;">🍗 Kebutuhan Lauk Utama 15 Hari ke Depan <button class="gf-rf" title="Refresh tabel ini" onclick="muatKebLauk_(true, this)">↻</button></div>
-  <div id="gf-keblauk"><div class="empty"><div class="eico">🍗</div><p>Memuat…</p></div></div>
   </div>
 
   <div class="gf-sec" data-gf="gf_piutang">
@@ -1783,7 +1783,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-18-urut-monitor';
+const FE_BUILD_ = '2026-12-19-keblauk-ke6';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -5156,7 +5156,8 @@ function bukaBelanjaPorsi_(idx, b){
 const KEB_GRAM_ = { ayam: 100, rendang: 50, ladahitam: 40, dendeng: 40, ikanfillet: 55, ikan: 145, udang: 70, sotong: 70 };
 // [nama, jenis, satuan]: ayam dihitung per EKOR (1 ekor = 8 porsi), lainnya kg (porsi × gram)
 // [nama, jenis, satuan, minimum stok (null = belum ditentukan)]
-const KEB_BARIS_ = [['Ayam', ['ayam'], 'ekor', 25], ['Daging', ['rendang'], 'kg', 10], ['Dendeng', ['dendeng','ladahitam'], 'kg', 5], ['Ikan fillet', ['ikanfillet'], 'kg', 12], ['Ikan', ['ikan'], 'kg', 0], ['Udang', ['udang'], 'kg', 0], ['Sotong', ['sotong'], 'kg', 0]];
+// Dendeng lada hitam = daging utk menu (daging) sapi lada hitam
+const KEB_BARIS_ = [['Ayam', ['ayam'], 'ekor', 25], ['Daging', ['rendang'], 'kg', 10], ['Dendeng', ['dendeng'], 'kg', 5], ['Dendeng lada hitam', ['ladahitam'], 'kg', null], ['Ikan fillet', ['ikanfillet'], 'kg', 12], ['Ikan ekor', ['ikan'], 'kg', 0], ['Udang', ['udang'], 'kg', 0], ['Sotong', ['sotong'], 'kg', 0]];
 const KEB_PORSI_EKOR_ = 8;
 // jumlah dlm satuan baris: ekor = porsi ÷ 8; kg = Σ porsi × gram ÷ 1000
 function kebJumlah_(porsiPerJenis, ks, sat){ return sat === 'ekor' ? ks.reduce((t, k) => t + (porsiPerJenis[k] || 0), 0) / KEB_PORSI_EKOR_ : ks.reduce((t, k) => t + (porsiPerJenis[k] || 0) * KEB_GRAM_[k], 0) / 1000; }
@@ -5200,7 +5201,7 @@ function renderKebLauk_(){
     <table style="border-collapse:collapse;font-size:11.5px;min-width:100%;">
       <tr><th style="${th}${st}text-align:left;">Lauk Utama</th><th style="${th}text-align:left;">Satuan</th><th style="${th}background:var(--orl);">Total</th><th style="${th}">Min. stok</th><th style="${th}background:#FFF8E1;">Stok sekarang ✏️</th><th style="${th}background:#E8F5E9;">Perlu dibeli</th>${hari.map(d => `<th style="${th}${d === hari[0] ? 'color:#E8600A;' : ''}">${lbl(d)}</th>`).join('')}</tr>
       ${baris}</table></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;line-height:1.5;">Porsi order (tanggal kirim, bukan Batal): ayam dalam ekor = porsi ÷ 8 (1 ekor = 8 porsi); lainnya dalam kg = porsi × gram per porsi: daging = rendang 50 g · dendeng = dendeng 40 g + (daging) sapi lada hitam 40 g · ikan fillet 55 g · ikan 145 g · udang 70 g · sotong/cumi 70 g. Perlu dibeli = Total + Min. stok − Stok sekarang (minimal 0). Angka harian hitam = stok sekarang masih cukup (kumulatif dari hari ini), merah = tidak cukup. Stok sekarang diisi manual (klik selnya), disimpan di tab StokLauk. Jenis dibaca dari kolom lauk utama; 1 order berisi 2 lauk dihitung di keduanya. Klik angka = daftar order. Geser tabel ke kanan untuk tanggal berikutnya.</div>
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;line-height:1.5;">Porsi order (tanggal kirim, bukan Batal): ayam dalam ekor = porsi ÷ 8 (1 ekor = 8 porsi); lainnya dalam kg = porsi × gram per porsi: daging = rendang 50 g · dendeng 40 g · dendeng lada hitam = menu (daging) sapi lada hitam 40 g · ikan fillet 55 g · ikan ekor (ikan utuh, bukan fillet) 145 g · udang 70 g · sotong/cumi 70 g. Perlu dibeli = Total + Min. stok − Stok sekarang (minimal 0). Angka harian hitam = stok sekarang masih cukup (kumulatif dari hari ini), merah = tidak cukup. Stok sekarang diisi manual (klik selnya), disimpan di tab StokLauk. Jenis dibaca dari kolom lauk utama; 1 order berisi 2 lauk dihitung di keduanya. Klik angka = daftar order. Geser tabel ke kanan untuk tanggal berikutnya.</div>
     ${lain.length ? `<div style="font-size:10px;color:var(--inks);margin-top:4px;">⚠️ Tidak dihitung (jenis/gram belum ditentukan): ${lain.map(x => `${String(x.nama).replace(/</g,'&lt;')} (${x.porsi.toLocaleString('id-ID')} porsi)`).join(' · ')}${(J.lain || []).length > 12 ? ' · …' : ''}</div>` : ''}
     <div class="sumber-data" style="font-size:10px;color:var(--inks);margin-top:4px;">📄 Sumber data (tab Google Sheet): <b>Orders</b> (kolom Tanggal kirim, Qty, lauk utama) · <b>StokLauk</b> (stok sekarang)</div>`;
   sumberLink_(el.querySelector('.sumber-data'));
