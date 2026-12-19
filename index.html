@@ -1783,7 +1783,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-19-ikan-ekor-7porsi';
+const FE_BUILD_ = '2026-12-19-gram-porsi-standar';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -5153,20 +5153,21 @@ function bukaBelanjaPorsi_(idx, b){
 }
 // ══ KEBUTUHAN LAUK UTAMA 15 HARI KE DEPAN: porsi per jenis (server, sheet Orders) × gram per porsi ══
 // Daging = rendang 50 g; Dendeng = dendeng 40 g + (daging) sapi lada hitam 40 g per porsi.
-const KEB_GRAM_ = { ayam: 100, rendang: 50, ladahitam: 40, dendeng: 40, ikanfillet: 55, ikan: 1000 / 7, udang: 70, sotong: 70 };
+// gram mentah per porsi: dendeng 10 kg = 170 porsi; ikan ekor, udang & sotong per kg = 7 / 14 / 14 porsi
+const KEB_GRAM_ = { ayam: 100, rendang: 50, ladahitam: 40, dendeng: 10000 / 170, ikanfillet: 55, ikan: 1000 / 7, udang: 1000 / 14, sotong: 1000 / 14 };
 // [nama, jenis, satuan]: ayam dihitung per EKOR (1 ekor = 8 porsi), lainnya kg (porsi × gram)
 // [nama, jenis, satuan, minimum stok (null = belum ditentukan)]
 // Dendeng lada hitam = daging utk menu (daging) sapi lada hitam
 // [nama, jenis, satuan, min. stok, keterangan standar min. stok (tampil saat sel Min. stok disentuh)]
 const KEB_BARIS_ = [
-  ['Ayam', ['ayam'], 'ekor', 90, '60 ekor mentah + 30 ekor masak, setara 560 porsi'],
+  ['Ayam', ['ayam'], 'ekor', 90, '60 ekor mentah + 30 ekor masak (1 ekor = 8 porsi)'],
   ['Daging', ['rendang'], 'kg', 10, '10 kg setara 200 porsi'],
-  ['Dendeng', ['dendeng'], 'kg', 10, '10 kg (susut jadi 6 kg rebus) setara 170 porsi bersih'],
+  ['Dendeng', ['dendeng'], 'kg', 10, '10 kg = 170 porsi (susut jadi 6 kg rebus)'],
   ['Dendeng lada hitam', ['ladahitam'], 'kg', 10, '10 kg (waste 250 g lemak) setara 250 porsi'],
   ['Ikan fillet', ['ikanfillet'], 'kg', 10, '10 kg setara 180 porsi'],
   ['Ikan ekor', ['ikan'], 'kg', 0, '1 kg = 7 porsi'],
-  ['Udang', ['udang'], 'kg', 10, '10 kg setara 6,5 kg bersih × 25 porsi'],
-  ['Sotong', ['sotong'], 'kg', 10, '10 kg setara 6,5 kg bersih × 20 porsi']
+  ['Udang', ['udang'], 'kg', 10, '1 kg = 14 porsi (10 kg = 140 porsi)'],
+  ['Sotong', ['sotong'], 'kg', 10, '1 kg = 14 porsi (10 kg = 140 porsi)']
 ];
 const KEB_PORSI_EKOR_ = 8;
 // jumlah dlm satuan baris: ekor = porsi ÷ 8; kg = Σ porsi × gram ÷ 1000
@@ -5211,7 +5212,7 @@ function renderKebLauk_(){
     <table style="border-collapse:collapse;font-size:11.5px;min-width:100%;">
       <tr><th style="${th}${st}text-align:left;">Lauk Utama</th><th style="${th}text-align:left;">Satuan</th><th style="${th}background:var(--orl);">Total</th><th style="${th}">Min. stok</th><th style="${th}background:#FFF8E1;">Stok sekarang ✏️</th><th style="${th}background:#E8F5E9;">Perlu dibeli</th>${hari.map(d => `<th style="${th}${d === hari[0] ? 'color:#E8600A;' : ''}">${lbl(d)}</th>`).join('')}</tr>
       ${baris}</table></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;line-height:1.5;">Porsi order (tanggal kirim, bukan Batal): ayam dalam ekor = porsi ÷ 8 (1 ekor = 8 porsi); lainnya dalam kg = porsi × gram per porsi: daging = rendang 50 g · dendeng 40 g · dendeng lada hitam = menu (daging) sapi lada hitam 40 g · ikan fillet 55 g · ikan ekor (ikan utuh, bukan fillet) 1 kg = 7 porsi · udang 70 g · sotong/cumi 70 g. Perlu dibeli = Total + Min. stok − Stok sekarang (minimal 0). Angka harian hitam = stok sekarang masih cukup (kumulatif dari hari ini), merah = tidak cukup. Stok sekarang diisi manual (klik selnya), disimpan di tab StokLauk. Jenis dibaca dari kolom lauk utama; 1 order berisi 2 lauk dihitung di keduanya. Klik angka = daftar order. Geser tabel ke kanan untuk tanggal berikutnya.</div>
+    <div style="font-size:10px;color:var(--inks);margin-top:4px;line-height:1.5;">Porsi order (tanggal kirim, bukan Batal): ayam dalam ekor = porsi ÷ 8 (1 ekor = 8 porsi); lainnya dalam kg = porsi × gram per porsi: daging = rendang 50 g · dendeng 10 kg = 170 porsi (±58,8 g) · dendeng lada hitam = menu (daging) sapi lada hitam 40 g · ikan fillet 55 g · ikan ekor (ikan utuh, bukan fillet) 1 kg = 7 porsi · udang 1 kg = 14 porsi · sotong/cumi 1 kg = 14 porsi. Perlu dibeli = Total + Min. stok − Stok sekarang (minimal 0). Angka harian hitam = stok sekarang masih cukup (kumulatif dari hari ini), merah = tidak cukup. Stok sekarang diisi manual (klik selnya), disimpan di tab StokLauk. Jenis dibaca dari kolom lauk utama; 1 order berisi 2 lauk dihitung di keduanya. Klik angka = daftar order. Geser tabel ke kanan untuk tanggal berikutnya.</div>
     <div style="font-size:10px;color:var(--inks);margin-top:4px;line-height:1.5;"><b>Standar min. stok:</b> ${KEB_BARIS_.filter(x => x[4]).map(x => `${x[0]} ${x[3].toLocaleString('id-ID')} ${x[2]} (${x[4]})`).join(' · ')}</div>
     ${lain.length ? `<div style="font-size:10px;color:var(--inks);margin-top:4px;">⚠️ Tidak dihitung (jenis/gram belum ditentukan): ${lain.map(x => `${String(x.nama).replace(/</g,'&lt;')} (${x.porsi.toLocaleString('id-ID')} porsi)`).join(' · ')}${(J.lain || []).length > 12 ? ' · …' : ''}</div>` : ''}
     <div class="sumber-data" style="font-size:10px;color:var(--inks);margin-top:4px;">📄 Sumber data (tab Google Sheet): <b>Orders</b> (kolom Tanggal kirim, Qty, lauk utama) · <b>StokLauk</b> (stok sekarang)</div>`;
