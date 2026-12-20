@@ -4997,7 +4997,8 @@ function renderHargaPorsi_(){
         ? `<path d="M${gx},${yy + gapH} V${yy + 4} Q${gx},${yy} ${gx + 4},${yy} H${gx + bW - 4} Q${gx + bW},${yy} ${gx + bW},${yy + 4} V${yy + gapH} Z" fill="${x.g.w}" style="cursor:pointer;" onclick="bukaHargaPorsi_(0)"><title>${tip}</title></path>`
         : `<rect x="${gx}" y="${yy}" width="${bW}" height="${gapH}" fill="${x.g.w}" style="cursor:pointer;" onclick="bukaHargaPorsi_(0)"><title>${tip}</title></rect>`;
     });
-    if(tot[i] > 0) LBL.push({ i, y: y(tot[i]) - 4, t: rb(tot[i]), fill: '#1A1208', fs: 9.5 });
+    // angka total bahan per porsi: di dasar batang, tepat di atas & sejajar sumbu X
+    if(tot[i] > 0) svg += `<text x="${gx + bW/2}" y="${18 + barMaxH - 5}" font-size="9.5" font-weight="700" fill="#1A1208" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round"><title>Total bahan per porsi ${rp(tot[i])}</title>${rb(tot[i])}</text>`;
     svg += `<text x="${gx + bW/2}" y="${barMaxH + 31}" font-size="10" font-weight="${ber ? 700 : 400}" fill="${ber ? '#E8600A' : '#5C4A35'}" text-anchor="middle">${formatBulanLabel_(b).slice(0,3)}${ber ? '*' : ''}</text>`;
   });
   // garis harga jual rata-rata (sumbu yang sama: Rp per porsi)
@@ -5008,8 +5009,7 @@ function renderHargaPorsi_(){
     avg.forEach((a, i) => { if(!a) return;
       const tip = `${formatBulanLabel_(D.bulan[i])} · harga jual rata-rata ${rp(a.v)}/porsi (omset prasmanan + nasi kotak + tumpeng ${rp(a.om)} ÷ ${Math.round(a.q).toLocaleString('id-ID')} porsi)`;
       svg += `<circle cx="${titikX(i)}" cy="${y(a.v)}" r="4" fill="#1A1208" stroke="#fff" stroke-width="2"><title>${tip}</title></circle><circle cx="${titikX(i)}" cy="${y(a.v)}" r="12" fill="transparent"><title>${tip}</title></circle>`;
-      // angka harga jual rata-rata tiap bulan: di bagian bawah batang, tepat di atas & sejajar sumbu X
-      svg += `<text x="${titikX(i)}" y="${18 + barMaxH - 5}" font-size="9.5" font-weight="700" fill="#1A1208" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round"><title>${tip}</title>${rb(a.v)}</text>`;
+      LBL.push({ i, y: y(a.v) - 9, t: rb(a.v), fill: '#1A1208', fs: 9.5 }); // angka harga jual rata-rata tiap bulan, di atas titik garis
     });
   }
   // garis rasio bahan % (putus-putus, penanda kotak, sumbu kanan)
