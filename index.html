@@ -5005,11 +5005,11 @@ function renderHargaPorsi_(){
   if(adaAvg){
     let d = ''; avg.forEach((a, i) => { if(!a) return; d += (d ? ' L' : 'M') + titikX(i) + ',' + y(a.v); });
     svg += `<path d="${d}" fill="none" stroke="#1A1208" stroke-width="2" stroke-linejoin="round"/>`;
-    const iTerakhir = avg.map(a => !!a).lastIndexOf(true);
     avg.forEach((a, i) => { if(!a) return;
       const tip = `${formatBulanLabel_(D.bulan[i])} · harga jual rata-rata ${rp(a.v)}/porsi (omset prasmanan + nasi kotak + tumpeng ${rp(a.om)} ÷ ${Math.round(a.q).toLocaleString('id-ID')} porsi)`;
       svg += `<circle cx="${titikX(i)}" cy="${y(a.v)}" r="4" fill="#1A1208" stroke="#fff" stroke-width="2"><title>${tip}</title></circle><circle cx="${titikX(i)}" cy="${y(a.v)}" r="12" fill="transparent"><title>${tip}</title></circle>`;
-      if(i === iTerakhir) LBL.push({ i, y: y(a.v) - 9, t: rb(a.v), fill: '#1A1208', fs: 9.5 });
+      // angka harga jual rata-rata tiap bulan: di bagian bawah batang, tepat di atas & sejajar sumbu X
+      svg += `<text x="${titikX(i)}" y="${18 + barMaxH - 5}" font-size="9.5" font-weight="700" fill="#1A1208" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round"><title>${tip}</title>${rb(a.v)}</text>`;
     });
   }
   // garis rasio bahan % (putus-putus, penanda kotak, sumbu kanan)
