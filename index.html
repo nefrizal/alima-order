@@ -5053,20 +5053,23 @@ function renderHargaPorsi_(){
 // ── Kartu per komponen (di bawah grafik bertumpuk): Lauk Utama dipisah ayam/ikan/daging/dendeng/telur,
 // Bumbu dipisah santan/minyak goreng/bumbu lain (semua bumbu ÷ porsi nasi). Belanja dipilah dari Nama Bahan (backend: subLaukBahan_/subBumbuBahan_).
 const PORSI_SUB_ = [
-  { grup: 'Lauk Utama', item: [['Ayam','lauk:ayam','lauk:ayam'],['Ikan','lauk:ikan','lauk:ikan'],['Udang','lauk:udang','lauk:udang'],['Sotong / cumi','lauk:sotong','lauk:sotong'],['Daging','lauk:daging','lauk:daging'],['Dendeng','lauk:dendeng','lauk:dendeng'],['Telur','lauk:telur','lauk:telur'],['Lauk utama lain','lauk:lain',null]] },
-  { grup: 'Sambal (÷ porsi sambal)', item: [['Cabe merah','sambal:cabemerah','sambal'],['Cabe hijau','sambal:cabehijau','sambal'],['Tomat','sambal:tomat','sambal'],['Sambal lain','sambal:lain','sambal']] },
+  // urutan & nama = tabel Kebutuhan Lauk Utama 15 Hari (KEB_BARIS_), + Telur & lauk lain
+  { grup: 'Lauk Utama', item: [['Ayam','lauk:ayam','lauk:ayam'],['Daging','lauk:daging','lauk:daging'],['Dendeng','lauk:dendeng','lauk:dendeng'],['Dendeng lada hitam','lauk:ladahitam','lauk:ladahitam'],['Total daging',['lauk:daging','lauk:dendeng','lauk:ladahitam'],['lauk:daging','lauk:dendeng','lauk:ladahitam'],1],['Ikan fillet','lauk:ikanfillet','lauk:ikanfillet'],['Ikan ekor','lauk:ikan','lauk:ikan'],['Udang','lauk:udang','lauk:udang'],['Sotong','lauk:sotong','lauk:sotong'],['Telur','lauk:telur','lauk:telur'],['Lauk utama lain','lauk:lain',null]] },
+  { grup: 'Sambal (÷ porsi sambal)', item: [['Total sambal',['sambal:cabemerah','sambal:cabehijau','sambal:tomat'],'sambal',1],['Cabe merah','sambal:cabemerah','sambal'],['Cabe hijau','sambal:cabehijau','sambal'],['Tomat','sambal:tomat','sambal'],['Sambal lain','sambal:lain','sambal']] },
   { grup: 'Bumbu (÷ porsi nasi)', item: [['Santan','bumbu:santan','nasi'],['Minyak goreng','bumbu:minyak','nasi'],['Bumbu lain','bumbu:lain','nasi']] }
 ];
 function hargaPorsiKomp_(D){
   const P = GF_BELI_.porsiKomponen, sub = GF_BELI_.subBelanja || {}, subSd = GF_BELI_.subBelanjaSd || {};
   const kel = [];
   PORSI_SUB_.forEach(g => {
-    const item = g.item.map(([nama, kb, kp]) => ({ nama, kat: nama, sub: kb, kol: kp ? kp.replace('lauk:', 'lauk utama: ') : '—', titik: D.bulan.map(b => {
-      const berjalan = b === D.bulanIni, bl = Number(((berjalan ? subSd : sub)[b] || {})[kb]) || 0;
+    // [nama, kunci belanja, kunci porsi, gabungan?] — kunci bisa array (kartu gabungan: Σ belanja ÷ Σ porsi)
+    const arr = x => Array.isArray(x) ? x : [x], kolNm = k => k ? k.replace('lauk:', '').replace('ladahitam', 'lada hitam').replace('ikanfillet', 'ikan fillet') : '—';
+    const item = g.item.map(([nama, kb, kp, gab]) => ({ nama, kat: nama, sub: arr(kb).join(','), gab: !!gab, kol: kp ? arr(kp).map(kolNm).join(' + ') : '—', titik: D.bulan.map(b => {
+      const berjalan = b === D.bulanIni, sb = (berjalan ? subSd : sub)[b] || {}, bl = arr(kb).reduce((t, k) => t + (Number(sb[k]) || 0), 0);
       // "Lauk utama lain" (tahu, tempe, dll): dibagi semua porsi lauk utama
-      const q = Number((P[b] || {})[kp || 'lauk utama']) || 0;
+      const q = arr(kp || 'lauk utama').reduce((t, k) => t + (Number((P[b] || {})[k]) || 0), 0);
       return { b, berjalan, belanja: bl, porsi: q, rp: q > 0 && bl > 0 ? bl / q : null };
-    }) })).filter(s => s.titik.some(t => t.belanja > 0));
+    }) })).filter(s => s.titik.some(t => t.belanja > 0) || (g.grup === 'Lauk Utama' && s.titik.some(t => t.porsi > 0)));
     if(item.length) kel.push({ grup: g.grup, item });
   });
   const lain = D.seri.filter(s => !['Lauk Utama','Bumbu','Sambal'].includes(s.nama));
@@ -5144,7 +5147,7 @@ function renderHargaPorsiKomp_(D){
       : (adminTg ? `<span onclick="event.stopPropagation();ubahTargetPorsi_(${idx})" title="Isi target Rp/porsi" style="margin-left:auto;font-size:10px;color:var(--inks);white-space:nowrap;cursor:pointer;text-decoration:underline dotted;">🎯 target</span>` : '');
     const pAkhir = akhir ? pctBl(akhir, iAkhir) : null;
     const pTeks = pAkhir === null ? '' : `<span title="Belanja ${s.nama} ${formatBulanLabel_(akhir.b)} ${rp(akhir.belanja)} = ${fPct(pAkhir)} dari total belanja semua komponen ${rp(totBl[iAkhir])}" style="flex:none;font-size:10px;font-weight:700;color:#2a78d6;background:#EAF2FC;border-radius:6px;padding:0 5px;">${fPct(pAkhir)} belanja</span>`;
-    return `<div onclick="bukaHargaPorsiKomp_(${idx})" style="cursor:pointer;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:7px 9px;min-width:0;">
+    return `<div onclick="bukaHargaPorsiKomp_(${idx})" style="cursor:pointer;background:var(--card);border:${s.gab ? '1.5px solid ' + PORSI_WARNA_ : '1px solid var(--bdr)'};border-radius:10px;padding:7px 9px;min-width:0;">
       <div style="display:flex;align-items:center;gap:4px;"><span style="flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--inkm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.nama}</span>${pTeks}</div>
       <div style="display:flex;align-items:baseline;gap:6px;margin:1px 0 3px;"><span style="font-size:14px;font-weight:700;color:var(--ink);">${akhir ? rp(akhir.rp) : '—'}</span>
         ${pct !== null ? `<span style="font-size:10px;font-weight:700;color:${naik ? '#C0392B' : turun ? '#1B7A4A' : 'var(--inks)'};">${naik ? '▲' : turun ? '▼' : '='} ${Math.abs(pct).toLocaleString('id-ID',{maximumFractionDigits:1})}%</span>` : ''}${tgTeks}</div>
@@ -5180,8 +5183,13 @@ function bukaBelanjaPorsi_(idx, b){
   tampilCfModal_(judul, []);
   const body = document.getElementById('cf-modal-body'), kembali = `<button type="button" onclick="bukaHargaPorsiKomp_(${idx})" style="border:1px solid var(--bdr);background:var(--card);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer;margin-bottom:8px;">← kembali</button>`;
   body.innerHTML = kembali + '<div style="font-size:12px;color:var(--inks);">⏳ Memuat rincian belanja…</div>';
-  const q = { action: 'getBelanjaPorsiRinci', bulan: b }; if(s.sub) q.sub = s.sub; else q.kat = s.kat;
-  gasFetch(APP.GAS_URL + '?' + new URLSearchParams(q).toString() + '&t=' + Date.now()).then(j => {
+  // kartu gabungan (sub = "a,b,c"): ambil tiap sub lalu digabung
+  const ambil = q => gasFetch(APP.GAS_URL + '?' + new URLSearchParams(Object.assign({ action: 'getBelanjaPorsiRinci', bulan: b }, q)).toString() + '&t=' + Date.now());
+  (s.sub ? Promise.all(s.sub.split(',').map(x => ambil({ sub: x }))).then(js => {
+    const gagal = js.find(j => !j || !j.success); if(gagal) return gagal;
+    const rows = [].concat(...js.map(j => j.rows)).sort((a, c) => a.tgl < c.tgl ? -1 : a.tgl > c.tgl ? 1 : c.jumlah - a.jumlah);
+    return { success: true, rows, total: js.reduce((t, j) => t + (j.total || 0), 0) };
+  }) : ambil({ kat: s.kat })).then(j => {
     if(!j || !j.success) throw new Error((j && j.message) || 'gagal');
     const td = 'padding:4px 3px;border-bottom:1px solid var(--bdr);vertical-align:top;', tr = td + 'text-align:right;white-space:nowrap;';
     body.innerHTML = kembali + (j.rows.length ? `<table style="width:100%;font-size:11px;border-collapse:collapse;">
