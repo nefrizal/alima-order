@@ -5171,22 +5171,27 @@ function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
   const data = PORSI_PERINGKAT_.map(nama => {
     const idx = daftar.findIndex(s => s.nama === nama), t = idx >= 0 ? daftar[idx].titik[i] : null;
     const bl = t ? t.belanja || 0 : 0;
-    return { nama, idx, bl, rpp: t ? t.rp : null, pct: bl / totBl[i] * 100 };
+    const tg = idx >= 0 ? TARGET_PORSI_[targetPorsiKunci_(daftar[idx])] : null;
+    return { nama, idx, bl, rpp: t ? t.rp : null, tg: tg > 0 ? tg : null, pct: bl / totBl[i] * 100 };
   }).sort((x, y) => y.pct - x.pct);
   const n = data.length, W = 360, step = W / n, bw = Math.max(8, step - 4), H = 120, top = 14, maks = Math.max(1, ...data.map(d => d.pct));
   const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  // Rp/porsi dalam RIBU (mis. 8,5 = Rp 8.500) agar muat di atas/bawah batang yang sempit
+  const rb = v => (v / 1000).toLocaleString('id-ID', { maximumFractionDigits: v < 10000 ? 1 : 0 });
   let svg = `<line x1="0" y1="${top + H}" x2="${W}" y2="${top + H}" stroke="#EDE3D8"/>`;
   data.forEach((d, k) => {
     const x = k * step + (step - bw) / 2, cx = x + bw / 2, hh = d.pct > 0 ? Math.max(2, d.pct / maks * H) : 0, y = top + H - hh;
-    const tip = esc(`${d.nama} · ${formatBulanLabel_(b)} (s.d. hari ini) · belanja ${rp(d.bl)} = ${fPct(d.pct)} dari total belanja komponen ${rp(totBl[i])}${d.rpp !== null ? ' · ' + rp(d.rpp) + '/porsi' : ''}`);
+    const tip = esc(`${d.nama} · ${formatBulanLabel_(b)} (s.d. hari ini) · belanja ${rp(d.bl)} = ${fPct(d.pct)} dari total belanja komponen ${rp(totBl[i])}${d.rpp !== null ? ' · aktual ' + rp(d.rpp) + '/porsi' : ''}${d.tg ? ' · target ' + rp(d.tg) + '/porsi' : ''}`);
     const klik = d.idx >= 0 ? ` style="cursor:pointer;" onclick="bukaHargaPorsiKomp_(${d.idx})"` : '';
     svg += `<g${klik}><title>${tip}</title><rect x="${k * step}" y="0" width="${step}" height="${top + H}" fill="transparent"/>`;
     if(hh > 0) svg += `<path d="M${x},${top + H} V${y + Math.min(4, hh)} Q${x},${y} ${x + Math.min(4, bw / 2)},${y} H${x + bw - Math.min(4, bw / 2)} Q${x + bw},${y} ${x + bw},${y + Math.min(4, hh)} V${top + H} Z" fill="${PORSI_WARNA_}"/>`;
-    svg += `<text x="${cx}" y="${y - 3}" font-size="7.5" font-weight="700" fill="#1A1208" text-anchor="middle">${d.pct > 0 ? fPct(d.pct).replace('%', '') : '0'}</text>`;
-    svg += `<text transform="translate(${cx + 3},${top + H + 6}) rotate(-55)" font-size="8.5" fill="#5C4A3A" text-anchor="end">${esc(d.nama)}</text></g>`;
+    const lewat = d.tg && d.rpp !== null && d.rpp > d.tg;
+    if(d.rpp !== null) svg += `<text x="${cx}" y="${y - 3}" font-size="7" font-weight="700" fill="${lewat ? '#C0392B' : '#1A1208'}" text-anchor="middle">${rb(d.rpp)}</text>`;
+    if(d.tg) svg += `<text x="${cx}" y="${top + H + 9}" font-size="7" font-weight="700" fill="#1B7A4A" text-anchor="middle">${rb(d.tg)}</text>`;
+    svg += `<text transform="translate(${cx + 2.5},${top + H + 14}) rotate(-90)" font-size="8.5" fill="#5C4A3A" text-anchor="end">${esc(d.nama)} · ${d.pct > 0 ? fPct(d.pct) : '0%'}</text></g>`;
   });
-  return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · angka di atas batang = % · urut terbesar → terkecil</span></div>
-    <svg width="100%" viewBox="-4 0 ${W + 8} ${top + H + 60}" style="display:block;margin-top:4px;">${svg}</svg>
+  return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · tinggi batang = % belanja (urut terbesar → terkecil) · angka di atas batang = Rp/porsi aktual, di bawah batang (hijau) = target, dalam ribu Rp (8,5 = Rp 8.500; merah = di atas target)</span></div>
+    <svg width="100%" viewBox="-4 0 ${W + 8} ${top + H + 112}" style="display:block;margin-top:4px;">${svg}</svg>
     <div style="font-size:10px;color:var(--inks);">% = belanja komponen ÷ total belanja semua komponen bulan ini (${rp(totBl[i])}; termasuk sambal lain yang tidak ditampilkan di sini). Sentuh batang = rincian; klik = tabel komponen.</div>`;
 }
 // Total belanja semua komponen per bulan (Σ belanja 10 komponen utama; sub-komponen sudah termasuk di dalamnya)
