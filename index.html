@@ -6160,41 +6160,64 @@ async function cfSegarkanNota_(){
     cfSetNotaLokal_();
   }catch(e){ console.warn(e); }
 }
-// ── Hutang → Lunas WAJIB lampirkan bukti transfer: pilih foto/screenshot → diubah ke PNG di HP → diunggah ke Drive ──
+// ── Hutang → Lunas WAJIB lampirkan bukti transfer: PNG / JPG / PDF, maks 100 KB → diunggah ke Drive ──
+// Foto/gambar > 100 KB (atau format gambar lain) dikompres otomatis jadi JPG ≤ 100 KB di HP; PDF > 100 KB ditolak.
 // resolve: { link } bila berhasil, null bila dibatalkan. Error dilempar.
+const BUKTI_TF_MAKS_ = 100 * 1024;
 function pilihBuktiTransfer_(){
   return new Promise(res => {
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf,.png,.jpg,.jpeg'; inp.style.display = 'none';
     inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); res(f || null); };
     inp.addEventListener('cancel', () => { inp.remove(); res(null); }); // batal memilih file
     document.body.appendChild(inp); inp.click();
   });
 }
-function gambarKePng_(file, maks){
-  maks = maks || 1600;
+const fileKeBase64_ = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(new Error('file tidak terbaca')); r.readAsDataURL(blob); });
+// gambar → JPG ≤ maks byte (perkecil ukuran & kualitas bertahap)
+function kompresJpg_(file, maks){
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file), img = new Image();
-    img.onload = () => {
-      const k = Math.min(1, maks / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
-      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); res(c.toDataURL('image/png'));
+    img.onload = async () => {
+      URL.revokeObjectURL(url);
+      const c = document.createElement('canvas'), g = c.getContext('2d');
+      for(const sisi of [1600, 1280, 1024, 800, 640, 480]){
+        const k = Math.min(1, sisi / Math.max(img.naturalWidth, img.naturalHeight));
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        for(const q of [0.8, 0.65, 0.5, 0.4]){
+          const b = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+          if(b && b.size <= maks) return res(b);
+        }
+      }
+      rej(new Error('gambar tidak bisa diperkecil sampai 100 KB'));
     };
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('file bukan gambar yang bisa dibaca')); };
     img.src = url;
   });
 }
+// → { b64, mime } siap unggah (png / jpg / pdf, ≤ 100 KB)
+async function siapkanBuktiTf_(f){
+  const nm = f.name || '', tp = f.type || '', kb = v => Math.ceil(v / 1024).toLocaleString('id-ID') + ' KB';
+  if(tp === 'application/pdf' || /\.pdf$/i.test(nm)){
+    if(f.size > BUKTI_TF_MAKS_) throw new Error('PDF ' + kb(f.size) + ' melebihi batas 100 KB. Perkecil PDF-nya, atau lampirkan screenshot (JPG/PNG — otomatis diperkecil).');
+    return { b64: await fileKeBase64_(f), mime: 'application/pdf' };
+  }
+  const png = tp === 'image/png' || /\.png$/i.test(nm), jpg = tp === 'image/jpeg' || /\.jpe?g$/i.test(nm);
+  if(!png && !jpg && !/^image\//.test(tp)) throw new Error('format harus PNG, JPG atau PDF');
+  if((png || jpg) && f.size <= BUKTI_TF_MAKS_) return { b64: await fileKeBase64_(f), mime: png ? 'image/png' : 'image/jpeg' };
+  showOvl('Memperkecil gambar ≤ 100 KB…');
+  return { b64: await fileKeBase64_(await kompresJpg_(f, BUKTI_TF_MAKS_)), mime: 'image/jpeg' };
+}
 async function lunasiNotaBukti_(nomor, info){
-  if(!confirm('Nota ' + nomor + (info ? ' (' + info + ')' : '') + ' baru bisa LUNAS bila bukti transfer pembayaran dilampirkan.\n\nPilih foto / screenshot bukti transfer sekarang?')) return null;
+  if(!confirm('Nota ' + nomor + (info ? ' (' + info + ')' : '') + ' baru bisa LUNAS bila bukti transfer pembayaran dilampirkan.\n\nPilih file bukti transfer sekarang? (PNG / JPG / PDF, maks 100 KB)')) return null;
   const f = await pilihBuktiTransfer_(); if(!f) return null;
-  if(!/^image\//.test(f.type || '') && !/\.(png|jpe?g|webp|heic|gif|bmp)$/i.test(f.name || '')) throw new Error('lampiran harus gambar (foto / screenshot)');
-  showOvl('Menyiapkan bukti transfer (PNG)…');
+  showOvl('Menyiapkan bukti transfer…');
   try{
-    const png = await gambarKePng_(f);
+    const bk = await siapkanBuktiTf_(f);
     showOvl('Mengunggah bukti transfer…');
     if(typeof pastikanTokenSegar_ === 'function') await pastikanTokenSegar_();
     const r = await fetch(APP.GAS_URL, { method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({ action:'lunasNotaBukti', id_token: ID_TOKEN, nomor: String(nomor), image_base64: png.split(',')[1] }) });
+      body: JSON.stringify({ action:'lunasNotaBukti', id_token: ID_TOKEN, nomor: String(nomor), file_base64: bk.b64, mime: bk.mime }) });
     const text = await r.text();
     if(text.trim().startsWith('<')) throw new Error('server mengembalikan HTML');
     const j = JSON.parse(text); if(!j.success) throw new Error(j.message || 'ditolak server');
