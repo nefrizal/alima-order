@@ -5073,8 +5073,42 @@ function hargaPorsiKomp_(D){
   kel.push({ grup: 'Komponen lain', item: lain });
   return kel;
 }
+// ── TARGET Rp/porsi per komponen (garis putus-putus hijau di tiap kartu). Disimpan di server (TARGET_PORSI_); ubah = admin ──
+let TARGET_PORSI_ = (() => { try { return JSON.parse(localStorage.getItem('alima_target_porsi') || '{}') || {}; } catch(e) { return {}; } })();
+let TARGET_PORSI_MUAT_ = false, PORSI_KOMP_D_ = null;
+const targetPorsiKunci_ = s => s.sub || ('kat:' + s.nama);
+function muatTargetPorsi_(){
+  if(TARGET_PORSI_MUAT_) return; TARGET_PORSI_MUAT_ = true;
+  gasFetch(APP.GAS_URL + '?action=getTargetPorsi&t=' + Date.now()).then(j => {
+    if(!j || !j.success) return;
+    const baru = JSON.stringify(j.target || {});
+    if(baru === JSON.stringify(TARGET_PORSI_)) return;
+    TARGET_PORSI_ = j.target || {}; try { localStorage.setItem('alima_target_porsi', baru); } catch(e) {}
+    if(PORSI_KOMP_D_) renderHargaPorsiKomp_(PORSI_KOMP_D_);
+  }).catch(() => { TARGET_PORSI_MUAT_ = false; });
+}
+async function ubahTargetPorsi_(idx){
+  const s = HARGA_PORSI_KOMP_[idx]; if(!s) return;
+  if(!(CURRENT_USER && CURRENT_USER.role === 'admin')){ toast('Target hanya bisa diubah admin.', 'err'); return; }
+  const k = targetPorsiKunci_(s), lama = TARGET_PORSI_[k];
+  const v = prompt('🎯 Target Rp/porsi — ' + s.nama + '\n(kosongkan untuk menghapus target)', lama != null ? String(lama) : '');
+  if(v === null) return;
+  const nilai = v.trim().replace(/[^0-9.,]/g, '');
+  if(v.trim() && !nilai){ toast('Isi angka rupiah, mis. 1500.', 'err'); return; }
+  showOvl('Menyimpan target…');
+  try{
+    const j = await gasFetch(APP.GAS_URL + '?' + new URLSearchParams({ action:'simpanTargetPorsi', kunci:k, nilai }).toString() + '&t=' + Date.now());
+    if(!j.success) throw new Error(j.message);
+    TARGET_PORSI_ = j.target || {}; try { localStorage.setItem('alima_target_porsi', JSON.stringify(TARGET_PORSI_)); } catch(e) {}
+    toast(nilai ? 'Target ' + s.nama + ' disimpan ✓' : 'Target ' + s.nama + ' dihapus', 'ok');
+    if(PORSI_KOMP_D_) renderHargaPorsiKomp_(PORSI_KOMP_D_);
+  }catch(e){ toast(e.message, 'err'); }
+  finally{ hideOvl(); }
+}
 function renderHargaPorsiKomp_(D){
   const el = document.getElementById('gf-porsi-komp'); if(!el) return;
+  PORSI_KOMP_D_ = D; muatTargetPorsi_();
+  const adminTg = !!(CURRENT_USER && CURRENT_USER.role === 'admin');
   if(!GF_BELI_.subBelanja){ el.innerHTML = '<div style="font-size:11px;color:var(--inks);margin-top:8px;">Rincian per komponen belum ada — klik ↻ untuk memuat ulang.</div>'; return; }
   const kel = hargaPorsiKomp_(D), daftar = [];
   const rp = v => v === null ? '—' : 'Rp ' + Math.round(v).toLocaleString('id-ID');
@@ -5083,7 +5117,8 @@ function renderHargaPorsiKomp_(D){
     const idx = daftar.push(s) - 1, t = s.titik, akhir = [...t].reverse().find(x => x.rp !== null) || null, iAkhir = akhir ? t.indexOf(akhir) : -1;
     const sblm = iAkhir > 0 ? [...t.slice(0, iAkhir)].reverse().find(x => x.rp !== null) : null;
     const pct = akhir && sblm && sblm.rp ? (akhir.rp - sblm.rp) / sblm.rp * 100 : null;
-    const W = 168, H = 66, n = t.length, gap = 4, bw = Math.max(6, Math.floor((W - gap * (n - 1)) / n)), maks = Math.max(1, ...t.map(x => x.rp || 0));
+    const tg = TARGET_PORSI_[targetPorsiKunci_(s)], adaTg = tg != null && tg > 0;
+    const W = 168, H = 66, n = t.length, gap = 4, bw = Math.max(6, Math.floor((W - gap * (n - 1)) / n)), maks = Math.max(1, adaTg ? tg : 0, ...t.map(x => x.rp || 0));
     let svg = `<line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="#EDE3D8"/>`;
     t.forEach((x, i) => {
       const xx = i * (bw + gap), lbl = `<text x="${xx + bw/2}" y="${H + 11}" font-size="8.5" fill="#9C8672" text-anchor="middle">${bln(x.b)}</text>`;
@@ -5094,18 +5129,26 @@ function renderHargaPorsiKomp_(D){
       svg += `<text x="${xx + bw/2}" y="${y - 3}" font-size="${x.rp >= 10000 ? 6.8 : 7.6}" font-weight="700" fill="#1A1208" text-anchor="middle">${Math.round(x.rp).toLocaleString('id-ID')}</text>`;
       svg += `<rect x="${xx - gap/2}" y="0" width="${bw + gap}" height="${H}" fill="transparent"><title>${tip}</title></rect>` + lbl;
     });
+    // garis target (putus-putus hijau) — klik = isi/ganti angka (admin)
+    if(adaTg){
+      const yt = H - tg / maks * (H - 14), tipT = `Target ${rp(tg)}/porsi${adaTg && adminTg ? ' · klik untuk mengganti' : ''}`;
+      svg += `<g style="cursor:${adminTg ? 'pointer' : 'default'};" onclick="event.stopPropagation();ubahTargetPorsi_(${idx})"><line x1="0" y1="${yt}" x2="${W}" y2="${yt}" stroke="#1B7A4A" stroke-width="1.6" stroke-dasharray="4 3"/><rect x="0" y="${yt - 6}" width="${W}" height="12" fill="transparent"><title>${tipT}</title></rect></g>`;
+    }
     const naik = pct !== null && pct > 0.5, turun = pct !== null && pct < -0.5;
+    const lewat = adaTg && akhir && akhir.rp > tg;
+    const tgTeks = adaTg ? `<span onclick="event.stopPropagation();ubahTargetPorsi_(${idx})" title="Target Rp/porsi${adminTg ? ' · klik untuk mengganti' : ''}" style="margin-left:auto;font-size:10px;font-weight:700;color:${lewat ? '#C0392B' : '#1B7A4A'};white-space:nowrap;cursor:${adminTg ? 'pointer' : 'default'};">🎯 ${Math.round(tg).toLocaleString('id-ID')}</span>`
+      : (adminTg ? `<span onclick="event.stopPropagation();ubahTargetPorsi_(${idx})" title="Isi target Rp/porsi" style="margin-left:auto;font-size:10px;color:var(--inks);white-space:nowrap;cursor:pointer;text-decoration:underline dotted;">🎯 target</span>` : '');
     return `<div onclick="bukaHargaPorsiKomp_(${idx})" style="cursor:pointer;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:7px 9px;min-width:0;">
       <div style="font-size:11px;font-weight:700;color:var(--inkm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.nama}</div>
       <div style="display:flex;align-items:baseline;gap:6px;margin:1px 0 3px;"><span style="font-size:14px;font-weight:700;color:var(--ink);">${akhir ? rp(akhir.rp) : '—'}</span>
-        ${pct !== null ? `<span style="font-size:10px;font-weight:700;color:${naik ? '#C0392B' : turun ? '#1B7A4A' : 'var(--inks)'};">${naik ? '▲' : turun ? '▼' : '='} ${Math.abs(pct).toLocaleString('id-ID',{maximumFractionDigits:1})}%</span>` : ''}</div>
+        ${pct !== null ? `<span style="font-size:10px;font-weight:700;color:${naik ? '#C0392B' : turun ? '#1B7A4A' : 'var(--inks)'};">${naik ? '▲' : turun ? '▼' : '='} ${Math.abs(pct).toLocaleString('id-ID',{maximumFractionDigits:1})}%</span>` : ''}${tgTeks}</div>
       <svg width="100%" viewBox="0 0 ${W} ${H + 13}" style="display:block;">${svg}</svg></div>`;
   };
   const isi = kel.map(k => `<div style="font-size:11.5px;font-weight:700;color:var(--inkm);margin:10px 0 5px;">${k.grup}</div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">${k.item.map(kartu).join('')}</div>`).join('');
   HARGA_PORSI_KOMP_ = daftar;
   el.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>
-    <div style="font-size:12.5px;font-weight:700;margin-top:14px;">Per komponen <span style="font-weight:400;font-size:10px;color:var(--inks);">· Rp/porsi per bulan · batang arsir = bulan berjalan · klik kartu = tabel</span></div>${isi}
+    <div style="font-size:12.5px;font-weight:700;margin-top:14px;">Per komponen <span style="font-weight:400;font-size:10px;color:var(--inks);">· Rp/porsi per bulan · batang arsir = bulan berjalan · garis putus-putus hijau 🎯 = target (merah bila bulan terakhir di atas target)${adminTg ? '; klik garis/🎯 untuk mengisi atau mengganti' : ''} · klik kartu = tabel</span></div>${isi}
     <div style="font-size:10px;color:var(--inks);margin-top:6px;">Lauk utama: belanja dipilah dari Nama Bahan (telur → dendeng → ayam → udang → sotong/cumi → ikan → daging/sapi), dibagi porsi order yang lauk utamanya memuat jenis itu (1 order "Ayam + Daging" dihitung di keduanya). "Lauk utama lain" (tahu, tempe, dll) ÷ semua porsi lauk utama. Sambal: tomat, cabe/cabai hijau, cabe/cabai lainnya (merah, keriting, rawit) = cabe merah — ÷ porsi sambal. Bumbu: santan/kelapa, minyak, sisanya bumbu lain — semua ÷ porsi nasi.</div>`;
 }
 let HARGA_PORSI_KOMP_ = [];
