@@ -4474,6 +4474,7 @@ function renderDaftarNota_(){
       return `<div style="padding:5px 6px;border-bottom:1px solid var(--bdr);display:flex;gap:8px;align-items:center;">
         <b onclick="bukaNota('${n.nomor}')" style="cursor:pointer;">${n.nomor}</b>
         <span onclick="bukaNota('${n.nomor}')" style="flex:1;cursor:pointer;">${n.tanggal} · ${n.supplier||'-'}<br>Rp ${Number(n.total).toLocaleString('id-ID')}</span>
+        ${n.status_bayar === 'Lunas' && /^https:\/\//.test(n.bukti || '') ? `<a href="${String(n.bukti).replace(/"/g,'&quot;')}" target="_blank" rel="noopener" title="Lihat bukti transfer" style="text-decoration:none;font-size:14px;">📎</a>` : ''}
         <button onclick="toggleStatusNota_('${n.nomor}','${n.status_bayar||''}')" style="border:1px solid ${warna};color:${warna};background:none;border-radius:12px;padding:2px 8px;font-size:11px;cursor:pointer;">${label}</button>
       </div>`; }).join('');
 }
@@ -4482,7 +4483,7 @@ async function toggleStatusNota_(nomor, sekarang){
   if(baru === 'Lunas'){ // wajib bukti transfer
     try{
       const b = await lunasiNotaBukti_(nomor); if(!b) return;
-      const n = BN_DAFTAR_.find(x=>x.nomor===nomor); if(n) n.status_bayar = 'Lunas';
+      const n = BN_DAFTAR_.find(x=>x.nomor===nomor); if(n){ n.status_bayar = 'Lunas'; n.bukti = b.link; }
       renderDaftarNota_(); toast('Nota ' + nomor + ': Lunas · bukti transfer tersimpan di Drive');
     }catch(e){ toast('Gagal melunasi: ' + e.message,'err'); }
     return;
@@ -6172,7 +6173,7 @@ async function cfUbahStatusNota_(no){
       (CF_DATA_.notaSupplier || []).filter(x => String(x.no) === String(no)).forEach(x => { x.status = 'Lunas'; x.lunasTgl = cfHariIniNota_(); x.bukti = b.link; });
       if(!Array.isArray(CF_DATA_.notaSupplier)) CF_DATA_.notaSupplier = [Object.assign({}, n, {status:'Lunas', lunasTgl: cfHariIniNota_(), bukti: b.link})];
       cfSetNotaLokal_();
-      try{ const x = (typeof BN_DAFTAR_ !== 'undefined' && BN_DAFTAR_) ? BN_DAFTAR_.find(x => String(x.nomor) === String(no)) : null; if(x) x.status_bayar = 'Lunas'; }catch(_){}
+      try{ const x = (typeof BN_DAFTAR_ !== 'undefined' && BN_DAFTAR_) ? BN_DAFTAR_.find(x => String(x.nomor) === String(no)) : null; if(x){ x.status_bayar = 'Lunas'; x.bukti = b.link; } }catch(_){}
       toast('Nota ' + no + ' → Lunas · bukti transfer tersimpan di Drive', 'ok');
       if(CF_REOPEN_) CF_REOPEN_();
     }catch(e){ toast('Gagal melunasi: ' + e.message, 'err'); }
