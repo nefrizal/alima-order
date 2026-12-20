@@ -6091,13 +6091,19 @@ function bukaNotaSupplier_(i){
   tampilCfModal_('🏭 ' + sp.nama + ' — nota Hutang (+ dilunasi hari ini)', []);
   const r = v => Math.round(v).toLocaleString('id-ID'), td = 'style="padding:4px;border-bottom:1px solid var(--bdr);"', tdr = 'style="padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;"';
   document.getElementById('cf-modal-body').innerHTML = `<div style="margin-bottom:6px;"><a href="#" onclick="bukaNotaHutang_();return false;" style="font-size:12px;color:var(--blu);">← Kembali ke diagram</a></div><div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:left;">Status</th><th style="text-align:right;">Total</th></tr>
-    ${n.map(x=>`<tr><td ${td}>${fd(x.tgl)}</td><td ${td}>${x.no}</td><td ${td}>${cfStatusNota_(x.status, x.no)}</td><td ${tdr}>${r(x.total)}</td></tr>`).join('')}
+    ${n.map(x=>`<tr><td ${td}>${fd(x.tgl)}</td><td ${td}>${x.no}</td><td ${td}>${cfStatusNota_(x.status, x.no, x.bukti)}</td><td ${tdr}>${r(x.total)}</td></tr>`).join('')}
     <tr style="font-weight:700;"><td ${td} colspan="3">Total hutang (Rp)</td><td ${tdr}>${r(n.filter(x=>x.status==='Hutang').reduce((t,x)=>t+x.total,0))}</td></tr></table></div>`;
 }
 // Semua nota supplier + status (server: notaSupplier; fallback data lama: hanya nota Hutang)
 function cfNotaSemua_(){ const j = CF_DATA_ || {}; return (Array.isArray(j.notaSupplier) ? j.notaSupplier : (j.hutangNota||[]).map(n => Object.assign({status:'Hutang'}, n))).slice(); }
 // Status nota sebagai badge; dengan no = bisa diklik untuk ubah Hutang ↔ Lunas
-function cfStatusNota_(st, no){
+// bukti = link PNG bukti transfer (Drive) → ikon 📎 di samping status (klik = buka di tab baru)
+function cfStatusNota_(st, no, bukti){
+  const pp = bukti && /^https:\/\//.test(bukti) && st !== 'Hutang'
+    ? ` <a href="${String(bukti).replace(/"/g,'&quot;')}" target="_blank" rel="noopener" title="Lihat bukti transfer" onclick="event.stopPropagation()" style="text-decoration:none;font-size:12px;">📎</a>` : '';
+  return cfStatusNotaBadge_(st, no) + pp;
+}
+function cfStatusNotaBadge_(st, no){
   const h = st === 'Hutang', w = h ? '#C8521A' : '#2E7D32';
   const gaya = `border:1px solid ${w};color:${w};border-radius:10px;padding:0 6px;font-size:10px;white-space:nowrap;`;
   return no ? `<button onclick="cfUbahStatusNota_('${String(no).replace(/'/g,"\\'")}')" title="Klik untuk ubah status" style="${gaya}background:none;cursor:pointer;">${h?'Hutang ✎':'Lunas ✎'}</button>`
@@ -6203,7 +6209,7 @@ function bukaHutPiutHari_(d, isiKas){
   const per = {}; nota.forEach(n => { const k = n.supplier || '—'; (per[k] = per[k] || {nama:k, hutang:0, total:0, rows:[]}); per[k].total += n.total; if(n.status==='Hutang') per[k].hutang += n.total; per[k].rows.push(n); });
   const sup = Object.values(per).sort((a,b)=>(b.hutang-a.hutang)||(b.total-a.total)), tN = nota.filter(n=>n.status==='Hutang').reduce((t,n)=>t+n.total,0), tP = pt.reduce((t,o)=>t+o.sisa,0);
   const supHtml = sup.length ? `<div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:left;">Status</th><th style="text-align:right;">Total</th></tr>
-    ${sup.map(s => `<tr style="background:var(--card);font-weight:700;"><td ${td} colspan="3">${s.nama} <span style="font-weight:400;color:var(--inks);">(${s.rows.length} nota${s.hutang>0 ? ' · hutang Rp ' + r(s.hutang) : ''})</span></td><td ${tdr}>${r(s.total)}</td></tr>` + s.rows.map(n => `<tr><td ${td}>${fd(n.tgl)}</td><td ${td}>${n.no}</td><td ${td}>${cfStatusNota_(n.status, n.ubah ? n.no : '')}</td><td ${tdr}>${r(n.total)}</td></tr>`).join('')).join('')}
+    ${sup.map(s => `<tr style="background:var(--card);font-weight:700;"><td ${td} colspan="3">${s.nama} <span style="font-weight:400;color:var(--inks);">(${s.rows.length} nota${s.hutang>0 ? ' · hutang Rp ' + r(s.hutang) : ''})</span></td><td ${tdr}>${r(s.total)}</td></tr>` + s.rows.map(n => `<tr><td ${td}>${fd(n.tgl)}</td><td ${td}>${n.no}</td><td ${td}>${cfStatusNota_(n.status, n.ubah ? n.no : '', n.bukti)}</td><td ${tdr}>${r(n.total)}</td></tr>`).join('')).join('')}
     <tr style="font-weight:700;"><td ${td} colspan="3">Total hutang supplier (status Hutang, Rp)</td><td ${tdr}>${r(tN)}</td></tr></table></div>`
     : '<div style="font-size:12px;color:var(--inks);padding:6px 0;">✅ Tidak ada nota supplier berstatus Hutang.</div>';
   const body = document.getElementById('cf-modal-body');
