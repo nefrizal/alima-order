@@ -5113,6 +5113,9 @@ function renderHargaPorsiKomp_(D){
   const kel = hargaPorsiKomp_(D), daftar = [];
   const rp = v => v === null ? '—' : 'Rp ' + Math.round(v).toLocaleString('id-ID');
   const bln = b => formatBulanLabel_(b).slice(0,3);
+  // % belanja komponen terhadap total belanja semua komponen (bulan yang sama)
+  const totBl = porsiTotalBelanja_(D), pctBl = (x, i) => totBl[i] > 0 && x.belanja > 0 ? x.belanja / totBl[i] * 100 : null;
+  const fPct = v => v.toLocaleString('id-ID', { maximumFractionDigits: v < 10 ? 1 : 0 }) + '%';
   const kartu = s => {
     const idx = daftar.push(s) - 1, t = s.titik, akhir = [...t].reverse().find(x => x.rp !== null) || null, iAkhir = akhir ? t.indexOf(akhir) : -1;
     const sblm = iAkhir > 0 ? [...t.slice(0, iAkhir)].reverse().find(x => x.rp !== null) : null;
@@ -5124,7 +5127,8 @@ function renderHargaPorsiKomp_(D){
       const xx = i * (bw + gap), lbl = `<text x="${xx + bw/2}" y="${H + 11}" font-size="8.5" fill="#9C8672" text-anchor="middle">${bln(x.b)}</text>`;
       if(x.rp === null){ svg += lbl; return; }
       const hh = Math.max(2, x.rp / maks * (H - 14)), y = H - hh;
-      const tip = `${formatBulanLabel_(x.b)}${x.berjalan ? ' (berjalan)' : ''} · ${rp(x.rp)}/porsi · belanja ${rp(x.belanja)} ÷ ${Math.round(x.porsi).toLocaleString('id-ID')} porsi`;
+      const pb = pctBl(x, i);
+      const tip = `${formatBulanLabel_(x.b)}${x.berjalan ? ' (berjalan)' : ''} · ${rp(x.rp)}/porsi · belanja ${rp(x.belanja)} ÷ ${Math.round(x.porsi).toLocaleString('id-ID')} porsi${pb !== null ? ' · ' + fPct(pb) + ' dari total belanja komponen ' + rp(totBl[i]) : ''}`;
       svg += `<path d="M${xx},${H} V${y + 3} Q${xx},${y} ${xx + 3},${y} H${xx + bw - 3} Q${xx + bw},${y} ${xx + bw},${y + 3} V${H} Z" fill="${x.berjalan ? 'url(#porsi-arsir)' : PORSI_WARNA_}" stroke="${PORSI_WARNA_}" stroke-width="${x.berjalan ? 1.5 : 0}"><title>${tip}</title></path>`;
       svg += `<text x="${xx + bw/2}" y="${y - 3}" font-size="${x.rp >= 10000 ? 6.8 : 7.6}" font-weight="700" fill="#1A1208" text-anchor="middle">${Math.round(x.rp).toLocaleString('id-ID')}</text>`;
       svg += `<rect x="${xx - gap/2}" y="0" width="${bw + gap}" height="${H}" fill="transparent"><title>${tip}</title></rect>` + lbl;
@@ -5138,8 +5142,10 @@ function renderHargaPorsiKomp_(D){
     const lewat = adaTg && akhir && akhir.rp > tg;
     const tgTeks = adaTg ? `<span onclick="event.stopPropagation();ubahTargetPorsi_(${idx})" title="Target Rp/porsi${adminTg ? ' · klik untuk mengganti' : ''}" style="margin-left:auto;font-size:10px;font-weight:700;color:${lewat ? '#C0392B' : '#1B7A4A'};white-space:nowrap;cursor:${adminTg ? 'pointer' : 'default'};">🎯 ${Math.round(tg).toLocaleString('id-ID')}</span>`
       : (adminTg ? `<span onclick="event.stopPropagation();ubahTargetPorsi_(${idx})" title="Isi target Rp/porsi" style="margin-left:auto;font-size:10px;color:var(--inks);white-space:nowrap;cursor:pointer;text-decoration:underline dotted;">🎯 target</span>` : '');
+    const pAkhir = akhir ? pctBl(akhir, iAkhir) : null;
+    const pTeks = pAkhir === null ? '' : `<span title="Belanja ${s.nama} ${formatBulanLabel_(akhir.b)} ${rp(akhir.belanja)} = ${fPct(pAkhir)} dari total belanja semua komponen ${rp(totBl[iAkhir])}" style="flex:none;font-size:10px;font-weight:700;color:#2a78d6;background:#EAF2FC;border-radius:6px;padding:0 5px;">${fPct(pAkhir)} belanja</span>`;
     return `<div onclick="bukaHargaPorsiKomp_(${idx})" style="cursor:pointer;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:7px 9px;min-width:0;">
-      <div style="font-size:11px;font-weight:700;color:var(--inkm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.nama}</div>
+      <div style="display:flex;align-items:center;gap:4px;"><span style="flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--inkm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.nama}</span>${pTeks}</div>
       <div style="display:flex;align-items:baseline;gap:6px;margin:1px 0 3px;"><span style="font-size:14px;font-weight:700;color:var(--ink);">${akhir ? rp(akhir.rp) : '—'}</span>
         ${pct !== null ? `<span style="font-size:10px;font-weight:700;color:${naik ? '#C0392B' : turun ? '#1B7A4A' : 'var(--inks)'};">${naik ? '▲' : turun ? '▼' : '='} ${Math.abs(pct).toLocaleString('id-ID',{maximumFractionDigits:1})}%</span>` : ''}${tgTeks}</div>
       <svg width="100%" viewBox="0 0 ${W} ${H + 13}" style="display:block;">${svg}</svg></div>`;
@@ -5148,19 +5154,22 @@ function renderHargaPorsiKomp_(D){
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">${k.item.map(kartu).join('')}</div>`).join('');
   HARGA_PORSI_KOMP_ = daftar;
   el.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>
-    <div style="font-size:12.5px;font-weight:700;margin-top:14px;">Per komponen <span style="font-weight:400;font-size:10px;color:var(--inks);">· Rp/porsi per bulan · batang arsir = bulan berjalan · garis putus-putus hijau 🎯 = target (merah bila bulan terakhir di atas target)${adminTg ? '; klik garis/🎯 untuk mengisi atau mengganti' : ''} · klik kartu = tabel</span></div>${isi}
+    <div style="font-size:12.5px;font-weight:700;margin-top:14px;">Per komponen <span style="font-weight:400;font-size:10px;color:var(--inks);">· Rp/porsi per bulan · batang arsir = bulan berjalan · label biru "% belanja" = belanja komponen ÷ total belanja semua komponen (bulan terakhir) · garis putus-putus hijau 🎯 = target (merah bila bulan terakhir di atas target)${adminTg ? '; klik garis/🎯 untuk mengisi atau mengganti' : ''} · klik kartu = tabel</span></div>${isi}
     <div style="font-size:10px;color:var(--inks);margin-top:6px;">Lauk utama: belanja dipilah dari Nama Bahan (telur → dendeng → ayam → udang → sotong/cumi → ikan → daging/sapi), dibagi porsi order yang lauk utamanya memuat jenis itu (1 order "Ayam + Daging" dihitung di keduanya). "Lauk utama lain" (tahu, tempe, dll) ÷ semua porsi lauk utama. Sambal: tomat, cabe/cabai hijau, cabe/cabai lainnya (merah, keriting, rawit) = cabe merah — ÷ porsi sambal. Bumbu: santan/kelapa, minyak, sisanya bumbu lain — semua ÷ porsi nasi.</div>`;
 }
 let HARGA_PORSI_KOMP_ = [];
+// Total belanja semua komponen per bulan (Σ belanja 10 komponen utama; sub-komponen sudah termasuk di dalamnya)
+function porsiTotalBelanja_(D){ return D.bulan.map((b, i) => D.seri.reduce((t, s) => t + (s.titik[i].belanja || 0), 0)); }
 function bukaHargaPorsiKomp_(idx){
   const s = HARGA_PORSI_KOMP_[idx]; if(!s) return;
   const rp = v => v === null || v === undefined ? '—' : Math.round(v).toLocaleString('id-ID');
   CF_SUMBER_ = '<b>PermintaanBahan</b> (belanja) · <b>Orders</b> (porsi)';
   tampilCfModal_('🍽️ Harga per porsi — ' + s.nama, []);
   const th = 'padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;', td = 'padding:4px;border-bottom:1px solid var(--bdr);';
-  document.getElementById('cf-modal-body').innerHTML = `<table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Bulan</th><th style="${th}">Belanja</th><th style="${th}">Porsi</th><th style="${th}">Rp/porsi</th></tr>
-    ${s.titik.map(t => `<tr style="cursor:pointer;" onclick="bukaBelanjaPorsi_(${idx},'${t.b}')" title="Klik = rincian belanja"><td style="${td}"><span style="color:var(--blu);text-decoration:underline;">${formatBulanLabel_(t.b)}</span>${t.berjalan ? ' <span style="font-size:10px;color:var(--inks);">(berjalan)</span>' : ''}</td><td style="${th}">${rp(t.belanja)}</td><td style="${th}">${rp(t.porsi)}</td><td style="${th}font-weight:700;">${rp(t.rp)}</td></tr>`).join('')}</table>
-    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Klik bulan = rincian belanja (tanggal, nama bahan, qty, harga satuan, jumlah).</div>`;
+  document.getElementById('cf-modal-body').innerHTML = `<table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Bulan</th><th style="${th}">Belanja</th><th style="${th}">Porsi</th><th style="${th}">Rp/porsi</th><th style="${th}">% belanja</th></tr>
+    ${s.titik.map((t, i) => { const tb = PORSI_KOMP_D_ ? porsiTotalBelanja_(PORSI_KOMP_D_)[i] : 0, pb = tb > 0 && t.belanja > 0 ? (t.belanja / tb * 100).toLocaleString('id-ID', {maximumFractionDigits:1}) + '%' : '—';
+      return `<tr style="cursor:pointer;" onclick="bukaBelanjaPorsi_(${idx},'${t.b}')" title="Klik = rincian belanja"><td style="${td}"><span style="color:var(--blu);text-decoration:underline;">${formatBulanLabel_(t.b)}</span>${t.berjalan ? ' <span style="font-size:10px;color:var(--inks);">(berjalan)</span>' : ''}</td><td style="${th}">${rp(t.belanja)}</td><td style="${th}">${rp(t.porsi)}</td><td style="${th}font-weight:700;">${rp(t.rp)}</td><td style="${th}color:#2a78d6;">${pb}</td></tr>`; }).join('')}</table>
+    <div style="font-size:10px;color:var(--inks);margin-top:6px;">% belanja = belanja komponen ÷ total belanja semua komponen bulan itu. Klik bulan = rincian belanja (tanggal, nama bahan, qty, harga satuan, jumlah).</div>`;
 }
 // Rincian belanja 1 komponen × 1 bulan (dari server): tanggal, nama bahan (supplier · No), qty, harga satuan, jumlah
 function bukaBelanjaPorsi_(idx, b){
