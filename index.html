@@ -5163,7 +5163,7 @@ function renderHargaPorsiKomp_(D){
 }
 let HARGA_PORSI_KOMP_ = [];
 // ── Peringkat % belanja per komponen BULAN BERJALAN (batang, urut terbesar → terkecil, kiri → kanan). Klik batang = tabel komponen itu ──
-const PORSI_PERINGKAT_ = ['Ayam','Total daging','Ikan fillet','Ikan ekor','Udang','Sotong','Lauk utama lain','Total sambal','Santan','Minyak goreng','Bumbu lain','Nasi','Tambahan','Sayur','Kerupuk','Buah','Air Mineral'];
+const PORSI_PERINGKAT_ = ['Ayam','Total daging','Telur','Ikan fillet','Ikan ekor','Udang','Sotong','Lauk utama lain','Total sambal','Santan','Minyak goreng','Bumbu lain','Nasi','Tambahan','Sayur','Kerupuk','Buah','Air Mineral','Packaging'];
 function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
   let i = D.bulan.indexOf(D.bulanIni); if(i < 0) i = D.bulan.length - 1;
   if(i < 0 || !(totBl[i] > 0)) return '';
@@ -5187,7 +5187,7 @@ function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
   });
   return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · angka di atas batang = % · urut terbesar → terkecil</span></div>
     <svg width="100%" viewBox="-4 0 ${W + 8} ${top + H + 60}" style="display:block;margin-top:4px;">${svg}</svg>
-    <div style="font-size:10px;color:var(--inks);">% = belanja komponen ÷ total belanja semua komponen bulan ini (${rp(totBl[i])}; termasuk Packaging, Telur & sambal lain yang tidak ditampilkan di sini). Sentuh batang = rincian; klik = tabel komponen.</div>`;
+    <div style="font-size:10px;color:var(--inks);">% = belanja komponen ÷ total belanja semua komponen bulan ini (${rp(totBl[i])}; termasuk sambal lain yang tidak ditampilkan di sini). Sentuh batang = rincian; klik = tabel komponen.</div>`;
 }
 // Total belanja semua komponen per bulan (Σ belanja 10 komponen utama; sub-komponen sudah termasuk di dalamnya)
 function porsiTotalBelanja_(D){ return D.bulan.map((b, i) => D.seri.reduce((t, s) => t + (s.titik[i].belanja || 0), 0)); }
