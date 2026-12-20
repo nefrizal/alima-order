@@ -8634,15 +8634,48 @@ function bukaUbahKatBahan_(kat, ix){
   const j = STOK_, k = j && j.admin && j.kategoriList.find(x => x.kategori === kat), it = k && k.items[ix]; if(!it) return;
   const pil = (j.kategoriPilihan || j.kategoriSemua || []).slice(); if(pil.indexOf(kat) < 0) pil.unshift(kat);
   STOK_UBAH_KAT_ = { nama: it.nama, dari: kat };
-  const opsi = pil.map(p => `<label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;cursor:pointer;"><input type="radio" name="stok-kat-baru" value="${stokEsc_(p)}" ${p === kat ? 'checked' : ''} style="-webkit-appearance:radio!important;appearance:radio!important;width:18px!important;height:18px!important;min-width:18px!important;padding:0!important;margin:0!important;flex:none;accent-color:#C2410C;"> ${stokEsc_(p)}${p === kat ? ' <span style="font-size:10px;color:var(--inks);">(sekarang)</span>' : ''}</label>`).join('');
+  const nBahan = j.jumlahBahanPerKat || {};
+  const opsi = pil.map(p => `<label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;cursor:pointer;"><input type="radio" name="stok-kat-baru" value="${stokEsc_(p)}" ${p === kat ? 'checked' : ''} style="-webkit-appearance:radio!important;appearance:radio!important;width:18px!important;height:18px!important;min-width:18px!important;padding:0!important;margin:0!important;flex:none;accent-color:#C2410C;"> ${stokEsc_(p)}${p === kat ? ' <span style="font-size:10px;color:var(--inks);">(sekarang)</span>' : ''}<span style="font-size:10px;color:var(--inks);">${nBahan[p] ? '· ' + nBahan[p] + ' bahan' : '· kosong'}</span>${p !== kat ? `<button type="button" class="bico" title="Hapus kategori ${stokEsc_(p)}" onclick="event.preventDefault();event.stopPropagation();hapusKatBahan_(this.dataset.k)" data-k="${stokEsc_(p)}" style="margin-left:auto;padding:2px 8px;font-size:12px;">🗑️</button>` : ''}</label>`).join('');
+  const akun = (j.akunPilihan || []).map(([kd, nm]) => `<option value="${stokEsc_(kd)}">${stokEsc_(kd)}${nm ? ' · ' + stokEsc_(nm) : ''}</option>`).join('');
   document.getElementById('stok-pic-judul').textContent = '🏷️ Ubah Kategori Bahan';
   document.getElementById('stok-pic-body').innerHTML = `<div style="font-size:13px;margin-bottom:6px;"><b>${stokEsc_(it.nama)}</b> <span style="color:var(--inks);font-size:11px;">· sekarang: ${stokEsc_(kat)}</span></div>
     <div style="max-height:320px;overflow-y:auto;border:1px solid var(--bdr);border-radius:8px;padding:2px 8px;margin-bottom:8px;">${opsi}</div>
     <div style="font-size:10.5px;color:var(--inks);margin-bottom:8px;">Mengubah kategori di master Bahan Baku (berlaku untuk Permintaan Bahan berikutnya, Kode Akun default ikut kategori baru). Riwayat stok opname bahan ini ikut pindah; permintaan/belanja lama tidak diubah.</div>
-    <button class="bico" style="width:100%;" onclick="simpanUbahKatBahan_(this)">💾 Simpan Kategori</button>`;
+    <button class="bico" style="width:100%;" onclick="simpanUbahKatBahan_(this)">💾 Simpan Kategori</button>
+    <details style="margin-top:10px;border-top:1px dashed var(--bdr);padding-top:8px;"><summary style="cursor:pointer;font-size:12px;font-weight:700;">➕ Tambah kategori baru</summary>
+      <input id="stok-katbaru-nama" maxlength="40" placeholder="Nama kategori, mis. Minuman" style="width:100%;padding:8px;font-size:13px;margin:6px 0;">
+      <select id="stok-katbaru-akun" style="width:100%;padding:8px;font-size:13px;margin-bottom:6px;"><option value="">— pilih Kode Akun —</option>${akun}</select>
+      <div style="font-size:10.5px;color:var(--inks);margin-bottom:6px;">Kode Akun dipakai otomatis untuk bahan baru di kategori ini (pembukuan pembelian).</div>
+      <button class="bico" style="width:100%;" onclick="tambahKatBahan_(this)">➕ Tambah Kategori</button></details>
+    <div style="font-size:10.5px;color:var(--inks);margin-top:8px;">🗑️ = hapus kategori (hanya bisa bila kategori sudah kosong — pindahkan dulu bahannya).</div>`;
   document.getElementById('stok-pic-modal').classList.remove('hide');
 }
 let STOK_UBAH_KAT_ = null;
+// ── Tambah / hapus kategori bahan baku (admin) ──
+async function kelolaKatBahan_(p, btn, pesanOk){
+  if(btn) btn.disabled = true; showOvl('Menyimpan kategori…');
+  try{
+    const r = await gasFetch(APP.GAS_URL + '?' + new URLSearchParams(Object.assign({action:'kelolaKategoriBahan'}, p)).toString() + '&t=' + Date.now());
+    if(!r.success) throw new Error(r.message);
+    toast(pesanOk, 'ok');
+    if(Array.isArray(r.kategori_list)) KATEGORI_BAHAN_LIST_ = r.kategori_list;
+    const u = STOK_UBAH_KAT_;
+    await loadStok_(STOK_.tanggal);
+    const k = u && STOK_ && STOK_.kategoriList.find(x => x.kategori === u.dari), ix = k ? k.items.findIndex(i => i.nama === u.nama) : -1;
+    if(ix >= 0) bukaUbahKatBahan_(u.dari, ix);
+  }catch(e){ toast(e.message, 'err'); }
+  finally{ hideOvl(); if(btn) btn.disabled = false; }
+}
+function tambahKatBahan_(btn){
+  const nama = (document.getElementById('stok-katbaru-nama').value || '').trim(), akun = document.getElementById('stok-katbaru-akun').value;
+  if(!nama){ toast('Isi nama kategori dulu.', 'err'); return; }
+  if(!akun){ toast('Pilih Kode Akun dulu.', 'err'); return; }
+  kelolaKatBahan_({mode:'tambah', nama, kode_akun:akun}, btn, 'Kategori "' + nama + '" ditambahkan ✓');
+}
+function hapusKatBahan_(nama){
+  if(!nama || !confirm('Hapus kategori "' + nama + '"?')) return;
+  kelolaKatBahan_({mode:'hapus', nama}, null, 'Kategori "' + nama + '" dihapus ✓');
+}
 // ── Jadwal stok opname (admin): default hari terakhir bulan; pilih tanggal lain (1 per bulan) ──
 function bukaJadwalStok_(){
   const j = STOK_; if(!j || !j.admin || !j.jadwal) return;
@@ -9511,13 +9544,14 @@ async function hapusJurnalBaris(rowIndex){
 // ══ BAHAN BAKU — Permintaan Leader Dapur → Diproses Pembelian ══════════════════
 let BAHAN_BAKU_DATA = [];   // [{nama,kategori,satuan_default,kode_akun}, ...] — master, di-cache per sesi
 let PERMINTAAN_CACHE = [];  // hasil getPermintaan terakhir (flat), dipakai utk buka detail proses
-const KATEGORI_BAHAN_LIST_ = ['Karbo','Lauk Utama','Lauk Tambahan','Sayur','Sambal','Bumbu','Buah','Kerupuk','Air Mineral','Packaging','Beban Bahan Bakar'];
+let KATEGORI_BAHAN_LIST_ = ['Karbo','Lauk Utama','Lauk Tambahan','Sayur','Sambal','Bumbu','Buah','Kerupuk','Air Mineral','Packaging','Beban Bahan Bakar'];
 
 async function loadBahanBakuData(force){
   if(BAHAN_BAKU_DATA.length && !force) return;
   try{
     const j = await gasFetch(APP.GAS_URL + '?action=getBahanBaku&t=' + Date.now());
     if(j.success && j.data) BAHAN_BAKU_DATA = j.data;
+    if(j.success && Array.isArray(j.kategori_list) && j.kategori_list.length) KATEGORI_BAHAN_LIST_ = j.kategori_list; // kategori bisa ditambah/dihapus admin
   }catch(e){ console.warn('Gagal load Bahan Baku:', e.message); }
 }
 
