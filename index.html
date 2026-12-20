@@ -4479,6 +4479,14 @@ function renderDaftarNota_(){
 }
 async function toggleStatusNota_(nomor, sekarang){
   const baru = sekarang==='Hutang' ? 'Lunas' : 'Hutang';
+  if(baru === 'Lunas'){ // wajib bukti transfer
+    try{
+      const b = await lunasiNotaBukti_(nomor); if(!b) return;
+      const n = BN_DAFTAR_.find(x=>x.nomor===nomor); if(n) n.status_bayar = 'Lunas';
+      renderDaftarNota_(); toast('Nota ' + nomor + ': Lunas · bukti transfer tersimpan di Drive');
+    }catch(e){ toast('Gagal melunasi: ' + e.message,'err'); }
+    return;
+  }
   if(!confirm('Ubah status nota ' + nomor + ' menjadi ' + baru.toUpperCase() + '?')) return;
   try{
     const j = await gasFetch(APP.GAS_URL + '?action=setStatusNota&nomor=' + encodeURIComponent(nomor) + '&status=' + baru + '&t=' + Date.now());
@@ -6108,9 +6116,62 @@ async function cfSegarkanNota_(){
     cfSetNotaLokal_();
   }catch(e){ console.warn(e); }
 }
+// ── Hutang → Lunas WAJIB lampirkan bukti transfer: pilih foto/screenshot → diubah ke PNG di HP → diunggah ke Drive ──
+// resolve: { link } bila berhasil, null bila dibatalkan. Error dilempar.
+function pilihBuktiTransfer_(){
+  return new Promise(res => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+    inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); res(f || null); };
+    inp.addEventListener('cancel', () => { inp.remove(); res(null); }); // batal memilih file
+    document.body.appendChild(inp); inp.click();
+  });
+}
+function gambarKePng_(file, maks){
+  maks = maks || 1600;
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, maks / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('file bukan gambar yang bisa dibaca')); };
+    img.src = url;
+  });
+}
+async function lunasiNotaBukti_(nomor, info){
+  if(!confirm('Nota ' + nomor + (info ? ' (' + info + ')' : '') + ' baru bisa LUNAS bila bukti transfer pembayaran dilampirkan.\n\nPilih foto / screenshot bukti transfer sekarang?')) return null;
+  const f = await pilihBuktiTransfer_(); if(!f) return null;
+  if(!/^image\//.test(f.type || '') && !/\.(png|jpe?g|webp|heic|gif|bmp)$/i.test(f.name || '')) throw new Error('lampiran harus gambar (foto / screenshot)');
+  showOvl('Menyiapkan bukti transfer (PNG)…');
+  try{
+    const png = await gambarKePng_(f);
+    showOvl('Mengunggah bukti transfer…');
+    if(typeof pastikanTokenSegar_ === 'function') await pastikanTokenSegar_();
+    const r = await fetch(APP.GAS_URL, { method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ action:'lunasNotaBukti', id_token: ID_TOKEN, nomor: String(nomor), image_base64: png.split(',')[1] }) });
+    const text = await r.text();
+    if(text.trim().startsWith('<')) throw new Error('server mengembalikan HTML');
+    const j = JSON.parse(text); if(!j.success) throw new Error(j.message || 'ditolak server');
+    return { link: j.link || '' };
+  } finally { hideOvl(); }
+}
 async function cfUbahStatusNota_(no){
   const n = cfNotaSemua_().find(x => String(x.no) === String(no)); if(!n) return;
   const baru = n.status === 'Hutang' ? 'Lunas' : 'Hutang';
+  if(baru === 'Lunas'){
+    try{
+      const b = await lunasiNotaBukti_(no, (n.supplier||'—') + ', ' + cfRp_(n.total)); if(!b) return;
+      (CF_DATA_.notaSupplier || []).filter(x => String(x.no) === String(no)).forEach(x => { x.status = 'Lunas'; x.lunasTgl = cfHariIniNota_(); x.bukti = b.link; });
+      if(!Array.isArray(CF_DATA_.notaSupplier)) CF_DATA_.notaSupplier = [Object.assign({}, n, {status:'Lunas', lunasTgl: cfHariIniNota_(), bukti: b.link})];
+      cfSetNotaLokal_();
+      try{ const x = (typeof BN_DAFTAR_ !== 'undefined' && BN_DAFTAR_) ? BN_DAFTAR_.find(x => String(x.nomor) === String(no)) : null; if(x) x.status_bayar = 'Lunas'; }catch(_){}
+      toast('Nota ' + no + ' → Lunas · bukti transfer tersimpan di Drive', 'ok');
+      if(CF_REOPEN_) CF_REOPEN_();
+    }catch(e){ toast('Gagal melunasi: ' + e.message, 'err'); }
+    return;
+  }
   if(!confirm('Ubah status nota ' + no + ' (' + (n.supplier||'—') + ', ' + cfRp_(n.total) + ') menjadi ' + baru + '?')) return;
   try{
     showOvl('Menyimpan…');
