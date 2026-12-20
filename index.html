@@ -810,7 +810,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
 <div class="modal-bg hide" id="stok-pic-modal">
   <div class="modal">
     <div class="modal-head">
-      <h2>👤 PIC Stok Opname per Kategori</h2>
+      <h2 id="stok-pic-judul">👤 PIC Stok Opname per Kategori</h2>
       <button class="modal-close" onclick="document.getElementById('stok-pic-modal').classList.add('hide')">×</button>
     </div>
     <div id="stok-pic-body"></div>
@@ -8556,7 +8556,7 @@ function renderStok_(){
     let isi = '';
     if(buka){
       const baris = k.items.map((it, ix) => `<tr>
-        <td style="padding:4px 2px;border-bottom:1px solid var(--bdr);font-size:12px;">${stokEsc_(it.nama)}<div style="font-size:10px;color:var(--inks);">${it.lalu!=null ? 'terakhir (' + stokTglPendek_(it.laluTgl) + '): ' + it.lalu + ' ' + stokEsc_(it.satuan) : ''}</div></td>
+        <td style="padding:4px 2px;border-bottom:1px solid var(--bdr);font-size:12px;">${j.admin ? `<span onclick="bukaUbahKatBahan_('${stokEsc_(k.kategori).replace(/'/g,"\\'")}',${ix})" title="Klik untuk mengubah kategori bahan" style="cursor:pointer;text-decoration:underline dotted;">${stokEsc_(it.nama)}</span>` : stokEsc_(it.nama)}<div style="font-size:10px;color:var(--inks);">${it.lalu!=null ? 'terakhir (' + stokTglPendek_(it.laluTgl) + '): ' + it.lalu + ' ' + stokEsc_(it.satuan) : ''}</div></td>
         <td style="padding:4px 2px;border-bottom:1px solid var(--bdr);white-space:nowrap;text-align:right;">
           <input type="number" inputmode="decimal" min="0" step="any" data-kat="${stokEsc_(k.kategori)}" data-ix="${ix}" oninput="STOK_DRAFT_[this.dataset.kat+'|'+this.dataset.ix]=this.value" value="${STOK_DRAFT_[k.kategori+'|'+ix]!==undefined ? STOK_DRAFT_[k.kategori+'|'+ix] : (it.stok!=null ? it.stok : '')}" ${k.bisaIsi ? '' : 'disabled'} style="width:80px;padding:5px 6px;font-size:13px;text-align:right;">
           <span style="font-size:11px;color:var(--inks);display:inline-block;min-width:34px;text-align:left;">${stokEsc_(it.satuan)}</span></td></tr>`).join('');
@@ -8607,6 +8607,7 @@ let STOK_PIC_KAT_ = []; // kategori yg sedang diatur di modal (hanya ini yg diki
 function bukaStokPic_(hanyaKat){
   const j = STOK_; if(!j || !j.admin) return;
   const kat = j.kategoriSemua || [], pic = j.picSemua || {};
+  document.getElementById('stok-pic-judul').textContent = '👤 PIC Stok Opname per Kategori';
   STOK_PIC_KAT_ = hanyaKat ? kat.filter(k => k === hanyaKat) : kat.slice();
   const body = kat.map((k, ki) => {
     if(STOK_PIC_KAT_.indexOf(k) < 0) return '';
@@ -8616,6 +8617,36 @@ function bukaStokPic_(hanyaKat){
   }).join('');
   document.getElementById('stok-pic-body').innerHTML = `<div style="font-size:11px;color:var(--inks);margin-bottom:8px;">Centang karyawan yang bertanggung jawab mengisi stok opname tiap kategori (boleh lebih dari satu orang). Admin selalu bisa mengisi semua kategori.</div>${body}<button class="bico" style="width:100%;" onclick="simpanStokPic_(this)">💾 Simpan PIC</button>`;
   document.getElementById('stok-pic-modal').classList.remove('hide');
+}
+// ── Ubah kategori bahan (khusus admin): klik nama bahan → pilih kategori baru → master BahanBaku ikut berubah ──
+function bukaUbahKatBahan_(kat, ix){
+  const j = STOK_, k = j && j.admin && j.kategoriList.find(x => x.kategori === kat), it = k && k.items[ix]; if(!it) return;
+  const pil = (j.kategoriPilihan || j.kategoriSemua || []).slice(); if(pil.indexOf(kat) < 0) pil.unshift(kat);
+  STOK_UBAH_KAT_ = { nama: it.nama, dari: kat };
+  const opsi = pil.map(p => `<label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;cursor:pointer;"><input type="radio" name="stok-kat-baru" value="${stokEsc_(p)}" ${p === kat ? 'checked' : ''} style="-webkit-appearance:radio!important;appearance:radio!important;width:18px!important;height:18px!important;min-width:18px!important;padding:0!important;margin:0!important;flex:none;accent-color:#C2410C;"> ${stokEsc_(p)}${p === kat ? ' <span style="font-size:10px;color:var(--inks);">(sekarang)</span>' : ''}</label>`).join('');
+  document.getElementById('stok-pic-judul').textContent = '🏷️ Ubah Kategori Bahan';
+  document.getElementById('stok-pic-body').innerHTML = `<div style="font-size:13px;margin-bottom:6px;"><b>${stokEsc_(it.nama)}</b> <span style="color:var(--inks);font-size:11px;">· sekarang: ${stokEsc_(kat)}</span></div>
+    <div style="max-height:320px;overflow-y:auto;border:1px solid var(--bdr);border-radius:8px;padding:2px 8px;margin-bottom:8px;">${opsi}</div>
+    <div style="font-size:10.5px;color:var(--inks);margin-bottom:8px;">Mengubah kategori di master Bahan Baku (berlaku untuk Permintaan Bahan berikutnya, Kode Akun default ikut kategori baru). Riwayat stok opname bahan ini ikut pindah; permintaan/belanja lama tidak diubah.</div>
+    <button class="bico" style="width:100%;" onclick="simpanUbahKatBahan_(this)">💾 Simpan Kategori</button>`;
+  document.getElementById('stok-pic-modal').classList.remove('hide');
+}
+let STOK_UBAH_KAT_ = null;
+async function simpanUbahKatBahan_(btn){
+  const u = STOK_UBAH_KAT_, pil = document.querySelector('#stok-pic-body input[name="stok-kat-baru"]:checked'); if(!u || !pil) return;
+  const ke = pil.value;
+  if(ke === u.dari){ document.getElementById('stok-pic-modal').classList.add('hide'); return; }
+  if(btn) btn.disabled = true; showOvl('Mengubah kategori…');
+  try{
+    const qs = new URLSearchParams({action:'ubahKategoriBahan', nama:u.nama, dari:u.dari, ke}).toString();
+    const r = await gasFetch(APP.GAS_URL + '?' + qs + '&t=' + Date.now());
+    if(!r.success) throw new Error(r.message);
+    document.getElementById('stok-pic-modal').classList.add('hide');
+    toast(`${u.nama}: ${u.dari} → ${ke} ✓`, 'ok');
+    STOK_BUKA_[ke] = true;
+    await loadStok_(STOK_.tanggal);
+  }catch(e){ toast(e.message, 'err'); }
+  finally{ hideOvl(); if(btn) btn.disabled = false; }
 }
 async function simpanStokPic_(btn){
   const j = STOK_, kat = j.kategoriSemua || [], data = {};
