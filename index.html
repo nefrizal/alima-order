@@ -444,8 +444,10 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div class="gf-sec" data-gf="gf_porsi">
   <div class="stitle" style="margin-top:20px;">🍽️ Harga per Porsi per Komponen (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
   <div id="gf-porsi-chart"><div class="empty"><div class="eico">🍽️</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
-  <div id="gf-porsi-komp"></div>
   </div>
+  <!-- akses tab terpisah: % belanja per komponen (bulan berjalan) & kartu Per komponen — diisi renderHargaPorsiKomp_ -->
+  <div class="gf-sec" data-gf="gf_porsi_pct"><div id="gf-porsi-pct"></div></div>
+  <div class="gf-sec" data-gf="gf_porsi_komp"><div id="gf-porsi-komp"></div></div>
 
   <div class="gf-sec" data-gf="gf_piutang">
     <div class="stitle" style="margin-top:20px;">🧾 Piutang: Umur &amp; Pelanggan <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button></div>
@@ -4172,11 +4174,12 @@ let GF_OBS_ = null;
 function gfMuatGrup_(grup){
   if(GF_SUDAH_[grup]) return; GF_SUDAH_[grup] = true;
   const g = gfBoleh_, a = GF_AMBIL_;
-  if(grup === 'jual'){ if(g('gf_bulanan') || g('gf_laba') || g('gf_peng') || g('gf_porsi')) loadGrafik(false, a); }
+  const gP = ['gf_porsi','gf_porsi_pct','gf_porsi_komp'].some(g); // 3 grafik harga per porsi (akses terpisah, data sama)
+  if(grup === 'jual'){ if(g('gf_bulanan') || g('gf_laba') || g('gf_peng') || gP) loadGrafik(false, a); }
   else if(grup === 'beli'){
     // rasio BPP/non-BPP/sisa butuh data penjualan & pembelian sekaligus
-    if(g('gf_laba') || g('gf_peng') || g('gf_porsi')) gfMuatGrup_('jual');
-    if(g('gf_peng') || g('gf_peng_harian') || g('gf_laba') || g('gf_porsi')) loadGrafikPengeluaran(false, a);
+    if(g('gf_laba') || g('gf_peng') || gP) gfMuatGrup_('jual');
+    if(g('gf_peng') || g('gf_peng_harian') || g('gf_laba') || gP) loadGrafikPengeluaran(false, a);
     if(g('gf_laba')) gfMuatGrup_('cash'); // popup hutang vs laba butuh data hutang supplier (cashflow)
   }
   else if(grup === 'cash'){ if(['gf_posisi','gf_piutang','gf_laba','gf_hutang','gf_aruskas','gf_pelanggan','gf_ulang'].some(g)) loadCashflow_(false, a); }
@@ -4192,7 +4195,7 @@ function loadGrafikSemua_(ambil){
   if(gfBoleh_('gf_harian')) loadGrafikHarian(GF_AMBIL_);
   // dua grafik teratas langsung; sisanya menunggu mendekati layar (rootMargin 400px)
   gfMuatGrup_('jual');
-  const peta = { gf_harian:'jual', gf_bulanan:'jual', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_porsi:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_hutang:'cash', gf_saldo:'cash', gf_aruskas:'cash', gf_pelanggan:'cash', gf_ulang:'cash', gf_keblauk:'lauk', gf_laukpilih:'lauk', gf_tambahpilih:'lauk', gf_sayurpilih:'lauk' };
+  const peta = { gf_harian:'jual', gf_bulanan:'jual', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_porsi:'beli', gf_porsi_pct:'beli', gf_porsi_komp:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_hutang:'cash', gf_saldo:'cash', gf_aruskas:'cash', gf_pelanggan:'cash', gf_ulang:'cash', gf_keblauk:'lauk', gf_laukpilih:'lauk', gf_tambahpilih:'lauk', gf_sayurpilih:'lauk' };
   const grupSec = el => String(el.dataset.gf).split(' ').map(k => peta[k]).find(Boolean); // section boleh punya >1 kunci
   const secs = Array.from(document.querySelectorAll('#panel-grafik .gf-sec, #panel-analisis .gf-sec')).filter(el => grupSec(el) && String(el.dataset.gf).split(' ').some(gfBoleh_));
   if(!('IntersectionObserver' in window)){ secs.forEach(el => gfMuatGrup_(grupSec(el))); return; }
@@ -4949,6 +4952,8 @@ function hargaPorsiData_(){
   return { bulan, seri, total, bulanIni };
 }
 function renderHargaPorsi_(){
+  // grafik utama tak boleh dilihat (akses tab) → langsung isi % belanja & Per komponen (section tersembunyi tak pernah "terlihat")
+  if(!gfBoleh_('gf_porsi')){ const D0 = hargaPorsiData_(); if(D0 && D0.bulan.length) renderHargaPorsiKomp_(D0); return; }
   if(gfTundaCek_('gf-porsi-chart', renderHargaPorsi_)) return;
   const el = document.getElementById('gf-porsi-chart'); if(!el) return;
   const D = hargaPorsiData_();
@@ -5156,8 +5161,9 @@ function renderHargaPorsiKomp_(D){
   const isi = kel.map(k => `<div style="font-size:11.5px;font-weight:700;color:var(--inkm);margin:10px 0 5px;">${k.grup}</div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">${k.item.map(kartu).join('')}</div>`).join('');
   HARGA_PORSI_KOMP_ = daftar;
-  const peringkat = porsiPeringkatSvg_(D, daftar, totBl, rp, fPct);
-  el.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>${peringkat}
+  const elP = document.getElementById('gf-porsi-pct');
+  if(elP) elP.innerHTML = porsiPeringkatSvg_(D, daftar, totBl, rp, fPct);
+  el.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>
     <div style="font-size:12.5px;font-weight:700;margin-top:14px;">Per komponen <span style="font-weight:400;font-size:10px;color:var(--inks);">· Rp/porsi per bulan · batang arsir = bulan berjalan · label biru "% belanja" = belanja komponen ÷ total belanja semua komponen (bulan terakhir) · garis putus-putus hijau 🎯 = target (merah bila bulan terakhir di atas target)${adminTg ? '; klik garis/🎯 untuk mengisi atau mengganti' : ''} · klik kartu = tabel</span></div>${isi}
     <div style="font-size:10px;color:var(--inks);margin-top:6px;">Lauk utama: belanja dipilah dari Nama Bahan (telur → dendeng → dendeng lada hitam ("has"/"lada hitam") → ayam → udang → sotong/cumi → ikan fillet (fillet/dori) → ikan ekor → daging/sapi). Total daging = daging + dendeng + dendeng lada hitam; Total sambal = cabe merah + cabe hijau + tomat, dibagi porsi order yang lauk utamanya memuat jenis itu (1 order "Ayam + Daging" dihitung di keduanya). "Lauk utama lain" (tahu, tempe, dll) ÷ semua porsi lauk utama. Sambal: tomat, cabe/cabai hijau, cabe/cabai lainnya (merah, keriting, rawit) = cabe merah — ÷ porsi sambal. Bumbu: santan/kelapa, minyak, sisanya bumbu lain — semua ÷ porsi nasi.</div>`;
 }
