@@ -8540,14 +8540,23 @@ function renderStok_(){
   const jd = document.getElementById('stok-judul'); if(jd) jd.textContent = '📦 Stok Opname Tanggal ' + stokTglPanjang_(j.tanggal);
   const chip = (t, label) => `<button class="bico" onclick="stokPilihTanggal_('${t}')" style="${t === j.tanggal ? 'background:#C2410C;color:#fff;' : ''}">${label}</button>`;
   const lainnya = (j.tanggalList || []).filter(t => t !== j.hariIni).slice(0, 6);
-  const nav = `<div style="display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap;">
+  const jd2 = j.jadwal;
+  const infoJadwal = jd2 ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#FFF4EA;border:1px solid #F5D3B5;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:12px;">
+      <span>📅 Jadwal opname: <b>${stokTglPanjang_(jd2.berikut)}</b> <span style="font-size:10.5px;color:var(--inks);">(${jd2.dipilihAdmin ? 'dipilih admin' : 'default: hari terakhir bulan'})</span></span>
+      ${j.admin ? `<span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;"><button class="bico" onclick="bukaJadwalStok_()">✏️ Ubah tanggal</button><button class="bico" onclick="kirimInfoStokWa_(this)" title="Kirim info jadwal ke grup WA Karyawan KCI sekarang">📣 Kirim WA</button></span>` : ''}
+      <div style="flex-basis:100%;font-size:10.5px;color:var(--inks);">Info otomatis dikirim ke grup WA <b>Karyawan KCI</b> sehari sebelumnya (±09:00). Tab Stok Opname untuk PIC hanya muncul pada tanggal itu.</div></div>` : '';
+  if(!j.admin){
+    el.innerHTML = infoJadwal + (j.bukanJadwal ? `<div class="empty"><div class="eico">📅</div><p>Stok opname berikutnya: <b>${jd2 ? stokTglPanjang_(jd2.berikut) : '-'}</b>. Tab ini hanya bisa diisi pada tanggal tersebut.</p></div>` : '');
+    if(j.bukanJadwal) return;
+  }
+  const nav = (j.admin ? infoJadwal : '') + `<div style="display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap;${j.admin ? '' : 'display:none;'}">
     <input type="date" value="${j.tanggal}" max="${j.hariIni}" onchange="stokPilihTanggal_(this.value)" style="width:auto;padding:6px 8px;font-size:13px;">
     ${chip(j.hariIni, 'Hari ini')}
     <button class="bico" onclick="loadStok_(STOK_.tanggal)">↻</button>
     ${j.admin ? '<button class="bico" style="margin-left:auto;" onclick="bukaStokPic_()">👤 Atur PIC</button>' : ''}</div>
-    ${lainnya.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;font-size:11px;align-items:center;"><span style="color:var(--inks);">Opname sebelumnya:</span>${lainnya.map(t => chip(t, stokTglPendek_(t))).join('')}</div>` : ''}`;
+    ${lainnya.length && j.admin ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;font-size:11px;align-items:center;"><span style="color:var(--inks);">Opname sebelumnya:</span>${lainnya.map(t => chip(t, stokTglPendek_(t))).join('')}</div>` : ''}`;
   if(j.bukanPic){
-    el.innerHTML = nav + '<div class="empty"><div class="eico">🔒</div><p>Anda belum ditunjuk sebagai PIC kategori bahan baku mana pun. Hubungi admin.</p></div>'; return;
+    el.innerHTML = (j.admin ? nav : infoJadwal) + '<div class="empty"><div class="eico">🔒</div><p>Anda belum ditunjuk sebagai PIC kategori bahan baku mana pun. Hubungi admin.</p></div>'; return;
   }
   const kartu = j.kategoriList.map(k => {
     const buka = !!STOK_BUKA_[k.kategori], lengkap = k.total > 0 && k.terisi >= k.total;
@@ -8561,7 +8570,7 @@ function renderStok_(){
           <input type="number" inputmode="decimal" min="0" step="any" data-kat="${stokEsc_(k.kategori)}" data-ix="${ix}" oninput="STOK_DRAFT_[this.dataset.kat+'|'+this.dataset.ix]=this.value" value="${STOK_DRAFT_[k.kategori+'|'+ix]!==undefined ? STOK_DRAFT_[k.kategori+'|'+ix] : (it.stok!=null ? it.stok : '')}" ${k.bisaIsi ? '' : 'disabled'} style="width:80px;padding:5px 6px;font-size:13px;text-align:right;">
           <span style="font-size:11px;color:var(--inks);display:inline-block;min-width:34px;text-align:left;">${stokEsc_(it.satuan)}</span></td></tr>`).join('');
       isi = `<div style="padding:4px 10px 10px;">${k.items.length ? `<table style="width:100%;border-collapse:collapse;">${baris}</table>` : '<div style="font-size:12px;color:var(--inks);padding:8px 0;">Belum ada bahan di master Bahan Baku untuk kategori ini.</div>'}
-        ${k.bisaIsi && k.items.length ? `<button class="bico" style="margin-top:8px;width:100%;" onclick="simpanStok_('${stokEsc_(k.kategori).replace(/'/g,"\\'")}',this)">💾 Simpan ${stokEsc_(k.kategori)}</button>` : (k.bisaIsi ? '' : '<div style="font-size:11px;color:var(--inks);margin-top:6px;">Tanggal ini sudah lewat — hanya bisa dilihat (PIC hanya bisa mengisi hari ini atau kemarin).</div>')}
+        ${k.bisaIsi && k.items.length ? `<button class="bico" style="margin-top:8px;width:100%;" onclick="simpanStok_('${stokEsc_(k.kategori).replace(/'/g,"\\'")}',this)">💾 Simpan ${stokEsc_(k.kategori)}</button>` : (k.bisaIsi ? '' : '<div style="font-size:11px;color:var(--inks);margin-top:6px;">Hanya bisa dilihat (PIC hanya bisa mengisi pada tanggal eksekusi).</div>')}
         ${k.waktu ? `<div style="font-size:10px;color:var(--inks);margin-top:6px;">Terakhir diisi ${stokEsc_(k.oleh)} · ${new Date(k.waktu).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}</div>` : ''}</div>`;
     }
     return `<div style="border:1px solid var(--bdr);border-radius:12px;background:var(--card);margin-bottom:8px;overflow:hidden;">
@@ -8570,7 +8579,7 @@ function renderStok_(){
         <span style="font-size:11px;font-weight:700;color:${warna};">${lengkap ? '✔ ' : ''}${k.terisi}/${k.total}</span>
         <span style="font-size:12px;color:var(--inks);">${buka ? '▲' : '▼'}</span></div>${isi}</div>`;
   }).join('');
-  el.innerHTML = nav + (kartu || '<div class="empty"><div class="eico">📦</div><p>Belum ada kategori.</p></div>');
+  el.innerHTML = (j.admin ? nav : infoJadwal) + (kartu || '<div class="empty"><div class="eico">📦</div><p>Belum ada kategori.</p></div>');
 }
 function stokToggle_(kat){ STOK_BUKA_[kat] = !STOK_BUKA_[kat]; renderStok_(); }
 function bagiItemUrl_(items, batas){
@@ -8634,6 +8643,42 @@ function bukaUbahKatBahan_(kat, ix){
   document.getElementById('stok-pic-modal').classList.remove('hide');
 }
 let STOK_UBAH_KAT_ = null;
+// ── Jadwal stok opname (admin): default hari terakhir bulan; pilih tanggal lain (1 per bulan) ──
+function bukaJadwalStok_(){
+  const j = STOK_; if(!j || !j.admin || !j.jadwal) return;
+  const t = j.jadwal.berikut;
+  document.getElementById('stok-pic-judul').textContent = '📅 Jadwal Stok Opname';
+  document.getElementById('stok-pic-body').innerHTML = `<div style="font-size:12px;margin-bottom:8px;">Sekarang: <b>${stokTglPanjang_(t)}</b> ${j.jadwal.dipilihAdmin ? '(dipilih admin)' : '(default: hari terakhir bulan)'}</div>
+    <label style="font-size:12px;">Tanggal eksekusi baru</label>
+    <input type="date" id="stok-jadwal-tgl" value="${t}" min="${j.hariIni}" style="width:100%;padding:8px;font-size:14px;margin:4px 0 8px;">
+    <div style="font-size:10.5px;color:var(--inks);margin-bottom:8px;">Satu tanggal per bulan — tanggal yang dipilih menggantikan hari terakhir bulan itu. Bulan lain tetap default (hari terakhir). Info WA ke grup Karyawan KCI dikirim otomatis sehari sebelumnya.</div>
+    <button class="bico" style="width:100%;margin-bottom:6px;" onclick="simpanJadwalStok_(this)">💾 Simpan Tanggal</button>
+    ${j.jadwal.dipilihAdmin ? `<button class="bico" style="width:100%;" onclick="simpanJadwalStok_(this,'${t.slice(0,7)}')">↩️ Kembali ke default (hari terakhir bulan)</button>` : ''}`;
+  document.getElementById('stok-pic-modal').classList.remove('hide');
+}
+async function simpanJadwalStok_(btn, resetBulan){
+  const p = { action:'setJadwalStokOpname' };
+  if(resetBulan) p.reset = resetBulan; else { const v = (document.getElementById('stok-jadwal-tgl') || {}).value; if(!v){ toast('Pilih tanggal dulu.', 'err'); return; } p.tanggal = v; }
+  if(btn) btn.disabled = true; showOvl('Menyimpan jadwal…');
+  try{
+    const r = await gasFetch(APP.GAS_URL + '?' + new URLSearchParams(p).toString() + '&t=' + Date.now());
+    if(!r.success) throw new Error(r.message);
+    document.getElementById('stok-pic-modal').classList.add('hide');
+    toast('Jadwal opname: ' + stokTglPanjang_(r.jadwal.berikut) + ' ✓', 'ok');
+    await loadStok_(STOK_.tanggal);
+  }catch(e){ toast(e.message, 'err'); }
+  finally{ hideOvl(); if(btn) btn.disabled = false; }
+}
+async function kirimInfoStokWa_(btn){
+  if(!confirm('Kirim info jadwal stok opname ke grup WA Karyawan KCI sekarang?')) return;
+  if(btn) btn.disabled = true; showOvl('Mengirim WA…');
+  try{
+    const r = await gasFetch(APP.GAS_URL + '?action=kirimInfoStokWaSekarang&t=' + Date.now());
+    if(!r.success) throw new Error(r.message);
+    toast('Info terkirim ke ' + r.tujuan + ' ✓', 'ok');
+  }catch(e){ toast(e.message, 'err'); }
+  finally{ hideOvl(); if(btn) btn.disabled = false; }
+}
 async function simpanUbahKatBahan_(btn){
   const u = STOK_UBAH_KAT_, pil = document.querySelector('#stok-pic-body input[name="stok-kat-baru"]:checked'); if(!u || !pil) return;
   const ke = pil.value;
