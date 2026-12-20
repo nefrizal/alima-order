@@ -8566,7 +8566,7 @@ function renderStok_(){
     }
     return `<div style="border:1px solid var(--bdr);border-radius:12px;background:var(--card);margin-bottom:8px;overflow:hidden;">
       <div onclick="stokToggle_('${stokEsc_(k.kategori).replace(/'/g,"\\'")}')" style="cursor:pointer;padding:10px;display:flex;align-items:center;gap:8px;">
-        <div style="flex:1;"><b style="font-size:13px;">${stokEsc_(k.kategori)}</b><div style="font-size:10px;color:var(--inks);">PIC: ${picTxt}</div></div>
+        <div style="flex:1;"><b style="font-size:13px;">${stokEsc_(k.kategori)}</b><div style="font-size:10px;color:var(--inks);">PIC: ${j.admin ? `<span onclick="event.stopPropagation();bukaStokPic_('${stokEsc_(k.kategori).replace(/'/g,"\\'")}')" title="Klik untuk mengatur PIC" style="cursor:pointer;text-decoration:underline dotted;">${picTxt} ✏️</span>` : picTxt}</div></div>
         <span style="font-size:11px;font-weight:700;color:${warna};">${lengkap ? '✔ ' : ''}${k.terisi}/${k.total}</span>
         <span style="font-size:12px;color:var(--inks);">${buka ? '▲' : '▼'}</span></div>${isi}</div>`;
   }).join('');
@@ -8603,20 +8603,23 @@ async function simpanStok_(kat, btn){
   }catch(e){ toast(e.message, 'err'); }
   finally{ hideOvl(); if(btn) btn.disabled = false; }
 }
-function bukaStokPic_(){
+let STOK_PIC_KAT_ = []; // kategori yg sedang diatur di modal (hanya ini yg dikirim ke setStokPIC; lainnya tetap)
+function bukaStokPic_(hanyaKat){
   const j = STOK_; if(!j || !j.admin) return;
   const kat = j.kategoriSemua || [], pic = j.picSemua || {};
+  STOK_PIC_KAT_ = hanyaKat ? kat.filter(k => k === hanyaKat) : kat.slice();
   const body = kat.map((k, ki) => {
+    if(STOK_PIC_KAT_.indexOf(k) < 0) return '';
     const dipilih = new Set((pic[k] || []).map(p => p.email));
     const cek = j.karyawan.map(u => `<label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 0;cursor:pointer;"><input type="checkbox" style="-webkit-appearance:checkbox!important;appearance:checkbox!important;width:20px!important;height:20px!important;min-width:20px!important;padding:0!important;margin:0!important;flex:none;accent-color:#C2410C;cursor:pointer;" data-pk="${ki}" value="${stokEsc_(u.email)}" data-nama="${stokEsc_(u.nama)}" ${dipilih.has(u.email) ? 'checked' : ''}> ${stokEsc_(u.nama)} <span style="color:var(--inks);font-size:10px;">${stokEsc_(u.role)}</span><span class="pic-ket" style="color:var(--inks);font-size:10px;"></span></label>`).join('');
-    return `<div style="margin-bottom:10px;"><b style="font-size:13px;">${stokEsc_(k)}</b><div style="max-height:110px;overflow-y:auto;border:1px solid var(--bdr);border-radius:8px;padding:4px 8px;margin-top:4px;">${cek || '<i style="font-size:12px;">Belum ada karyawan.</i>'}</div></div>`;
+    return `<div style="margin-bottom:10px;"><b style="font-size:13px;">${stokEsc_(k)}</b><div style="max-height:${hanyaKat ? 320 : 110}px;overflow-y:auto;border:1px solid var(--bdr);border-radius:8px;padding:4px 8px;margin-top:4px;">${cek || '<i style="font-size:12px;">Belum ada karyawan.</i>'}</div></div>`;
   }).join('');
   document.getElementById('stok-pic-body').innerHTML = `<div style="font-size:11px;color:var(--inks);margin-bottom:8px;">Centang karyawan yang bertanggung jawab mengisi stok opname tiap kategori (boleh lebih dari satu orang). Admin selalu bisa mengisi semua kategori.</div>${body}<button class="bico" style="width:100%;" onclick="simpanStokPic_(this)">💾 Simpan PIC</button>`;
   document.getElementById('stok-pic-modal').classList.remove('hide');
 }
 async function simpanStokPic_(btn){
   const j = STOK_, kat = j.kategoriSemua || [], data = {};
-  kat.forEach(k => data[k] = []);
+  STOK_PIC_KAT_.forEach(k => data[k] = []);
   document.querySelectorAll('#stok-pic-body input[data-pk]:checked').forEach(c => data[kat[Number(c.dataset.pk)]].push({email:c.value, nama:c.dataset.nama}));
   if(btn) btn.disabled = true; showOvl('Menyimpan PIC…');
   try{
