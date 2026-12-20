@@ -5184,7 +5184,9 @@ function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
     const tip = esc(`${d.nama} · ${formatBulanLabel_(b)} (s.d. hari ini) · belanja ${rp(d.bl)} = ${fPct(d.pct)} dari total belanja komponen ${rp(totBl[i])}${d.rpp !== null ? ' · aktual ' + rp(d.rpp) + '/porsi' : ''}${d.tg ? ' · target ' + rp(d.tg) + '/porsi' : ''}`);
     const klik = d.idx >= 0 ? ` style="cursor:pointer;" onclick="bukaHargaPorsiKomp_(${d.idx})"` : '';
     svg += `<g${klik}><title>${tip}</title><rect x="${k * step}" y="0" width="${step}" height="${top + H}" fill="transparent"/>`;
-    if(hh > 0) svg += `<path d="M${x},${top + H} V${y + Math.min(4, hh)} Q${x},${y} ${x + Math.min(4, bw / 2)},${y} H${x + bw - Math.min(4, bw / 2)} Q${x + bw},${y} ${x + bw},${y + Math.min(4, hh)} V${top + H} Z" fill="${PORSI_WARNA_}"/>`;
+    // warna batang: merah = aktual > 120% target; biru = ada target (≤ 120%); abu-abu = belum ada target
+    const warna = !d.tg ? '#B5AAA0' : (d.rpp !== null && d.rpp > d.tg * 1.2 ? '#C0392B' : '#2a78d6');
+    if(hh > 0) svg += `<path d="M${x},${top + H} V${y + Math.min(4, hh)} Q${x},${y} ${x + Math.min(4, bw / 2)},${y} H${x + bw - Math.min(4, bw / 2)} Q${x + bw},${y} ${x + bw},${y + Math.min(4, hh)} V${top + H} Z" fill="${warna}"/>`;
     const lewat = d.tg && d.rpp !== null && d.rpp > d.tg;
     if(d.rpp !== null) svg += `<text x="${cx}" y="${y - 3}" font-size="7" font-weight="700" fill="${lewat ? '#C0392B' : '#1A1208'}" text-anchor="middle">${rb(d.rpp)}</text>`;
     // target: di DALAM batang bagian atas (putih); batang terlalu pendek → di atas angka aktual (hijau)
@@ -5192,7 +5194,7 @@ function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
       : `<text x="${cx}" y="${y - (d.rpp !== null ? 11 : 3)}" font-size="7" font-weight="700" fill="#1B7A4A" text-anchor="middle">${rb(d.tg)}</text>`;
     svg += `<text transform="translate(${cx + 2.5},${top + H + 5}) rotate(-90)" font-size="8.5" fill="#5C4A3A" text-anchor="end">${esc(d.nama)}</text></g>`;
   });
-  return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · tinggi batang = porsi belanja (Pareto: terbesar → terkecil) · angka di atas batang = Rp/porsi aktual (merah = di atas target), angka putih di dalam batang = target; dalam ribu Rp (8,5 = Rp 8.500)</span></div>
+  return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · tinggi batang = porsi belanja (Pareto: terbesar → terkecil) · angka di atas batang = Rp/porsi aktual (merah = di atas target), angka putih di dalam batang = target; dalam ribu Rp (8,5 = Rp 8.500) · batang <b style="color:#C0392B">merah</b> = aktual &gt; 20% di atas target, <b style="color:#2a78d6">biru</b> = masih dalam batas, <b style="color:#9C8F84">abu-abu</b> = belum ada target</span></div>
     <svg width="100%" viewBox="-4 -8 ${W + 8} ${top + H + 92}" style="display:block;margin-top:4px;">${svg}</svg>
     <div style="font-size:10px;color:var(--inks);">% = belanja komponen ÷ total belanja semua komponen bulan ini (${rp(totBl[i])}; termasuk sambal lain yang tidak ditampilkan di sini). Sentuh batang = rincian; klik = tabel komponen.</div>`;
 }
