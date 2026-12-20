@@ -5156,11 +5156,39 @@ function renderHargaPorsiKomp_(D){
   const isi = kel.map(k => `<div style="font-size:11.5px;font-weight:700;color:var(--inkm);margin:10px 0 5px;">${k.grup}</div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">${k.item.map(kartu).join('')}</div>`).join('');
   HARGA_PORSI_KOMP_ = daftar;
-  el.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>
+  const peringkat = porsiPeringkatSvg_(D, daftar, totBl, rp, fPct);
+  el.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>${peringkat}
     <div style="font-size:12.5px;font-weight:700;margin-top:14px;">Per komponen <span style="font-weight:400;font-size:10px;color:var(--inks);">· Rp/porsi per bulan · batang arsir = bulan berjalan · label biru "% belanja" = belanja komponen ÷ total belanja semua komponen (bulan terakhir) · garis putus-putus hijau 🎯 = target (merah bila bulan terakhir di atas target)${adminTg ? '; klik garis/🎯 untuk mengisi atau mengganti' : ''} · klik kartu = tabel</span></div>${isi}
-    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Lauk utama: belanja dipilah dari Nama Bahan (telur → dendeng → ayam → udang → sotong/cumi → ikan → daging/sapi), dibagi porsi order yang lauk utamanya memuat jenis itu (1 order "Ayam + Daging" dihitung di keduanya). "Lauk utama lain" (tahu, tempe, dll) ÷ semua porsi lauk utama. Sambal: tomat, cabe/cabai hijau, cabe/cabai lainnya (merah, keriting, rawit) = cabe merah — ÷ porsi sambal. Bumbu: santan/kelapa, minyak, sisanya bumbu lain — semua ÷ porsi nasi.</div>`;
+    <div style="font-size:10px;color:var(--inks);margin-top:6px;">Lauk utama: belanja dipilah dari Nama Bahan (telur → dendeng → dendeng lada hitam ("has"/"lada hitam") → ayam → udang → sotong/cumi → ikan fillet (fillet/dori) → ikan ekor → daging/sapi). Total daging = daging + dendeng + dendeng lada hitam; Total sambal = cabe merah + cabe hijau + tomat, dibagi porsi order yang lauk utamanya memuat jenis itu (1 order "Ayam + Daging" dihitung di keduanya). "Lauk utama lain" (tahu, tempe, dll) ÷ semua porsi lauk utama. Sambal: tomat, cabe/cabai hijau, cabe/cabai lainnya (merah, keriting, rawit) = cabe merah — ÷ porsi sambal. Bumbu: santan/kelapa, minyak, sisanya bumbu lain — semua ÷ porsi nasi.</div>`;
 }
 let HARGA_PORSI_KOMP_ = [];
+// ── Peringkat % belanja per komponen BULAN BERJALAN (batang, urut terbesar → terkecil, kiri → kanan). Klik batang = tabel komponen itu ──
+const PORSI_PERINGKAT_ = ['Ayam','Total daging','Ikan fillet','Ikan ekor','Udang','Sotong','Lauk utama lain','Total sambal','Santan','Minyak goreng','Bumbu lain','Nasi','Tambahan','Sayur','Kerupuk','Buah','Air Mineral'];
+function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
+  let i = D.bulan.indexOf(D.bulanIni); if(i < 0) i = D.bulan.length - 1;
+  if(i < 0 || !(totBl[i] > 0)) return '';
+  const b = D.bulan[i];
+  const data = PORSI_PERINGKAT_.map(nama => {
+    const idx = daftar.findIndex(s => s.nama === nama), t = idx >= 0 ? daftar[idx].titik[i] : null;
+    const bl = t ? t.belanja || 0 : 0;
+    return { nama, idx, bl, rpp: t ? t.rp : null, pct: bl / totBl[i] * 100 };
+  }).sort((x, y) => y.pct - x.pct);
+  const n = data.length, W = 360, step = W / n, bw = Math.max(8, step - 4), H = 120, top = 14, maks = Math.max(1, ...data.map(d => d.pct));
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let svg = `<line x1="0" y1="${top + H}" x2="${W}" y2="${top + H}" stroke="#EDE3D8"/>`;
+  data.forEach((d, k) => {
+    const x = k * step + (step - bw) / 2, cx = x + bw / 2, hh = d.pct > 0 ? Math.max(2, d.pct / maks * H) : 0, y = top + H - hh;
+    const tip = esc(`${d.nama} · ${formatBulanLabel_(b)} (s.d. hari ini) · belanja ${rp(d.bl)} = ${fPct(d.pct)} dari total belanja komponen ${rp(totBl[i])}${d.rpp !== null ? ' · ' + rp(d.rpp) + '/porsi' : ''}`);
+    const klik = d.idx >= 0 ? ` style="cursor:pointer;" onclick="bukaHargaPorsiKomp_(${d.idx})"` : '';
+    svg += `<g${klik}><title>${tip}</title><rect x="${k * step}" y="0" width="${step}" height="${top + H}" fill="transparent"/>`;
+    if(hh > 0) svg += `<path d="M${x},${top + H} V${y + Math.min(4, hh)} Q${x},${y} ${x + Math.min(4, bw / 2)},${y} H${x + bw - Math.min(4, bw / 2)} Q${x + bw},${y} ${x + bw},${y + Math.min(4, hh)} V${top + H} Z" fill="${PORSI_WARNA_}"/>`;
+    svg += `<text x="${cx}" y="${y - 3}" font-size="7.5" font-weight="700" fill="#1A1208" text-anchor="middle">${d.pct > 0 ? fPct(d.pct).replace('%', '') : '0'}</text>`;
+    svg += `<text transform="translate(${cx + 3},${top + H + 6}) rotate(-55)" font-size="8.5" fill="#5C4A3A" text-anchor="end">${esc(d.nama)}</text></g>`;
+  });
+  return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · angka di atas batang = % · urut terbesar → terkecil</span></div>
+    <svg width="100%" viewBox="-4 0 ${W + 8} ${top + H + 60}" style="display:block;margin-top:4px;">${svg}</svg>
+    <div style="font-size:10px;color:var(--inks);">% = belanja komponen ÷ total belanja semua komponen bulan ini (${rp(totBl[i])}; termasuk Packaging, Telur & sambal lain yang tidak ditampilkan di sini). Sentuh batang = rincian; klik = tabel komponen.</div>`;
+}
 // Total belanja semua komponen per bulan (Σ belanja 10 komponen utama; sub-komponen sudah termasuk di dalamnya)
 function porsiTotalBelanja_(D){ return D.bulan.map((b, i) => D.seri.reduce((t, s) => t + (s.titik[i].belanja || 0), 0)); }
 function bukaHargaPorsiKomp_(idx){
