@@ -5855,11 +5855,16 @@ function tampilCfModal_(judul, rows, kolomNilai, hariAcuan){
   </table></div><div id="cf-edit"></div>` : '<div class="empty"><div class="eico">📭</div><p>Tidak ada order.</p></div>';
   document.getElementById('cf-modal').classList.remove('hide');
 }
-function bukaCfOrder_(bulan, kelas){
+// dariHP = tanggal popup "Hutang supplier & piutang" asal (yyyy-mm-dd) → tampilkan tombol ← kembali ke popup itu
+function bukaCfOrder_(bulan, kelas, dariHP, isiKas){
   const j = CF_DATA_; const c = CF_KELAS_.find(x=>x.k===kelas);
   const rows = j.orders.filter(o => o.tgl.slice(0,7)===bulan && cfFilter_(kelas,o,j.today)).sort((a,b)=>a.tgl<b.tgl?-1:1);
-  CF_REOPEN_ = () => bukaCfOrder_(bulan, kelas);
+  CF_REOPEN_ = () => bukaCfOrder_(bulan, kelas, dariHP, isiKas);
   tampilCfModal_('💰 ' + c.label + ' — ' + formatBulanLabel_(bulan), rows);
+  if(dariHP){
+    const b = document.getElementById('cf-modal-body');
+    b.insertAdjacentHTML('afterbegin', `<div style="margin-bottom:6px;"><a href="#" onclick="bukaHutPiutHari_('${dariHP}', ${isiKas ? 'true' : 'false'});return false;" style="font-size:12px;color:var(--blu);">← Kembali ke Hutang supplier &amp; piutang</a></div>`);
+  }
 }
 function renderPiutang_(){
   if(gfTundaCek_('cf-piutang', renderPiutang_)) return;
@@ -6298,7 +6303,7 @@ function bukaHutPiutHari_(d, isiKas){
     : `<div style="font-size:11px;color:var(--inks);margin-bottom:8px;">🏦 Kas Bank &amp; Tunai hanya bisa diisi finance/admin.</div>`;
   body.innerHTML = kasForm + `<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
       <div style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;"><div style="font-size:10px;color:var(--inks);">Hutang supplier</div><div style="font-size:14px;font-weight:700;color:#E08A00;">${cfRp_(tN)}</div></div>
-      <div onclick="bukaCfOrder_('${d.slice(0,7)}','ke_depan')" title="Klik = Sisa tagihan (acara hari ini/ke depan) — ${formatBulanLabel_(d.slice(0,7))}" style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;cursor:pointer;"><div style="font-size:10px;color:var(--inks);">Piutang <span style="color:var(--blu);">· klik ›</span></div><div style="font-size:14px;font-weight:700;color:#C0392B;">${cfRp_(tP)}</div></div>
+      <div onclick="bukaCfOrder_('${d.slice(0,7)}','ke_depan','${d}',${isiKas ? 'true' : 'false'})" title="Klik = Sisa tagihan (acara hari ini/ke depan) — ${formatBulanLabel_(d.slice(0,7))}" style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;cursor:pointer;"><div style="font-size:10px;color:var(--inks);">Piutang <span style="color:var(--blu);">· klik ›</span></div><div style="font-size:14px;font-weight:700;color:#C0392B;">${cfRp_(tP)}</div></div>
       <div style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;"><div style="font-size:10px;color:var(--inks);">Kas (bank + tunai)</div><div style="font-size:14px;font-weight:700;color:${SALDO_WARNA_.bank};">${K ? cfRp_(kBank + kTunai) : '—'}</div>${K ? `<div style="font-size:10px;color:var(--inks);">bank ${cfRp_(kBank)} · tunai ${cfRp_(kTunai)}</div>` : ''}</div></div>
     <div style="font-weight:700;font-size:12px;margin:4px 0;color:#E08A00;">🏭 Nota supplier <span style="font-weight:400;font-size:10px;color:var(--inks);">${isT ? '(Hutang + yang dilunasi hari ini · klik status untuk mengubah)' : '(status pada tanggal itu)'}</span></div>${supHtml}
     <div style="font-weight:700;font-size:12px;margin:12px 0 4px;color:#C0392B;">🧾 Piutang (acara sudah lewat, belum lunas)</div>${body.innerHTML}
