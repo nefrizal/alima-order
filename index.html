@@ -6321,13 +6321,17 @@ async function cfUbahStatusNota_(no){
 // isiKas = true → dibuka dari batang kanan (piutang / kas / laba): tampilkan form isian Kas Bank & Tunai tanggal itu
 // Baris supplier di pop up Hutang supplier & piutang: klik = buka/tutup daftar tagihan (nota) supplier itu.
 // Supplier yang terbuka diingat (per nama) supaya tetap terbuka setelah pop up digambar ulang (mis. status nota diubah).
-const HP_SUP_BUKA_ = new Set(), HP_SUP_NAMA_ = [];
+// Klik berulang: tertutup → 1 = tagihan (Hutang + dilunasi hari ini) → 2 = semua nota supplier itu (Lunas & Hutang) → tertutup
+const HP_SUP_MODE_ = new Map(), HP_SUP_NAMA_ = [];
+const HP_SUP_IKON_ = ['▸', '▾', '▾▾'];
 function toggleHpSup_(tr, si){
   const nama = HP_SUP_NAMA_[si]; if(nama === undefined) return;
-  const buka = !HP_SUP_BUKA_.has(nama);
-  if(buka) HP_SUP_BUKA_.add(nama); else HP_SUP_BUKA_.delete(nama);
-  tr.closest('table').querySelectorAll(`tr[data-hp-sup="${si}"]`).forEach(x => { x.style.display = buka ? '' : 'none'; });
-  const ik = tr.querySelector('.hp-sup-ikon'); if(ik) ik.textContent = buka ? '▾' : '▸';
+  const mode = ((HP_SUP_MODE_.get(nama) || 0) + 1) % 3;
+  if(mode) HP_SUP_MODE_.set(nama, mode); else HP_SUP_MODE_.delete(nama);
+  const tb = tr.closest('table');
+  tb.querySelectorAll(`tr[data-hp-sup="${si}"]`).forEach(x => { x.style.display = mode === 1 ? '' : 'none'; });
+  tb.querySelectorAll(`tr[data-hp-semua="${si}"]`).forEach(x => { x.style.display = mode === 2 ? '' : 'none'; });
+  const ik = tr.querySelector('.hp-sup-ikon'); if(ik) ik.textContent = HP_SUP_IKON_[mode];
 }
 function bukaHutPiutHari_(d, isiKas){
   const j = CF_DATA_; if(!j) return;
@@ -6344,8 +6348,13 @@ function bukaHutPiutHari_(d, isiKas){
   const per = {}; nota.forEach(n => { const k = n.supplier || '—'; (per[k] = per[k] || {nama:k, hutang:0, total:0, rows:[]}); per[k].total += n.total; if(n.status==='Hutang') per[k].hutang += n.total; per[k].rows.push(n); });
   const sup = Object.values(per).sort((a,b)=>(b.hutang-a.hutang)||(b.total-a.total)), tN = nota.filter(n=>n.status==='Hutang').reduce((t,n)=>t+n.total,0), tP = pt.reduce((t,o)=>t+o.sisa,0);
   HP_SUP_NAMA_.length = 0; sup.forEach(s => HP_SUP_NAMA_.push(s.nama));
-  const supHtml = sup.length ? `<div style="font-size:10px;color:var(--inks);margin-bottom:3px;">Klik nama supplier = tampilkan daftar tagihannya.</div><div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:left;">Status</th><th style="text-align:right;">Total</th></tr>
-    ${sup.map((s, si) => { const buka = HP_SUP_BUKA_.has(s.nama); return `<tr style="background:var(--card);font-weight:700;cursor:pointer;" onclick="toggleHpSup_(this, ${si})" title="Klik = tampilkan / sembunyikan daftar tagihan"><td ${td} colspan="3"><span class="hp-sup-ikon" style="display:inline-block;width:12px;color:var(--blu);">${buka ? '▾' : '▸'}</span>${s.nama} <span style="font-weight:400;color:var(--inks);">(${s.rows.length} nota${s.hutang>0 ? ' · hutang Rp ' + r(s.hutang) : ''})</span></td><td ${tdr}>${r(s.total)}</td></tr>` + s.rows.map(n => `<tr data-hp-sup="${si}" style="${buka ? '' : 'display:none;'}"><td ${td}>${fd(n.tgl)}</td><td ${td}>${n.no}</td><td ${td}>${cfStatusNota_(n.status, n.ubah ? n.no : '', n.bukti)}</td><td ${tdr}>${r(n.total)}</td></tr>`).join(''); }).join('')}
+  const supHtml = sup.length ? `<div style="font-size:10px;color:var(--inks);margin-bottom:3px;">Klik nama supplier = daftar tagihan · klik lagi = semua nota (Lunas &amp; Hutang) · klik lagi = tutup.</div><div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:left;">Status</th><th style="text-align:right;">Total</th></tr>
+    ${sup.map((s, si) => { const mode = HP_SUP_MODE_.get(s.nama) || 0, buka = mode === 1;
+      // semua nota supplier ini (Lunas & Hutang) s.d. tanggal popup, terbaru dulu
+      const semua = cfNotaSemua_().filter(n => (n.supplier || '—') === s.nama && (n.tgl || '') <= d).sort((a,b)=>a.tgl<b.tgl?1:-1);
+      const semuaHtml = `<tr data-hp-semua="${si}" style="${mode === 2 ? '' : 'display:none;'}"><td colspan="4" style="padding:4px;border-bottom:1px solid var(--bdr);font-size:10px;color:var(--inks);background:#F7F3EE;">Semua nota ${s.nama} (${semua.length} · Lunas ${semua.filter(n=>n.status!=='Hutang').length} · Hutang ${semua.filter(n=>n.status==='Hutang').length}) — klik nama supplier lagi untuk menutup</td></tr>`
+        + semua.map(n => `<tr data-hp-semua="${si}" style="${mode === 2 ? '' : 'display:none;'}"><td ${td}>${fd(n.tgl)}</td><td ${td}>${n.no}</td><td ${td}>${cfStatusNota_(n.status, isT ? n.no : '', n.bukti)}</td><td ${tdr}>${r(n.total)}</td></tr>`).join('');
+      return `<tr style="background:var(--card);font-weight:700;cursor:pointer;" onclick="toggleHpSup_(this, ${si})" title="Klik = daftar tagihan · klik lagi = semua nota (Lunas & Hutang) · klik lagi = tutup"><td ${td} colspan="3"><span class="hp-sup-ikon" style="display:inline-block;min-width:12px;color:var(--blu);">${HP_SUP_IKON_[mode]}</span>${s.nama} <span style="font-weight:400;color:var(--inks);">(${s.rows.length} nota${s.hutang>0 ? ' · hutang Rp ' + r(s.hutang) : ''})</span></td><td ${tdr}>${r(s.total)}</td></tr>` + s.rows.map(n => `<tr data-hp-sup="${si}" style="${buka ? '' : 'display:none;'}"><td ${td}>${fd(n.tgl)}</td><td ${td}>${n.no}</td><td ${td}>${cfStatusNota_(n.status, n.ubah ? n.no : '', n.bukti)}</td><td ${tdr}>${r(n.total)}</td></tr>`).join('') + semuaHtml; }).join('')}
     <tr style="font-weight:700;"><td ${td} colspan="3">Total hutang supplier (status Hutang, Rp)</td><td ${tdr}>${r(tN)}</td></tr></table></div>`
     : '<div style="font-size:12px;color:var(--inks);padding:6px 0;">✅ Tidak ada nota supplier berstatus Hutang.</div>';
   const body = document.getElementById('cf-modal-body');
