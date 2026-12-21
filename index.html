@@ -5402,6 +5402,30 @@ function bukaKebLauk_(d, bi){
     <tr style="font-weight:700;"><td colspan="3" style="padding:5px 3px;">Total</td><td style="padding:5px 3px;text-align:right;">${tot.toLocaleString('id-ID',{maximumFractionDigits:2})} ${sat}</td></tr></table>`;
 }
 let HARGA_PORSI_ = null;
+// Snapshot Rp/porsi bulan berjalan per komponen (+ Total) tiap data belanja baru dimuat (lastUpdated berubah);
+// nilai sebelum refresh disimpan di .prev → popup Total bahan per porsi memberi panah ▲ naik / ▼ turun di kolom bulan berjalan.
+const PORSI_SNAP_KEY_ = 'alima_porsi_snap';
+function porsiSnapPerbarui_(){
+  try{
+    const D = hargaPorsiData_(); if(!D || !GF_BELI_) return;
+    const i = D.bulan.indexOf(D.bulanIni); if(i < 0) return;
+    const cur = {}; D.seri.forEach(s => { cur[s.nama] = s.titik[i].rp; }); cur['Total'] = D.total.titik[i].rp;
+    const lu = String(GF_BELI_.lastUpdated || ''), lama = JSON.parse(localStorage.getItem(PORSI_SNAP_KEY_) || 'null');
+    let prev = null;
+    if(lama && lama.b === D.bulanIni) prev = lama.lu === lu ? lama.prev : lama.v; // data sama = refresh belum terjadi → pertahankan pembanding lama
+    localStorage.setItem(PORSI_SNAP_KEY_, JSON.stringify({ lu, b: D.bulanIni, v: cur, prev }));
+  }catch(e){}
+}
+function porsiPanah_(nama, b, v){
+  try{
+    const S = JSON.parse(localStorage.getItem(PORSI_SNAP_KEY_) || 'null');
+    if(!S || S.b !== b || !S.prev || v === null || v === undefined) return '';
+    const p = S.prev[nama]; if(p === null || p === undefined) return '';
+    const a = Math.round(v), q = Math.round(p); if(a === q) return '';
+    const naik = a > q, sel = Math.abs(a - q).toLocaleString('id-ID');
+    return ` <span style="color:${naik ? '#C0392B' : '#1B7A4A'};font-weight:700;" title="Sebelum refresh: ${q.toLocaleString('id-ID')} → ${naik ? 'naik' : 'turun'} ${sel}">${naik ? '▲' : '▼'}</span>`;
+  }catch(e){ return ''; }
+}
 function bukaHargaPorsi_(idx){
   if(!HARGA_PORSI_) return;
   const s = HARGA_PORSI_.semua[idx]; if(!s) return;
@@ -5411,9 +5435,9 @@ function bukaHargaPorsi_(idx){
   const th = 'padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;', td = 'padding:4px;border-bottom:1px solid var(--bdr);';
   document.getElementById('cf-modal-body').innerHTML = s.total
     ? `<table style="width:100%;font-size:11.5px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Komponen</th>${HARGA_PORSI_.D.bulan.map(b => `<th style="${th}">${formatBulanLabel_(b).slice(0,3)}</th>`).join('')}</tr>
-        ${HARGA_PORSI_.D.seri.map(x => `<tr><td style="${td}">${x.nama}</td>${x.titik.map(t => `<td style="${th}">${rp(t.rp)}</td>`).join('')}</tr>`).join('')}
-        <tr style="font-weight:700;"><td style="${td}">Total</td>${s.titik.map(t => `<td style="${th}">${rp(t.rp)}</td>`).join('')}</tr></table>
-        <div style="font-size:10px;color:var(--inks);margin-top:6px;">Rupiah per porsi. Total = jumlah Rp/porsi semua komponen.</div>`
+        ${HARGA_PORSI_.D.seri.map(x => `<tr><td style="${td}">${x.nama}</td>${x.titik.map(t => `<td style="${th}">${rp(t.rp)}${t.berjalan ? porsiPanah_(x.nama, t.b, t.rp) : ''}</td>`).join('')}</tr>`).join('')}
+        <tr style="font-weight:700;"><td style="${td}">Total</td>${s.titik.map(t => `<td style="${th}">${rp(t.rp)}${t.berjalan ? porsiPanah_('Total', t.b, t.rp) : ''}</td>`).join('')}</tr></table>
+        <div style="font-size:10px;color:var(--inks);margin-top:6px;">Rupiah per porsi. Total = jumlah Rp/porsi semua komponen. Kolom bulan berjalan: <span style="color:#C0392B;font-weight:700;">▲</span> naik / <span style="color:#1B7A4A;font-weight:700;">▼</span> turun dibanding data sebelum refresh terakhir (sentuh panah = nilai sebelumnya).</div>`
     : `<table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Bulan</th><th style="${th}">Belanja ${s.kat}</th><th style="${th}">Porsi ${s.kol}</th><th style="${th}">Rp/porsi</th></tr>
         ${s.titik.map(t => `<tr><td style="${td}">${formatBulanLabel_(t.b)}${t.berjalan ? ' <span style="font-size:10px;color:var(--inks);">(berjalan)</span>' : ''}</td><td style="${th}">${rp(t.belanja)}</td><td style="${th}">${rp(t.porsi)}</td><td style="${th}font-weight:700;">${rp(t.rp)}</td></tr>`).join('')}</table>`;
 }
@@ -6440,7 +6464,7 @@ async function loadGrafikPengeluaran(paksa, ambil){
   const updEl = document.getElementById('gf-peng-updated');
   const tampil = (j, lama) => {
     if(j.lastUpdated) updEl.textContent = 'Sumber: sheet PermintaanBahan (tanpa status Batal) · ' + new Date(j.lastUpdated).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}) + (lama ? ' · memperbarui…' : ' · klik ↻ untuk memperbarui');
-    GF_BELI_ = j; renderPengBulanan_();
+    GF_BELI_ = j; porsiSnapPerbarui_(); renderPengBulanan_();
     const sn = document.getElementById('gf-harian-snap-note'); if(sn && j.harianSnapshot) sn.textContent = 'Data per ' + new Date(j.harianSnapshot.waktu).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}) + ' · klik ↻ untuk memperbarui';
     renderGrafikBppSemua_(); if(typeof CF_DATA_ !== 'undefined' && CF_DATA_ && CF_DATA_.orders) renderHutangTagihan_();
   };
