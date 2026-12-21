@@ -179,7 +179,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
 
 <!-- ═══ FORM ═══ -->
 <div class="panel on" id="panel-form">
-  <div id="rev-pop-bar"><div><a href="#" onclick="kembaliDariRevisi_();return false;" style="font-size:12px;color:var(--blu);">← Kembali ke Detail Order</a><h2 style="margin:2px 0 0;font-size:17px;color:var(--ord);">✏️ Revisi Order <span id="rev-pop-no"></span></h2></div><button class="modal-close" onclick="tutupRevPop_(true)">×</button></div>
+  <div id="rev-pop-bar"><div><a href="#" onclick="kembaliDariRevisi_();return false;" style="font-size:12px;color:var(--blu);">← Kembali ke Detail Order</a><h2 style="margin:2px 0 0;font-size:17px;color:var(--ord);">✏️ Revisi Order <span id="rev-pop-no"></span></h2></div><button class="modal-close" onclick="if(confirm('Tutup revisi order? Perubahan revisi yang belum disimpan akan dibuang.'))tutupRevPop_(true)">×</button></div>
 
   <!-- Cari & Edit Order -->
   <div class="sec">
