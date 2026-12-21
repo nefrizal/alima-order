@@ -846,6 +846,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <h2 id="plg-modal-title">👤 Pelanggan</h2>
       <button class="modal-close" onclick="document.getElementById('plg-modal').classList.add('hide')">×</button>
     </div>
+    <div id="plg-modal-kembali"></div>
     <div id="plg-modal-body"></div>
     <div class="sumber-data" style="font-size:10px;color:var(--inks);border-top:1px dashed var(--bdr);margin-top:10px;padding-top:6px;line-height:1.5;">📄 Sumber data (tab Google Sheet): <b>Pelanggan</b> · <b>Orders</b> (riwayat order)</div>
   </div>
@@ -5679,6 +5680,10 @@ async function bukaDetailPelanggan_(i){
   const o = CF_MODAL_ROWS_[i]; if(!o) return;
   const m = document.getElementById('plg-modal'), body = document.getElementById('plg-modal-body');
   document.getElementById('plg-modal-title').textContent = '👤 ' + (o.cust || 'Pelanggan');
+  // dibuka dari pop up piutang/Cashflow (cf-modal tetap terbuka di bawahnya) → tombol ← kembali ke pop up itu
+  { const cf = document.getElementById('cf-modal'), kb = document.getElementById('plg-modal-kembali');
+    const jd = String(document.getElementById('cf-modal-title').textContent || 'daftar sebelumnya').replace(/^\S+\s+/, '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    kb.innerHTML = cf && !cf.classList.contains('hide') ? `<div style="margin-bottom:8px;"><a href="#" onclick="document.getElementById('plg-modal').classList.add('hide');return false;" style="font-size:12px;color:var(--blu);">← Kembali ke ${jd}</a></div>` : ''; }
   m.classList.remove('hide');
   if(!CUSTOMERS.length){
     const c = cGet('alima_custs'); if(c) CUSTOMERS = c;
