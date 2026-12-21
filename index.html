@@ -1421,6 +1421,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       <h2>🖨️ Preview Cetak</h2>
       <button class="modal-close" onclick="tutupPrintPreview()">×</button>
     </div>
+    <div id="print-kembali"></div>
 
     <div id="print-status" style="font-size:12px;color:var(--inks);margin-bottom:10px;text-align:center;"></div>
 
@@ -7997,6 +7998,7 @@ async function sjKirim_(){
   }
 }
 let OD_TERAKHIR_ = null;
+let OD_BUKA_ = null; // buka ulang Detail Order terakhir persis seperti tadi (dipakai tombol ← kembali di Preview Cetak)
 function openOrderDetail(no, infoSaja, oPre){
   const o = oPre || allOrders.find(x => String(x.no_order) === String(no));
   if(!o){ toast('Data order tidak ditemukan (coba refresh).','err'); return; }
@@ -8016,7 +8018,7 @@ function openOrderDetail(no, infoSaja, oPre){
   const tot = Number(o.jumlah_total)||0;
   const bc={Baru:'bb',Proses:'bp',Selesai:'bs',Batal:'bx'};
 
-  OD_TERAKHIR_ = o; waDriverSiapkan_(o);
+  OD_TERAKHIR_ = o; OD_BUKA_ = () => openOrderDetail(no, infoSaja, o); waDriverSiapkan_(o);
   setTimeout(() => { if(serahBerlaku_(o)) serahMulai_(o, waDriverPakai_(o)); else serahHenti_(); antarMuat_(o); }, 0);
   document.getElementById('od-body').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -8100,7 +8102,11 @@ async function bukaDetailInfo_(no){
     }catch(e){ try{hideOvl();}catch(_){} toast('Gagal memuat order: ' + e.message,'err'); return; }
   }
   openOrderDetail(no, true, o);
-  // dibuka dari pop up piutang/Cashflow (cf-modal masih terbuka di bawahnya) → tombol ← kembali ke pop up itu
+  odKembaliCf_();
+  OD_BUKA_ = () => { openOrderDetail(no, true, o); odKembaliCf_(); };
+}
+// Detail Order dibuka dari pop up piutang/Cashflow (cf-modal masih terbuka di bawahnya) → tombol ← kembali ke pop up itu
+function odKembaliCf_(){
   const cf = document.getElementById('cf-modal');
   if(cf && !cf.classList.contains('hide')){
     const jd = String(document.getElementById('cf-modal-title').textContent || 'daftar sebelumnya').replace(/^\S+\s+/, '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -11214,8 +11220,12 @@ function renderKertasPreview_(baris){
 }
 
 function bukaPrintPreview(noOrder){
-  const o = allOrders.find(x => String(x.no_order) === String(noOrder));
+  // order lama (piutang) tidak ada di allOrders → pakai data Detail Order yang sedang terbuka
+  const o = allOrders.find(x => String(x.no_order) === String(noOrder))
+    || (OD_TERAKHIR_ && String(OD_TERAKHIR_.no_order) === String(noOrder) ? OD_TERAKHIR_ : null);
   if(!o){ toast('Data order tidak ditemukan.','err'); return; }
+  const kb = document.getElementById('print-kembali');
+  kb.innerHTML = OD_BUKA_ ? `<div style="margin-bottom:8px;"><a href="#" onclick="tutupPrintPreview();OD_BUKA_();return false;" style="font-size:12px;color:var(--blu);">← Kembali ke Detail Order ${String(o.no_order).replace(/</g,'&lt;')}</a></div>` : '';
 
   PRINT_STATE.jenis = 'order';
   PRINT_STATE.data = o;
@@ -11296,6 +11306,7 @@ async function bukaPrintPreviewNota(noPermintaan){
   document.getElementById('btn-cetak-sekarang').style.background = PRINT_STATE.characteristic ? 'var(--or)' : 'var(--inks)';
 
   hideOvl();
+  document.getElementById('print-kembali').innerHTML = '';
   document.getElementById('print-preview-modal').classList.remove('hide');
 }
 function tutupPrintPreview(){
