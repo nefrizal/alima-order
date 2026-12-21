@@ -8095,6 +8095,12 @@ async function bukaDetailInfo_(no){
     }catch(e){ try{hideOvl();}catch(_){} toast('Gagal memuat order: ' + e.message,'err'); return; }
   }
   openOrderDetail(no, true, o);
+  // dibuka dari pop up piutang/Cashflow (cf-modal masih terbuka di bawahnya) → tombol ← kembali ke pop up itu
+  const cf = document.getElementById('cf-modal');
+  if(cf && !cf.classList.contains('hide')){
+    const jd = String(document.getElementById('cf-modal-title').textContent || 'daftar sebelumnya').replace(/^\S+\s+/, '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    document.getElementById('od-body').insertAdjacentHTML('afterbegin', `<div style="margin-bottom:8px;"><a href="#" onclick="closeOrderDetail();return false;" style="font-size:12px;color:var(--blu);">← Kembali ke ${jd}</a></div>`);
+  }
 }
 // Ketuk nomor order di Detail Order → form Order dalam mode revisi tampil sebagai POP UP layar penuh (semua item bisa diedit)
 let REV_POP_ = false, REV_POP_AWAL_ON_ = false;
