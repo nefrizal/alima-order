@@ -7,6 +7,7 @@ function siapkan(prop) {
   const p = Object.assign({}, prop);
   g.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k in p ? p[k] : null), setProperty: (k, v) => { p[k] = v; } }) };
   g.Utilities = { formatDate: () => '20261221' };
+  g.AUTO_REPLY_NOMOR_UJI = []; g.normalizePhone = s => String(s || '').replace(/\D/g, ''); // global GAS (AutoReplyBackend.js)
   const dipanggil = [];
   g.balasAIGemini_ = () => { dipanggil.push('gemini'); return { teks: 'G', info: '' }; };
   g.balasAIClaude_ = () => { dipanggil.push('claude'); return { teks: 'C', info: '' }; };
