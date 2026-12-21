@@ -42,6 +42,7 @@ main{max-width:760px;margin:0 auto;padding:16px 14px 80px;}
 #panel-form.rev-pop{position:fixed;inset:0;z-index:250;background:#FFFBF7;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px 60px;}
 #rev-pop-bar{display:none;position:sticky;top:0;z-index:5;background:#FFFBF7;padding:12px 0 10px;margin-bottom:6px;border-bottom:1px solid var(--bdr);align-items:center;justify-content:space-between;}
 #panel-form.rev-pop #rev-pop-bar{display:flex;}
+body:not(.lihat-sumber) .sumber-data, body:not(.lihat-sumber) #cf-modal-sumber, body:not(.lihat-sumber) .sheet-link-box{display:none !important;}
 .sec{background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:16px;margin-bottom:14px;box-shadow:var(--sh);}
 .stitle{font-family:'Playfair Display',serif;font-size:14px;font-weight:700;color:var(--ord);margin-bottom:13px;padding-bottom:9px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;gap:7px;}
 .fld{margin-bottom:11px;}.fld:last-child{margin-bottom:0;}
@@ -1815,8 +1816,10 @@ function sumberGid_(){
   }).catch(() => SHEET_GID_).finally(() => { SHEET_GID_MUAT_ = null; });
   return SHEET_GID_MUAT_;
 }
+// Kotak "Sumber data (tab Google Sheet)" hanya untuk admin, finance & sales (role lain: disembunyikan lewat CSS body.lihat-sumber)
+function bolehLihatSumber_(){ return !!(CURRENT_USER && ['admin','finance','sales'].includes(CURRENT_USER.role)); }
 function sumberLink_(el){
-  if(!el) return;
+  if(!el || !bolehLihatSumber_()) return;
   sumberGid_().then(G => {
     if(!G || !G.ss) return;
     el.querySelectorAll('b').forEach(b => {
@@ -1945,6 +1948,7 @@ async function segarkanDataUserDiamDiam_(token){
   CURRENT_USER = { email:j.email, nama:j.nama, role:(j.role||'karyawan').toLowerCase(), aksesKeuanganLevel: j.aksesKeuanganLevel || '', aksesTab: j.aksesTab || null };
   simpanSesiLogin_(CURRENT_USER);
   document.getElementById('who-badge').textContent = `${CURRENT_USER.nama} · ${CURRENT_USER.role}`;
+  document.body.classList.toggle('lihat-sumber', bolehLihatSumber_());
   terapkanMatriksTab_(); // segarkan hak akses tab dari sheet AksesTab (idempotent)
   // hak akses grafik berubah di sheet → tampilkan/sembunyikan grafik & muat ulang tanpa harus login ulang
   if(aksesLama !== JSON.stringify(CURRENT_USER.aksesTab || null)){ try{ if(typeof loadGrafikSemua_ === 'function' && document.getElementById('panel-grafik')) loadGrafikSemua_(); }catch(e){} }
@@ -2096,6 +2100,7 @@ function terapkanMatriksTab_(){
 }
 
 function terapkanAksesRole_(){
+  document.body.classList.toggle('lihat-sumber', bolehLihatSumber_());
   urutkanTabRole_();
   // Tombol Quotation cuma utk role admin/finance/sales
   if (['admin','finance','sales'].includes(CURRENT_USER.role)) {
