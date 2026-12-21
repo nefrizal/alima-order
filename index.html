@@ -8129,6 +8129,7 @@ function revisiDariDetail_(no){
 }
 // ← kembali: batalkan revisi (perubahan belum disimpan dibuang) lalu buka lagi Detail Order asal
 function kembaliDariRevisi_(){
+  if(!confirm('Kembali ke Detail Order? Perubahan revisi yang belum disimpan akan dibuang.')) return;
   tutupRevPop_(true);
   if(OD_BUKA_) OD_BUKA_();
 }
