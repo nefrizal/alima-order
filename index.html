@@ -6319,6 +6319,16 @@ async function cfUbahStatusNota_(no){
 }
 // Klik batang grafik harian Hutang/Piutang → rincian hutang supplier (nota berstatus Hutang) + piutang per tanggal itu
 // isiKas = true → dibuka dari batang kanan (piutang / kas / laba): tampilkan form isian Kas Bank & Tunai tanggal itu
+// Baris supplier di pop up Hutang supplier & piutang: klik = buka/tutup daftar tagihan (nota) supplier itu.
+// Supplier yang terbuka diingat (per nama) supaya tetap terbuka setelah pop up digambar ulang (mis. status nota diubah).
+const HP_SUP_BUKA_ = new Set(), HP_SUP_NAMA_ = [];
+function toggleHpSup_(tr, si){
+  const nama = HP_SUP_NAMA_[si]; if(nama === undefined) return;
+  const buka = !HP_SUP_BUKA_.has(nama);
+  if(buka) HP_SUP_BUKA_.add(nama); else HP_SUP_BUKA_.delete(nama);
+  tr.closest('table').querySelectorAll(`tr[data-hp-sup="${si}"]`).forEach(x => { x.style.display = buka ? '' : 'none'; });
+  const ik = tr.querySelector('.hp-sup-ikon'); if(ik) ik.textContent = buka ? '▾' : '▸';
+}
 function bukaHutPiutHari_(d, isiKas){
   const j = CF_DATA_; if(!j) return;
   const isT = d === (CF_HT_.today || j.today);
@@ -6333,8 +6343,9 @@ function bukaHutPiutHari_(d, isiKas){
   const r = v => Math.round(v).toLocaleString('id-ID'), td = 'style="padding:4px;border-bottom:1px solid var(--bdr);"', tdr = 'style="padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;"';
   const per = {}; nota.forEach(n => { const k = n.supplier || '—'; (per[k] = per[k] || {nama:k, hutang:0, total:0, rows:[]}); per[k].total += n.total; if(n.status==='Hutang') per[k].hutang += n.total; per[k].rows.push(n); });
   const sup = Object.values(per).sort((a,b)=>(b.hutang-a.hutang)||(b.total-a.total)), tN = nota.filter(n=>n.status==='Hutang').reduce((t,n)=>t+n.total,0), tP = pt.reduce((t,o)=>t+o.sisa,0);
-  const supHtml = sup.length ? `<div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:left;">Status</th><th style="text-align:right;">Total</th></tr>
-    ${sup.map(s => `<tr style="background:var(--card);font-weight:700;"><td ${td} colspan="3">${s.nama} <span style="font-weight:400;color:var(--inks);">(${s.rows.length} nota${s.hutang>0 ? ' · hutang Rp ' + r(s.hutang) : ''})</span></td><td ${tdr}>${r(s.total)}</td></tr>` + s.rows.map(n => `<tr><td ${td}>${fd(n.tgl)}</td><td ${td}>${n.no}</td><td ${td}>${cfStatusNota_(n.status, n.ubah ? n.no : '', n.bukti)}</td><td ${tdr}>${r(n.total)}</td></tr>`).join('')).join('')}
+  HP_SUP_NAMA_.length = 0; sup.forEach(s => HP_SUP_NAMA_.push(s.nama));
+  const supHtml = sup.length ? `<div style="font-size:10px;color:var(--inks);margin-bottom:3px;">Klik nama supplier = tampilkan daftar tagihannya.</div><div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="text-align:left;">Tanggal</th><th style="text-align:left;">No Nota</th><th style="text-align:left;">Status</th><th style="text-align:right;">Total</th></tr>
+    ${sup.map((s, si) => { const buka = HP_SUP_BUKA_.has(s.nama); return `<tr style="background:var(--card);font-weight:700;cursor:pointer;" onclick="toggleHpSup_(this, ${si})" title="Klik = tampilkan / sembunyikan daftar tagihan"><td ${td} colspan="3"><span class="hp-sup-ikon" style="display:inline-block;width:12px;color:var(--blu);">${buka ? '▾' : '▸'}</span>${s.nama} <span style="font-weight:400;color:var(--inks);">(${s.rows.length} nota${s.hutang>0 ? ' · hutang Rp ' + r(s.hutang) : ''})</span></td><td ${tdr}>${r(s.total)}</td></tr>` + s.rows.map(n => `<tr data-hp-sup="${si}" style="${buka ? '' : 'display:none;'}"><td ${td}>${fd(n.tgl)}</td><td ${td}>${n.no}</td><td ${td}>${cfStatusNota_(n.status, n.ubah ? n.no : '', n.bukti)}</td><td ${tdr}>${r(n.total)}</td></tr>`).join(''); }).join('')}
     <tr style="font-weight:700;"><td ${td} colspan="3">Total hutang supplier (status Hutang, Rp)</td><td ${tdr}>${r(tN)}</td></tr></table></div>`
     : '<div style="font-size:12px;color:var(--inks);padding:6px 0;">✅ Tidak ada nota supplier berstatus Hutang.</div>';
   const body = document.getElementById('cf-modal-body');
