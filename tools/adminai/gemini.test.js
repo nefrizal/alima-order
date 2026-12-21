@@ -5,14 +5,15 @@ const muatGas = require('../resep/muat-gas');
 // Muat ulang tiap tes supaya stub tidak saling bocor.
 function siapkan(antrean) {
   const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js');
-  const payload = [], url = [];
+  const payload = [], url = [], opsi = [];
   g.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k === 'GEMINI_API_KEY' ? 'k' : null), setProperty() {} }) };
   g.Utilities = { sleep() {} };
   g.UrlFetchApp = {
     fetch(u, opt) {
-      url.push(u); payload.push(JSON.parse(opt.payload));
+      url.push(u); opsi.push(opt); payload.push(JSON.parse(opt.payload));
       const r = antrean.shift();
       if (!r) throw new Error('antrean respons habis');
+      if (r.lempar) throw new Error(r.lempar);
       return { getResponseCode: () => r.kode, getContentText: () => JSON.stringify(r.isi) };
     },
   };
@@ -20,7 +21,7 @@ function siapkan(antrean) {
   g.dataMenuUntukAI_ = () => 'MENU';
   g.konteksCustomerAI_ = () => 'CUST';
   g.riwayatChatAI_ = () => [];
-  return { g, payload, url };
+  return { g, payload, url, opsi };
 }
 const ok = parts => ({ kode: 200, isi: { candidates: [{ content: { role: 'model', parts }, finishReason: 'STOP' }] } });
 const polos = x => JSON.parse(JSON.stringify(x));
@@ -46,7 +47,7 @@ test('teks biasa', () => {
   const { g, payload, url } = siapkan([ok([{ text: 'Halo Kak' }])]);
   const r = g.balasAIGemini_('62852', 'mau pesan', {});
   assert.equal(r.teks, 'Halo Kak');
-  assert.match(url[0], /gemini-3\.5-flash-lite:generateContent\?key=k$/);
+  assert.match(url[0], /gemini-3\.5-flash-lite:generateContent$/);
   const p = payload[0];
   assert.equal(p.systemInstruction.parts[0].text, 'PROMPT\n\nMENU\n\nCUST');
   assert.equal(p.tools[0].functionDeclarations.length, 2);
@@ -114,9 +115,60 @@ test('diblokir: kandidat tanpa content', () => {
 test('maks 4 putaran', () => {
   const tool = () => ok([{ functionCall: { name: 'serahkan_ke_tim', args: { alasan: 'a' } } }]);
   const { g, url } = siapkan([tool(), tool(), tool(), tool(), tool()]);
-  g.jalankanToolAI_ = () => 'ok';
+  g.jalankanToolAI_ = () => { throw new Error('sheet terkunci'); }; // tool tak pernah sukses → tidak ada konfirmasi baku
   const r = g.balasAIGemini_('62852', 'x', {});
   assert.equal(r.teks, '');
-  assert.match(r.info, /4 putaran/);
+  assert.match(r.info, /^AI error.*4 putaran/);
   assert.equal(url.length, 4);
+});
+
+// ── Temuan review akhir ──
+test('kunci di header, bukan di URL; pesan exception disaring', () => {
+  const { g, url, opsi } = siapkan([{ lempar: 'Address unavailable: https://x/models/m:generateContent?key=k' }, { lempar: 'Timeout ?key=k' }]);
+  const r = g.balasAIGemini_('62852', 'x', {});
+  assert.equal(opsi[0].headers['x-goog-api-key'], 'k');
+  assert.ok(url.every(u => !/key=/.test(u)));
+  assert.equal(r.teks, '');
+  assert.doesNotMatch(r.info, /key=k/);
+});
+
+test('generationConfig: thinking rendah, token cukup', () => {
+  const { g, payload } = siapkan([ok([{ text: 'Halo' }])]);
+  g.balasAIGemini_('62852', 'x', {});
+  assert.equal(payload[0].generationConfig.maxOutputTokens, 4096);
+  assert.equal(payload[0].generationConfig.thinkingConfig.thinkingLevel, 'low');
+});
+
+test('jawaban terpotong (MAX_TOKENS) tidak dikirim', () => {
+  const { g } = siapkan([{ kode: 200, isi: { candidates: [{ content: { role: 'model', parts: [{ text: 'Pilihan: 1. Ayam ba' }] }, finishReason: 'MAX_TOKENS' }] } }]);
+  const r = g.balasAIGemini_('62852', 'x', {});
+  assert.equal(r.teks, '');
+  assert.match(r.info, /^AI error.*MAX_TOKENS/);
+});
+
+test('tool sukses lalu jawaban kosong → pakai teks yg menyertai panggilan', () => {
+  const p1 = [{ text: 'Baik Kak, pesanan saya catat ya' }, { functionCall: { name: 'catat_order', args: {} } }];
+  const { g } = siapkan([ok(p1), { kode: 200, isi: { candidates: [{ finishReason: 'STOP' }] } }]);
+  g.jalankanToolAI_ = () => 'Draft tercatat';
+  const r = g.balasAIGemini_('62852', 'x', {});
+  assert.equal(r.teks, 'Baik Kak, pesanan saya catat ya');
+  assert.match(r.info, /catat_order: Draft tercatat/);
+});
+
+test('tool sukses tanpa teks sama sekali → konfirmasi baku per tool', () => {
+  const a = siapkan([ok([{ functionCall: { name: 'catat_order', args: {} } }]), ok([{ text: '' }])]);
+  a.g.jalankanToolAI_ = () => 'Draft tercatat';
+  assert.match(a.g.balasAIGemini_('62852', 'x', {}).teks, /sudah kami catat/);
+  const b = siapkan([ok([{ functionCall: { name: 'serahkan_ke_tim', args: { alasan: 'x' } } }]), { kode: 429, isi: {} }, { kode: 429, isi: {} }]);
+  b.g.jalankanToolAI_ = () => 'Diserahkan';
+  const rb = b.g.balasAIGemini_('62852', 'x', {});
+  assert.match(rb.teks, /admin kami akan segera membalas/i);
+  assert.match(rb.info, /serahkan_ke_tim: Diserahkan/);
+});
+
+test('functionCall.id dikembalikan di functionResponse', () => {
+  const { g, payload } = siapkan([ok([{ functionCall: { id: 'c1', name: 'serahkan_ke_tim', args: {} } }]), ok([{ text: 'Oke' }])]);
+  g.jalankanToolAI_ = () => 'ok';
+  g.balasAIGemini_('62852', 'x', {});
+  assert.equal(payload[1].contents.at(-1).parts[0].functionResponse.id, 'c1');
 });
