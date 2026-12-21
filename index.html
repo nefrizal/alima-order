@@ -445,9 +445,8 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div class="stitle" style="margin-top:20px;">🍽️ Harga per Porsi per Komponen (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
   <div id="gf-porsi-chart"><div class="empty"><div class="eico">🍽️</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
   </div>
-  <!-- akses tab terpisah: % belanja per komponen (bulan berjalan) & kartu Per komponen — diisi renderHargaPorsiKomp_ -->
+  <!-- akses tab terpisah: % belanja per komponen (bulan berjalan; klik batang = pop up grafik per komponen) — diisi renderHargaPorsiKomp_ -->
   <div class="gf-sec" data-gf="gf_porsi_pct"><div id="gf-porsi-pct"></div></div>
-  <div class="gf-sec" data-gf="gf_porsi_komp"><div id="gf-porsi-komp"></div></div>
 
   <div class="gf-sec" data-gf="gf_piutang">
     <div class="stitle" style="margin-top:20px;">🧾 Piutang: Umur &amp; Pelanggan <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button></div>
@@ -4176,7 +4175,7 @@ let GF_OBS_ = null;
 function gfMuatGrup_(grup){
   if(GF_SUDAH_[grup]) return; GF_SUDAH_[grup] = true;
   const g = gfBoleh_, a = GF_AMBIL_;
-  const gP = ['gf_porsi','gf_porsi_pct','gf_porsi_komp'].some(g); // 3 grafik harga per porsi (akses terpisah, data sama)
+  const gP = ['gf_porsi','gf_porsi_pct'].some(g); // 2 grafik harga per porsi (akses terpisah, data sama)
   if(grup === 'jual'){ if(g('gf_bulanan') || g('gf_laba') || g('gf_peng') || gP) loadGrafik(false, a); }
   else if(grup === 'beli'){
     // rasio BPP/non-BPP/sisa butuh data penjualan & pembelian sekaligus
@@ -4197,7 +4196,7 @@ function loadGrafikSemua_(ambil){
   if(gfBoleh_('gf_harian')) loadGrafikHarian(GF_AMBIL_);
   // dua grafik teratas langsung; sisanya menunggu mendekati layar (rootMargin 400px)
   gfMuatGrup_('jual');
-  const peta = { gf_harian:'jual', gf_bulanan:'jual', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_porsi:'beli', gf_porsi_pct:'beli', gf_porsi_komp:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_hutang:'cash', gf_saldo:'cash', gf_aruskas:'cash', gf_pelanggan:'cash', gf_ulang:'cash', gf_keblauk:'lauk', gf_laukpilih:'lauk', gf_tambahpilih:'lauk', gf_sayurpilih:'lauk' };
+  const peta = { gf_harian:'jual', gf_bulanan:'jual', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_porsi:'beli', gf_porsi_pct:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_hutang:'cash', gf_saldo:'cash', gf_aruskas:'cash', gf_pelanggan:'cash', gf_ulang:'cash', gf_keblauk:'lauk', gf_laukpilih:'lauk', gf_tambahpilih:'lauk', gf_sayurpilih:'lauk' };
   const grupSec = el => String(el.dataset.gf).split(' ').map(k => peta[k]).find(Boolean); // section boleh punya >1 kunci
   const secs = Array.from(document.querySelectorAll('#panel-grafik .gf-sec, #panel-analisis .gf-sec')).filter(el => grupSec(el) && String(el.dataset.gf).split(' ').some(gfBoleh_));
   if(!('IntersectionObserver' in window)){ secs.forEach(el => gfMuatGrup_(grupSec(el))); return; }
@@ -4983,7 +4982,7 @@ function porsiTargetTotal_(D){
   return total > 0 ? { v: total, adaTarget, b: D.bulan[i] } : null;
 }
 function renderHargaPorsi_(){
-  // grafik utama tak boleh dilihat (akses tab) → langsung isi % belanja & Per komponen (section tersembunyi tak pernah "terlihat")
+  // grafik utama tak boleh dilihat (akses tab) → langsung isi % belanja (+ kartu pop up per komponen) (section tersembunyi tak pernah "terlihat")
   if(!gfBoleh_('gf_porsi')){ const D0 = hargaPorsiData_(); if(D0 && D0.bulan.length) renderHargaPorsiKomp_(D0); return; }
   if(gfTundaCek_('gf-porsi-chart', renderHargaPorsi_)) return;
   const el = document.getElementById('gf-porsi-chart'); if(!el) return;
@@ -5174,10 +5173,11 @@ async function ubahTargetPorsi_(idx){
   finally{ hideOvl(); }
 }
 function renderHargaPorsiKomp_(D){
-  const el = document.getElementById('gf-porsi-komp'); if(!el) return;
+  // kartu "Per komponen" tidak lagi tampil di halaman: dibuat di sini & disimpan (PORSI_KARTU_), muncul sebagai pop up saat batang % belanja diklik
+  const elP = document.getElementById('gf-porsi-pct');
   PORSI_KOMP_D_ = D; muatTargetPorsi_();
   const adminTg = !!(CURRENT_USER && CURRENT_USER.role === 'admin');
-  if(!GF_BELI_.subBelanja){ el.innerHTML = '<div style="font-size:11px;color:var(--inks);margin-top:8px;">Rincian per komponen belum ada — klik ↻ untuk memuat ulang.</div>'; return; }
+  if(!GF_BELI_.subBelanja){ if(elP) elP.innerHTML = '<div style="font-size:11px;color:var(--inks);margin-top:8px;">Rincian per komponen belum ada — klik ↻ untuk memuat ulang.</div>'; return; }
   const kel = hargaPorsiKomp_(D), daftar = [];
   const rp = v => v === null ? '—' : 'Rp ' + Math.round(v).toLocaleString('id-ID');
   const bln = b => formatBulanLabel_(b).slice(0,3);
@@ -5218,16 +5218,28 @@ function renderHargaPorsiKomp_(D){
         ${pct !== null ? `<span style="font-size:10px;font-weight:700;color:${naik ? '#C0392B' : turun ? '#1B7A4A' : 'var(--inks)'};">${naik ? '▲' : turun ? '▼' : '='} ${Math.abs(pct).toLocaleString('id-ID',{maximumFractionDigits:1})}%</span>` : ''}${tgTeks}</div>
       <svg width="100%" viewBox="0 0 ${W} ${H + 13}" style="display:block;">${svg}</svg></div>`;
   };
-  const isi = kel.map(k => `<div style="font-size:11.5px;font-weight:700;color:var(--inkm);margin:10px 0 5px;">${k.grup}</div>
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">${k.item.map(kartu).join('')}</div>`).join('');
-  HARGA_PORSI_KOMP_ = daftar;
-  const elP = document.getElementById('gf-porsi-pct');
+  const kartuHtml = [];
+  kel.forEach(k => k.item.forEach(s => { const h = kartu(s); kartuHtml[daftar.length - 1] = h; }));
+  HARGA_PORSI_KOMP_ = daftar; PORSI_KARTU_ = kartuHtml;
   if(elP) elP.innerHTML = porsiPeringkatSvg_(D, daftar, totBl, rp, fPct);
-  el.innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>
-    <div style="font-size:12.5px;font-weight:700;margin-top:14px;">Per komponen <span style="font-weight:400;font-size:10px;color:var(--inks);">· Rp/porsi per bulan · batang arsir = bulan berjalan · label biru "% belanja" = belanja komponen ÷ total belanja semua komponen (bulan terakhir) · garis putus-putus hijau 🎯 = target (merah bila bulan terakhir di atas target)${adminTg ? '; klik garis/🎯 untuk mengisi atau mengganti' : ''} · klik kartu = tabel</span></div>${isi}
+  PORSI_KARTU_KET_ = `<div style="font-size:10px;color:var(--inks);margin-top:8px;">Rp/porsi per bulan · batang arsir = bulan berjalan · label biru "% belanja" = belanja komponen ÷ total belanja semua komponen (bulan terakhir) · garis putus-putus hijau 🎯 = target (merah bila bulan terakhir di atas target)${adminTg ? '; klik garis/🎯 untuk mengisi atau mengganti' : ''} · klik kartu = tabel per bulan.</div>
     <div style="font-size:10px;color:var(--inks);margin-top:6px;">Lauk utama: belanja dipilah dari Nama Bahan (telur → dendeng → dendeng lada hitam ("has"/"lada hitam") → ayam → udang → sotong/cumi → ikan fillet (fillet/dori) → ikan ekor → daging/sapi). Total daging = daging + dendeng + dendeng lada hitam; Total sambal = cabe merah + cabe hijau + tomat, dibagi porsi order yang lauk utamanya memuat jenis itu (1 order "Ayam + Daging" dihitung di keduanya). "Lauk utama lain" (tahu, tempe, dll) ÷ semua porsi lauk utama. Sambal: tomat, cabe/cabai hijau, cabe/cabai lainnya (merah, keriting, rawit) = cabe merah — ÷ porsi sambal. Bumbu: santan/kelapa, minyak, sisanya bumbu lain — semua ÷ porsi nasi.</div>`;
+  // pop up kartu sedang terbuka → ikut diperbarui (mis. setelah target diganti / data refresh)
+  const m = document.getElementById('cf-modal');
+  if(PORSI_KARTU_BUKA_ && m && !m.classList.contains('hide') && document.getElementById('porsi-kartu-pop')){
+    const j = daftar.findIndex(s => s.nama === PORSI_KARTU_BUKA_); if(j >= 0) bukaPorsiKartu_(j);
+  }
 }
-let HARGA_PORSI_KOMP_ = [];
+let HARGA_PORSI_KOMP_ = [], PORSI_KARTU_ = [], PORSI_KARTU_KET_ = '', PORSI_KARTU_BUKA_ = null;
+// Klik batang "% belanja per komponen" → pop up grafik kartu "Per komponen" komponen itu (klik kartu = tabel per bulan)
+function bukaPorsiKartu_(idx){
+  const s = HARGA_PORSI_KOMP_[idx], h = PORSI_KARTU_[idx]; if(!s || !h) return;
+  PORSI_KARTU_BUKA_ = s.nama;
+  CF_SUMBER_ = '<b>PermintaanBahan</b> (belanja) · <b>Orders</b> (porsi)';
+  tampilCfModal_('🍽️ Per komponen — ' + s.nama, []);
+  document.getElementById('cf-modal-body').innerHTML = `<svg width="0" height="0" style="position:absolute"><defs><pattern id="porsi-arsir" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${PORSI_WARNA_}" stroke-width="2.2"/></pattern></defs></svg>
+    <div id="porsi-kartu-pop" style="max-width:420px;margin:0 auto;">${h}</div>${PORSI_KARTU_KET_}`;
+}
 // ── Peringkat % belanja per komponen BULAN BERJALAN (batang, urut terbesar → terkecil, kiri → kanan). Klik batang = tabel komponen itu ──
 const PORSI_PERINGKAT_ = ['Ayam','Total daging','Telur','Ikan fillet','Ikan ekor','Udang','Sotong','Lauk utama lain','Total sambal','Santan','Minyak goreng','Bumbu lain','Nasi','Tambahan','Sayur','Kerupuk','Buah','Air Mineral','Packaging'];
 function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
@@ -5248,7 +5260,7 @@ function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
   data.forEach((d, k) => {
     const x = k * step + (step - bw) / 2, cx = x + bw / 2, hh = d.pct > 0 ? Math.max(2, d.pct / maks * H) : 0, y = top + H - hh;
     const tip = esc(`${d.nama} · ${formatBulanLabel_(b)} (s.d. hari ini) · belanja ${rp(d.bl)} = ${fPct(d.pct)} dari total belanja komponen ${rp(totBl[i])}${d.rpp !== null ? ' · aktual ' + rp(d.rpp) + '/porsi' : ''}${d.tg ? ' · target ' + rp(d.tg) + '/porsi' : ''}`);
-    const klik = d.idx >= 0 ? ` style="cursor:pointer;" onclick="bukaHargaPorsiKomp_(${d.idx})"` : '';
+    const klik = d.idx >= 0 ? ` style="cursor:pointer;" onclick="bukaPorsiKartu_(${d.idx})"` : '';
     svg += `<g${klik}><title>${tip}</title><rect x="${k * step}" y="0" width="${step}" height="${top + H}" fill="transparent"/>`;
     // warna batang: merah = aktual > 120% target; biru = ada target (≤ 120%); abu-abu = belum ada target
     const warna = !d.tg ? '#B5AAA0' : (d.rpp !== null && d.rpp > d.tg * 1.2 ? '#C0392B' : '#2a78d6');
@@ -5262,7 +5274,7 @@ function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
   });
   return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · tinggi batang = porsi belanja (Pareto: terbesar → terkecil) · angka di atas batang = Rp/porsi aktual (merah = di atas target), angka putih di dalam batang = target; dalam ribu Rp (8,5 = Rp 8.500) · batang <b style="color:#C0392B">merah</b> = aktual &gt; 20% di atas target, <b style="color:#2a78d6">biru</b> = masih dalam batas, <b style="color:#9C8F84">abu-abu</b> = belum ada target</span></div>
     <svg width="100%" viewBox="-4 -8 ${W + 8} ${top + H + 92}" style="display:block;margin-top:4px;">${svg}</svg>
-    <div style="font-size:10px;color:var(--inks);">% = belanja komponen ÷ total belanja semua komponen bulan ini (${rp(totBl[i])}; termasuk sambal lain yang tidak ditampilkan di sini). Sentuh batang = rincian; klik = tabel komponen.</div>`;
+    <div style="font-size:10px;color:var(--inks);">% = belanja komponen ÷ total belanja semua komponen bulan ini (${rp(totBl[i])}; termasuk sambal lain yang tidak ditampilkan di sini). Sentuh batang = rincian; klik = grafik per bulan komponen itu.</div>`;
 }
 // Total belanja semua komponen per bulan (Σ belanja 10 komponen utama; sub-komponen sudah termasuk di dalamnya)
 function porsiTotalBelanja_(D){ return D.bulan.map((b, i) => D.seri.reduce((t, s) => t + (s.titik[i].belanja || 0), 0)); }
@@ -5272,7 +5284,7 @@ function bukaHargaPorsiKomp_(idx){
   CF_SUMBER_ = '<b>PermintaanBahan</b> (belanja) · <b>Orders</b> (porsi)';
   tampilCfModal_('🍽️ Harga per porsi — ' + s.nama, []);
   const th = 'padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;', td = 'padding:4px;border-bottom:1px solid var(--bdr);';
-  document.getElementById('cf-modal-body').innerHTML = `<table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Bulan</th><th style="${th}">Belanja</th><th style="${th}">Porsi</th><th style="${th}">Rp/porsi</th><th style="${th}">% belanja</th></tr>
+  document.getElementById('cf-modal-body').innerHTML = `<button type="button" onclick="bukaPorsiKartu_(${idx})" style="border:1px solid var(--bdr);background:var(--card);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer;margin-bottom:8px;">← kembali ke grafik</button><table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Bulan</th><th style="${th}">Belanja</th><th style="${th}">Porsi</th><th style="${th}">Rp/porsi</th><th style="${th}">% belanja</th></tr>
     ${s.titik.map((t, i) => { const tb = PORSI_KOMP_D_ ? porsiTotalBelanja_(PORSI_KOMP_D_)[i] : 0, pb = tb > 0 && t.belanja > 0 ? (t.belanja / tb * 100).toLocaleString('id-ID', {maximumFractionDigits:1}) + '%' : '—';
       return `<tr style="cursor:pointer;" onclick="bukaBelanjaPorsi_(${idx},'${t.b}')" title="Klik = rincian belanja"><td style="${td}"><span style="color:var(--blu);text-decoration:underline;">${formatBulanLabel_(t.b)}</span>${t.berjalan ? ' <span style="font-size:10px;color:var(--inks);">(berjalan)</span>' : ''}</td><td style="${th}">${rp(t.belanja)}</td><td style="${th}">${rp(t.porsi)}</td><td style="${th}font-weight:700;">${rp(t.rp)}</td><td style="${th}color:#2a78d6;">${pb}</td></tr>`; }).join('')}</table>
     <div style="font-size:10px;color:var(--inks);margin-top:6px;">% belanja = belanja komponen ÷ total belanja semua komponen bulan itu. Klik bulan = rincian belanja (tanggal, nama bahan, qty, harga satuan, jumlah).</div>`;
