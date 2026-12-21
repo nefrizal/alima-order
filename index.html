@@ -179,7 +179,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
 
 <!-- ═══ FORM ═══ -->
 <div class="panel on" id="panel-form">
-  <div id="rev-pop-bar"><h2 style="margin:0;font-size:17px;color:var(--ord);">✏️ Revisi Order <span id="rev-pop-no"></span></h2><button class="modal-close" onclick="tutupRevPop_(true)">×</button></div>
+  <div id="rev-pop-bar"><div><a href="#" onclick="kembaliDariRevisi_();return false;" style="font-size:12px;color:var(--blu);">← Kembali ke Detail Order</a><h2 style="margin:2px 0 0;font-size:17px;color:var(--ord);">✏️ Revisi Order <span id="rev-pop-no"></span></h2></div><button class="modal-close" onclick="tutupRevPop_(true)">×</button></div>
 
   <!-- Cari & Edit Order -->
   <div class="sec">
@@ -8126,6 +8126,11 @@ function revisiDariDetail_(no){
   p.scrollTop = 0;
   document.getElementById('edit-search-no').value = no;
   cariOrderUntukEdit('jadwal');
+}
+// ← kembali: batalkan revisi (perubahan belum disimpan dibuang) lalu buka lagi Detail Order asal
+function kembaliDariRevisi_(){
+  tutupRevPop_(true);
+  if(OD_BUKA_) OD_BUKA_();
 }
 // tutup pop up revisi; batal=true → keluar dari mode edit & kosongkan form
 function tutupRevPop_(batal){
