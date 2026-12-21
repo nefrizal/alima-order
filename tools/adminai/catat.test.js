@@ -1,0 +1,117 @@
+// Tes penjaga catat_order (gas/AdminAiBackend.js jalankanToolAI_). Jalankan: node --test tools/adminai/
+const test = require('node:test'), assert = require('node:assert/strict');
+const muatGas = require('../resep/muat-gas');
+
+function siapkan() {
+  const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js');
+  const baris = [];
+  g.sheetOrderWa_ = () => ({ appendRow: r => baris.push(r), getLastRow: () => 1 });
+  g.barisOrderWa_ = (w, d, c) => [d, c];
+  return { g, baris };
+}
+const lengkap = o => Object.assign({ nama: 'Nefrizal', paket: 'Nasi Kotak Rendang', lauk_utama: 'Rendang', lauk_tambahan: '', sayur: '', sambal: '',
+  jumlah_kotak: 10, alamat: 'Pjb2', tgl_jam_antar: '2026-12-22 11:00', perkiraan_total: 285000, catatan: '' }, o || {});
+
+test('catat_order lengkap → tercatat', () => {
+  const { g, baris } = siapkan();
+  assert.match(g.jalankanToolAI_('catat_order', lengkap(), '62852', {}), /tercatat/);
+  assert.equal(baris.length, 1);
+});
+
+for (const [kasus, ubah, kata] of [
+  ['tanggal/jam kosong', { tgl_jam_antar: '' }, /tanggal & jam antar/],
+  ['tanggal/jam placeholder', { tgl_jam_antar: ' - ' }, /tanggal & jam antar/],
+  ['tanggal/jam "belum"', { tgl_jam_antar: 'belum ditentukan' }, /tanggal & jam antar/],
+  ['alamat kosong', { alamat: '' }, /alamat/],
+  ['jumlah 0', { jumlah_kotak: 0 }, /jumlah kotak/],
+  ['paket kosong', { paket: '' }, /paket/],
+]) {
+  test('catat_order ditolak: ' + kasus, () => {
+    const { g, baris } = siapkan();
+    assert.throws(() => g.jalankanToolAI_('catat_order', lengkap(ubah), '62852', {}), e => kata.test(e.message) && /tanyakan/i.test(e.message));
+    assert.equal(baris.length, 0);
+  });
+}
+
+// Teks "sudah kami catat" yang menyertai panggilan GAGAL tidak boleh dipakai sebagai jawaban cadangan.
+test('teks penyerta tool gagal tidak dipakai', () => {
+  const { g } = siapkan();
+  const antre = [
+    { candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: 'Pesanan sudah kami catat ya' }, { functionCall: { name: 'catat_order', args: lengkap({ tgl_jam_antar: '' }) } }] } }] },
+    { candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: '' }] } }] },
+  ];
+  g.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k === 'GEMINI_API_KEY' ? 'k' : null) }) };
+  g.Utilities = { sleep() {} };
+  g.UrlFetchApp = { fetch: () => { const r = antre.shift(); return { getResponseCode: () => 200, getContentText: () => JSON.stringify(r) }; } };
+  g.promptSistemAdmin_ = () => 'P'; g.dataMenuUntukAI_ = () => 'M'; g.konteksCustomerAI_ = () => 'C'; g.riwayatChatAI_ = () => [];
+  const r = g.balasAIGemini_('62852', '10', {});
+  assert.doesNotMatch(r.teks, /sudah kami catat/);
+});
+
+// ── Draft dobel: draft Baru dari nomor sama ≤ 3 jam → baris itu diperbarui ──
+function lembar(baris) { // baris: array 16 kolom (tanpa header)
+  const data = [['header']].concat(baris);
+  const ditulis = [], ditambah = [];
+  return {
+    ditulis, ditambah, data,
+    sh: {
+      getLastRow: () => data.length,
+      getRange: (r, c, n, m) => ({
+        getValues: () => data.slice(r - 1, r - 1 + n).map(x => x.slice(c - 1, c - 1 + m)),
+        setValues: v => { ditulis.push([r, v[0]]); },
+      }),
+      appendRow: r => ditambah.push(r),
+    },
+  };
+}
+const draft = (menitLalu, hp, status, noOrder) => [new Date(Date.now() - menitLalu * 60000), 'N', "'" + hp, '', 'Paket', '', '', '', '', 10, 'Pjb2', '2026-12-22 11:00', '', status, noOrder || '', 'Dicatat AI'];
+function siapkanLembar(baris) {
+  const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js');
+  const L = lembar(baris);
+  g.sheetOrderWa_ = () => L.sh;
+  g.barisOrderWa_ = (w, d, c) => [w, d.name, "'" + d.phone, '', d.paket, '', '', '', '', d.jumlah, d.alamat, d.tgl_antar, '', 'Baru', '', c];
+  g.normalizePhone = s => String(s || '').replace(/\D/g, '');
+  return { g, L };
+}
+
+test('draft Baru dari nomor sama 60 menit lalu → diperbarui, waktu masuk lama dipertahankan', () => {
+  const awal = draft(60, '62852', 'Baru');
+  const { g, L } = siapkanLembar([draft(30, '62811', 'Baru'), awal]);
+  const r = g.jalankanToolAI_('catat_order', lengkap({ jumlah_kotak: 15 }), '62852', {});
+  assert.match(r, /diperbarui/);
+  assert.equal(L.ditambah.length, 0);
+  assert.equal(L.ditulis.length, 1);
+  assert.equal(L.ditulis[0][0], 3);              // baris sheet ke-3 (header + 2)
+  assert.equal(L.ditulis[0][1][9], 15);          // jumlah baru
+  assert.equal(L.ditulis[0][1][0], awal[0]);     // Waktu Masuk tetap
+});
+
+test('draft > 3 jam lalu → baris baru', () => {
+  const { g, L } = siapkanLembar([draft(200, '62852', 'Baru')]);
+  g.jalankanToolAI_('catat_order', lengkap(), '62852', {});
+  assert.equal(L.ditambah.length, 1);
+  assert.equal(L.ditulis.length, 0);
+});
+
+test('draft sudah diproses tim (status bukan Baru / ada No Order) → baris baru', () => {
+  const a = siapkanLembar([draft(10, '62852', 'Diproses')]);
+  a.g.jalankanToolAI_('catat_order', lengkap(), '62852', {});
+  assert.equal(a.L.ditambah.length, 1);
+  const b = siapkanLembar([draft(10, '62852', 'Baru', 'ORD-1')]);
+  b.g.jalankanToolAI_('catat_order', lengkap(), '62852', {});
+  assert.equal(b.L.ditambah.length, 1);
+});
+
+test('nomor lain → baris baru', () => {
+  const { g, L } = siapkanLembar([draft(10, '62811', 'Baru')]);
+  g.jalankanToolAI_('catat_order', lengkap(), '62852', {});
+  assert.equal(L.ditambah.length, 1);
+});
+
+test('nama brand ke pelanggan: KSM Catering, bukan Alima', () => {
+  const { g } = siapkan();
+  const p = g.promptSistemAdmin_();
+  assert.match(p, /KSM Catering/);
+  assert.doesNotMatch(p, /Alima/);
+  assert.doesNotMatch(JSON.stringify(g.toolsGemini_()), /Alima/);
+});
