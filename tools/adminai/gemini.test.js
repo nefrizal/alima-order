@@ -29,7 +29,7 @@ const polos = x => JSON.parse(JSON.stringify(x));
 test('toolsGemini_: tanpa additionalProperties & strict', () => {
   const { g } = siapkan([]);
   const d = g.toolsGemini_()[0].functionDeclarations;
-  assert.deepEqual(polos(d.map(x => x.name)), ['catat_order', 'serahkan_ke_tim']);
+  assert.deepEqual(polos(d.map(x => x.name)), ['catat_order', 'serahkan_ke_tim', 'menu_default_paket']);
   assert.equal(JSON.stringify(d).includes('additionalProperties'), false);
   assert.equal(JSON.stringify(d).includes('strict'), false);
   assert.equal(d[0].parameters.properties.jumlah_kotak.type, 'integer');
@@ -50,7 +50,7 @@ test('teks biasa', () => {
   assert.match(url[0], /gemini-3\.5-flash-lite:generateContent$/);
   const p = payload[0];
   assert.equal(p.systemInstruction.parts[0].text, 'PROMPT\n\nMENU\n\nCUST');
-  assert.equal(p.tools[0].functionDeclarations.length, 2);
+  assert.equal(p.tools[0].functionDeclarations.length, 3);
   assert.deepEqual(p.contents.at(-1), { role: 'user', parts: [{ text: 'mau pesan' }] });
 });
 

@@ -10,7 +10,7 @@ function siapkan() {
   return { g, baris };
 }
 const lengkap = o => Object.assign({ nama: 'Nefrizal', paket: 'Nasi Kotak Rendang', lauk_utama: 'Rendang', lauk_tambahan: '', sayur: '', sambal: '',
-  jumlah_kotak: 10, alamat: 'Pjb2', tgl_jam_antar: '2026-12-22 11:00', perkiraan_total: 285000, catatan: '' }, o || {});
+  jumlah_kotak: 10, alamat: 'Pjb2', tgl_jam_antar: '2026-12-22 11:00', perkiraan_total: 285000, catatan: '', lauk_utama_dikonfirmasi: true }, o || {});
 
 test('catat_order lengkap → tercatat', () => {
   const { g, baris } = siapkan();
@@ -25,6 +25,8 @@ for (const [kasus, ubah, kata] of [
   ['alamat kosong', { alamat: '' }, /alamat/],
   ['jumlah 0', { jumlah_kotak: 0 }, /jumlah kotak/],
   ['paket kosong', { paket: '' }, /paket/],
+  ['lauk utama kosong', { lauk_utama: '' }, /lauk utama/],
+  ['lauk utama belum dipilih customer', { lauk_utama_dikonfirmasi: false }, /lauk utama/],
 ]) {
   test('catat_order ditolak: ' + kasus, () => {
     const { g, baris } = siapkan();
@@ -114,4 +116,26 @@ test('nama brand ke pelanggan: KSM Catering, bukan Alima', () => {
   assert.match(p, /KSM Catering/);
   assert.doesNotMatch(p, /Alima/);
   assert.doesNotMatch(JSON.stringify(g.toolsGemini_()), /Alima/);
+});
+
+test('menu_default_paket: menu default per slot + pilihan pengganti', () => {
+  const { g } = siapkan();
+  g.slotDefault_ = (produk, paket) => (produk === 'Nasi Kotak' && paket === 'Nasi Kotak Ayam + Ikan' ? [
+    { g: 'lauk utama', p: 'ayam', v: 'Ayam bakar' }, { g: 'lauk utama', p: 'ikan', v: 'Ikan fillet asam manis' }, { g: 'sayur', p: '', v: 'Capcay' }] : []);
+  g.opsiSlot_ = s => ({ ayam: [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }], ikan: [{ n: 'Ikan fillet asam manis' }, { n: 'Ikan balado' }] }[s.p] || [{ n: 'Capcay' }, { n: 'Tumis buncis' }]);
+  g.judul_ = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const t = g.jalankanToolAI_('menu_default_paket', { produk: 'Nasi Kotak', paket: 'Nasi Kotak Ayam + Ikan' }, '62852', {});
+  assert.match(t, /Lauk utama \(ayam\): Ayam bakar/);
+  assert.match(t, /Ayam goreng/);
+  assert.match(t, /Lauk utama \(ikan\): Ikan fillet asam manis/);
+  assert.match(t, /Sayur: Capcay/);
+  assert.doesNotMatch(t, /Tumis buncis/);                       // selain lauk utama: default saja, tidak ditawarkan
+  assert.ok(t.indexOf('Ayam goreng') < t.indexOf('Sayur: Capcay')); // lauk utama ditanya dulu
+  assert.match(t, /tanyakan/i);
+});
+
+test('menu_default_paket: paket tidak dikenal → pesan jelas', () => {
+  const { g } = siapkan();
+  g.slotDefault_ = () => [];
+  assert.match(g.jalankanToolAI_('menu_default_paket', { produk: 'X', paket: 'Y' }, '62852', {}), /tidak ditemukan/i);
 });
