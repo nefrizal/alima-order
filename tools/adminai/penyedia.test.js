@@ -59,11 +59,19 @@ test('jeda serah tetap berlaku utk gemini', () => {
   assert.deepEqual(dipanggil, []);
 });
 
-test('batas harian tetap berlaku utk gemini', () => {
-  const { g, dipanggil } = siapkan({ GEMINI_API_KEY: 'k', ai_cnt_62852_20261221: '40' });
+test('batas harian: AI berhenti, BUKAN diam → handler lanjut ke kata kunci; admin diberi peringatan sekali', () => {
+  const { g, p, dipanggil } = siapkan({ GEMINI_API_KEY: 'k', ai_cnt_62852_20261221: '40' });
+  const alarm = [];
+  g.kirimPeringatanAdmin_ = (hp, k, alasan) => { alarm.push(alasan); return ''; };
   const r = g.balasAI_('62852', 'x', {});
-  assert.match(r.info, /^AI diam/);
+  assert.equal(r.teks, '');
+  assert.doesNotMatch(r.info, /^AI diam/);
+  assert.match(r.info, /batas 40/);
   assert.deepEqual(dipanggil, []);
+  assert.equal(alarm.length, 1);
+  assert.match(alarm[0], /batas/i);
+  g.balasAI_('62852', 'y', {});            // pesan berikutnya: tidak ada peringatan lagi
+  assert.equal(alarm.length, 1);
 });
 
 test('hitungan harian bertambah', () => {
