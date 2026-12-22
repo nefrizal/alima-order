@@ -71,3 +71,11 @@ test('hitungan harian bertambah', () => {
   g.balasAI_('62852', 'x', {});
   assert.equal(p.ai_cnt_62852_20261221, '1');
 });
+
+test('nomor uji tidak kena batas harian', () => {
+  const { g, dipanggil } = siapkan({ GEMINI_API_KEY: 'k', ai_cnt_6285272739729_20261221: '40' });
+  g.AUTO_REPLY_NOMOR_UJI = ['085272739729'];
+  g.normalizePhone = s => { let d = String(s || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); return d; };
+  assert.equal(g.balasAI_('6285272739729', 'x', {}).teks, 'G');
+  assert.deepEqual(dipanggil, ['gemini']);
+});

@@ -43,3 +43,15 @@ test('prompt & konteks AI menjelaskan aturan Pak/Bapak', () => {
   assert.match(k, /Pak Nefrizal/);
   assert.match(k, /Bapak/);
 });
+
+test('nama ditulis kapital tiap kata', () => {
+  assert.equal(g.sapaNama_({ sebutan: 'Bapak', nama: 'nefrizal' }), 'Pak Nefrizal');
+  assert.equal(g.sapaNama_({ sebutan: 'Ibu', nama: 'siti AMINAH' }), 'Bu Siti AMINAH'); // huruf besar yang sudah ada dibiarkan
+});
+
+test('ringkasan: nama paket kapital tiap kata', () => {
+  g.slotDefault_ = () => [];
+  const t = g.ringkasanOrder_({ paket: 'nasi kotak ayam', jumlah_kotak: 25, alamat: 'A', tgl_jam_antar: 'besok', lauk_utama: 'Ayam' }, { sebutan: 'Bapak', nama: 'nefrizal' });
+  assert.match(t, /^Baik Pak Nefrizal,/);
+  assert.match(t, /📦 Nasi Kotak Ayam — 25 kotak/);
+});
