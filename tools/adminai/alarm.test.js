@@ -60,3 +60,30 @@ test('balasAI_ menyimpan pesan customer untuk peringatan', () => {
   g.balasAI_('6281200000000', 'bisa diskon 10%?', keb);
   assert.match(kirim[0][1].message, /bisa diskon 10%\?/);
 });
+
+// ── Kata kunci komplain / bayar (saat AI mati/gagal) juga memicu peringatan ──
+test('peringatanKataKunci_: komplain & bayar → peringatan dengan alasan jelas', () => {
+  const a = siapkan();
+  assert.equal(a.g.peringatanKataKunci_('komplain', '6281200000000', keb, 'nasinya basi'), '');
+  assert.match(a.kirim[0][1].message, /Alasan: Komplain/);
+  assert.match(a.kirim[0][1].message, /Pesan terakhir: "nasinya basi"/);
+  const b = siapkan();
+  b.g.peringatanKataKunci_('bayar', '6281200000000', keb, 'no rekening berapa?');
+  assert.match(b.kirim[0][1].message, /Alasan: Pembayaran/);
+});
+
+test('peringatanKataKunci_: aturan lain (harga, menu, order-draft) → tidak ada peringatan', () => {
+  const { g, kirim } = siapkan();
+  ['harga', 'menu', 'order-draft', 'pesan', ''].forEach(a => g.peringatanKataKunci_(a, '6281200000000', keb, 'x'));
+  assert.equal(kirim.length, 0);
+});
+
+test('peringatanKataKunci_: gagal kirim → keterangan untuk kolom Info, tidak melempar', () => {
+  const { g } = siapkan({ gagal: true });
+  assert.match(g.peringatanKataKunci_('komplain', '6281200000000', keb, 'x'), /peringatan admin gagal/i);
+});
+
+test('handler: peringatan kata kunci dipanggil setelah balasan terkirim', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'gas', 'AutoReplyBackend.js'), 'utf8');
+  assert.match(src, /if \(aturanKK\) tandaiKataKunci_\(pengirim, aturanKK\);\s*\n\s*if \(aturanKK\) info \+= peringatanKataKunci_\(aturanKK, pengirim, keb, pesan\);/);
+});
