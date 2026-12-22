@@ -20,7 +20,7 @@ const keb = { sebutan: 'Bapak', nama: 'Nefrizal' };
 
 test('ringkasanOrder_: semua item, hari-tanggal-jam, alamat, perkiraan, penutup', () => {
   const t = siapkan().ringkasanOrder_(input(), keb);
-  assert.match(t, /^Baik Bapak Nefrizal, berikut ringkasan pesanannya:/);
+  assert.match(t, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:/);
   assert.match(t, /Nasi Kotak Ayam \+ Ikan — 100 kotak/);
   for (const baris of ['• Nasi: Nasi putih', '• Lauk utama: Ayam bakar + Ikan balado', '• Tambahan: Serut kentang', '• Sayur: Buncis',
     '• Sambal: Sambal merah', '• Kerupuk: Kerupuk udang kecil', '• Buah: Jeruk', '• Air mineral: Sanford 220']) assert.ok(t.includes(baris), baris);
@@ -59,7 +59,7 @@ test('balasAI_: draft tercatat → balasan = ringkasan (teks AI diganti)', () =>
   g.barisOrderWa_ = () => [];
   g.balasAIGemini_ = (hp, pesan, k) => { const h = g.jalankanToolAI_('catat_order', input(), hp, k); return { teks: 'Sudah dicatat ya Pak', info: 'catat_order: ' + h }; };
   const r = g.balasAI_('62852', 'Nusa Indah', keb);
-  assert.match(r.teks, /^Baik Bapak Nefrizal, berikut ringkasan pesanannya:/);
+  assert.match(r.teks, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:/);
   assert.match(r.info, /catat_order/);
 });
 
