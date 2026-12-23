@@ -64,3 +64,14 @@ test('opsiBertahap_: pilihan sekarang (bukan dari tab Menu) tetap tampil di atas
   const r = siapkan().opsiBertahap_({ g: 'sambal', p: '', v: 'Sambal bawang' }, 1);
   assert.deepEqual(nama(r), ['Sambal bawang', 'Sambal terasi', 'Sambal ijo']);
 });
+
+test('tanda "ya" / "Y" / "y1 " juga dibaca sebagai y1; "Y2" sebagai y2', () => {
+  const g = siapkan([
+    ['Group', 'Item', 'Bahan Dasar', 'default'],
+    ['packaging', 'Kotak warna 19x19', '', 'ya'], ['packaging', 'Kotak putih', '', 'Y2'],
+    ['sambal', 'Sambal terasi', '', ' y1 '], ['sambal', 'Sambal ijo', '', 'Y'],
+  ]);
+  assert.deepEqual(Array.from(g.slotDefault_('nasi kotak', 'nasi kotak ayam'), x => x.g + ':' + x.v), ['sambal:Sambal terasi', 'packaging:Kotak warna 19x19']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'packaging', p: '' }, 2)), ['Kotak warna 19x19', 'Kotak putih']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 1)), ['Sambal terasi', 'Sambal ijo']);
+});
