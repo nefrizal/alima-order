@@ -90,3 +90,37 @@ test('prompt: daftar bernomor di awal & jawaban angka = nomor dari daftar terakh
   assert.match(s, /tampilkan_daftar/);
   assert.match(s, /angka/);
 });
+
+// Sapaan pertama selalu berisi daftar jenis paket (disusun kode, tidak bergantung AI)
+test('sapaan "Halo" → daftar jenis paket ikut terkirim walau AI tidak memanggil tool', () => {
+  const g = siapkan();
+  g.balasAIGemini_ = () => { g.AI_RIWAYAT_ = [{ role: 'user', content: 'x' }, { role: 'assistant', content: 'y' }]; return { teks: 'Halo Pak Nefrizal! Mau pesan seperti biasa? 😊', info: '' }; };
+  const r = g.balasAI_('62852', 'Halo', {});
+  assert.match(r.teks, /^Halo Pak Nefrizal! Mau pesan seperti biasa\? 😊\n\nSilakan pilih jenis paket/);
+  assert.match(r.teks, /1\. Nasi Kotak\n2\. Prasmanan\n3\. Custom/);
+});
+
+test('pesan pertama percakapan (belum ada balasan) → daftar jenis paket ikut terkirim', () => {
+  const g = siapkan();
+  g.balasAIGemini_ = () => { g.AI_RIWAYAT_ = []; return { teks: 'Halo Kak, ada yang bisa dibantu?', info: '' }; };
+  assert.match(g.balasAI_('62852', 'mau tanya dong', {}).teks, /1\. Nasi Kotak/);
+});
+
+test('di tengah percakapan, bukan sapaan → tidak ada daftar tambahan', () => {
+  const g = siapkan();
+  g.balasAIGemini_ = () => { g.AI_RIWAYAT_ = [{ role: 'user', content: 'halo' }, { role: 'assistant', content: 'pilih' }]; return { teks: 'Untuk berapa kotak?', info: '' }; };
+  assert.equal(g.balasAI_('62852', '1', {}).teks, 'Untuk berapa kotak?');
+});
+
+test('AI gagal (teks kosong + error) di tengah percakapan → tidak dipaksa daftar (lanjut kata kunci)', () => {
+  const g = siapkan();
+  g.balasAIGemini_ = () => { g.AI_RIWAYAT_ = [{ role: 'assistant', content: 'pilih' }]; return { teks: '', info: 'Gemini: HTTP 429' }; };
+  assert.equal(g.balasAI_('62852', '1', {}).teks, '');
+});
+
+test('pesan pertama tapi AI menyerahkan ke tim (komplain) → tanpa daftar', () => {
+  const g = siapkan();
+  g.kirimPeringatanAdmin_ = () => '';
+  g.balasAIGemini_ = (hp, pesan, k) => { g.AI_RIWAYAT_ = []; g.jalankanToolAI_('serahkan_ke_tim', { alasan: 'komplain' }, hp, k); return { teks: 'Mohon maaf Pak, admin kami segera membalas 🙏', info: '' }; };
+  assert.equal(g.balasAI_('62852', 'nasinya basi kemarin', {}).teks, 'Mohon maaf Pak, admin kami segera membalas 🙏');
+});

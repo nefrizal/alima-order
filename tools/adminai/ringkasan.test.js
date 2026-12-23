@@ -72,3 +72,10 @@ test('balasAI_: draft ditolak → teks AI tetap', () => {
   g.balasAIGemini_ = (hp, pesan, k) => { try { g.jalankanToolAI_('catat_order', input({ alamat: '' }), hp, k); } catch (e) {} return { teks: 'Alamat pengirimannya di mana Pak?', info: '' }; };
   assert.equal(g.balasAI_('62852', 'x', keb).teks, 'Alamat pengirimannya di mana Pak?');
 });
+
+test('ringkasanOrder_: placeholder "-" / nama grup / "default" tidak menimpa default tab Menu', () => {
+  const t = siapkan().ringkasanOrder_(input({ lauk_tambahan: '-', sambal: 'Sambal', sayur: 'Default' }), keb);
+  assert.ok(t.includes('• Tambahan: Serut kentang'), t);
+  assert.ok(t.includes('• Sambal: Sambal merah'), t);
+  assert.ok(t.includes('• Sayur: Buncis'), t);
+});

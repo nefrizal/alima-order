@@ -172,3 +172,29 @@ test('menu_default_paket: paket tidak dikenal → pesan jelas', () => {
   g.slotDefault_ = () => [];
   assert.match(g.jalankanToolAI_('menu_default_paket', { produk: 'X', paket: 'Y' }, '62852', {}), /tidak ditemukan/i);
 });
+
+// Tanggal/jam tidak boleh dikarang AI: harus pernah disebut customer di percakapan
+test('catat_order ditolak bila customer belum pernah menyebut tanggal/jam', () => {
+  const { g, baris } = siapkan();
+  g.AI_RIWAYAT_ = [{ role: 'user', content: 'Halo' }, { role: 'assistant', content: 'pilih' }, { role: 'user', content: 'Y' }, { role: 'user', content: '1' }];
+  g.AI_PESAN_ = '50';
+  assert.throws(() => g.jalankanToolAI_('catat_order', lengkap(), '62852', {}), e => /tanggal & jam/.test(e.message) && /tanyakan/i.test(e.message));
+  assert.equal(baris.length, 0);
+});
+
+for (const kata of ['besok jam 11', 'kamis siang', '24/12 jam 12', 'tgl 24 des', '11.30', 'lusa']) {
+  test('catat_order diterima bila customer menyebut waktu: ' + kata, () => {
+    const { g, baris } = siapkan();
+    g.AI_RIWAYAT_ = [{ role: 'user', content: 'Halo selamat pagi' }, { role: 'user', content: kata }];
+    g.AI_PESAN_ = 'Pjb2';
+    assert.match(g.jalankanToolAI_('catat_order', lengkap(), '62852', {}), /tercatat/);
+    assert.equal(baris.length, 1);
+  });
+}
+
+test('catat_order: isian placeholder ("-", "Sambal") dikosongkan → pakai default', () => {
+  const { g, baris } = siapkan();
+  g.jalankanToolAI_('catat_order', lengkap({ lauk_tambahan: '-', sambal: 'Sambal', sayur: 'default' }), '62852', {});
+  const d = baris[0][0];
+  assert.equal(d.lauk_tambahan, ''); assert.equal(d.sambal, ''); assert.equal(d.sayur, '');
+});
