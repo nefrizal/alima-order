@@ -156,9 +156,9 @@ test('menu_default_paket: menu default per slot + pilihan pengganti', () => {
   const { g } = siapkan();
   g.slotDefault_ = (produk, paket) => (produk === 'Nasi Kotak' && paket === 'Nasi Kotak Ayam + Ikan' ? [
     { g: 'lauk utama', p: 'ayam', v: 'Ayam bakar' }, { g: 'lauk utama', p: 'ikan', v: 'Ikan fillet asam manis' }, { g: 'sayur', p: '', v: 'Capcay' }] : []);
-  g.opsiSlot_ = s => ({ ayam: [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }], ikan: [{ n: 'Ikan fillet asam manis' }, { n: 'Ikan balado' }] }[s.p] || [{ n: 'Capcay' }, { n: 'Tumis buncis' }]);
+  g.opsiBertahap_ = s => ({ list: ({ ayam: [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }], ikan: [{ n: 'Ikan fillet asam manis' }, { n: 'Ikan balado' }] }[s.p] || [{ n: 'Capcay' }, { n: 'Tumis buncis' }]), tahap: 3, adaLagi: false });
   g.judul_ = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const t = g.jalankanToolAI_('menu_default_paket', { produk: 'Nasi Kotak', paket: 'Nasi Kotak Ayam + Ikan' }, '62852', {});
+  const t = g.jalankanToolAI_('menu_default_paket', { produk: 'Nasi Kotak', paket: 'Nasi Kotak Ayam + Ikan', tahap: 1 }, '62852', {});
   assert.match(t, /\*Lauk utama \(ayam\)\*\n1\. Ayam bakar \(default\)\n2\. Ayam goreng/);   // bernomor, bersambung per protein
   assert.match(t, /\*Lauk utama \(ikan\)\*\n3\. Ikan fillet asam manis \(default\)\n4\. Ikan balado/);
   assert.match(t, /Sayur: Capcay/);

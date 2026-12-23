@@ -1,0 +1,66 @@
+// Pilihan menu bertahap dari kolom "default" tab Menu: y1 (rekomendasi) → y1+y2 → semua. Jalankan: node --test tools/adminai/
+const test = require('node:test'), assert = require('node:assert/strict');
+const muatGas = require('../resep/muat-gas');
+
+const SHEET = [
+  ['Group', 'Item', 'Bahan Dasar', 'default'],
+  ['nasi', 'Nasi putih', '', 'y1'],
+  ['nasi', 'Nasi kuning', '', ''],
+  ['lauk utama', 'Ayam bakar padang', 'ayam', 'y1'],
+  ['lauk utama', 'Ayam goreng kalasan', 'ayam', 'y1'],
+  ['lauk utama', 'Ayam rendang', 'ayam', 'y2'],
+  ['lauk utama', 'Ayam kremes', 'ayam', ''],
+  ['lauk utama', 'Ikan fillet asam manis', 'ikan', 'y1'],
+  ['lauk utama', 'Ikan balado', 'ikan', ''],
+  ['sambal', 'Sambal terasi', '', 'y1'],
+  ['sambal', 'Sambal ijo', '', 'y1'],
+  ['sambal', 'Sambal merah', '', 'y2'],
+  ['sambal', 'Sambal matah', '', ''],
+  ['buah', 'Jeruk', '', 'y'],          // tanda lama "y" = y1
+  ['buah', 'Semangka', '', ''],
+];
+function siapkan(sheet) {
+  const g = muatGas('KataKunciBackend.js');
+  g.CacheService = { getScriptCache: () => ({ get: () => null, put: () => {} }) };
+  g.sheetTabMenuGramasi_ = () => ({ getDataRange: () => ({ getValues: () => sheet || SHEET }) });
+  g.frekuensiOrders_ = () => ({});
+  return g;
+}
+const nama = r => Array.from(r.list, x => x.n); // array dari konteks vm → array Node
+
+test('slotDefault_: tiap grup 1 default = y1 pertama; lauk utama = y1 pertama per protein', () => {
+  const s = siapkan().slotDefault_('nasi kotak', 'nasi kotak ayam + ikan fillet');
+  const lihat = Array.from(s, x => x.g + ':' + x.v);
+  assert.deepEqual(lihat, ['nasi:Nasi putih', 'lauk utama:Ayam bakar padang', 'lauk utama:Ikan fillet asam manis', 'sambal:Sambal terasi', 'buah:Jeruk']);
+});
+
+test('opsiBertahap_ tahap 1 = y1 saja, ada pilihan lain', () => {
+  const r = siapkan().opsiBertahap_({ g: 'sambal', p: '' }, 1);
+  assert.deepEqual(nama(r), ['Sambal terasi', 'Sambal ijo']);
+  assert.equal(r.tahap, 1); assert.equal(r.adaLagi, true);
+});
+
+test('opsiBertahap_ tahap 2 = y1 + y2; tahap 3 = semua (urut tahap, lalu urutan sheet)', () => {
+  const g = siapkan();
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 2)), ['Sambal terasi', 'Sambal ijo', 'Sambal merah']);
+  const r3 = g.opsiBertahap_({ g: 'sambal', p: '' }, 3);
+  assert.deepEqual(nama(r3), ['Sambal terasi', 'Sambal ijo', 'Sambal merah', 'Sambal matah']);
+  assert.equal(r3.adaLagi, false);
+});
+
+test('opsiBertahap_ lauk utama difilter per protein', () => {
+  const g = siapkan();
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 1)), ['Ayam bakar padang', 'Ayam goreng kalasan']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 3)), ['Ayam bakar padang', 'Ayam goreng kalasan', 'Ayam rendang', 'Ayam kremes']);
+});
+
+test('opsiBertahap_: tahap tanpa tambahan item dilewati (buah tanpa y2 → tahap 2 langsung semua)', () => {
+  const r = siapkan().opsiBertahap_({ g: 'buah', p: '' }, 2);
+  assert.deepEqual(nama(r), ['Jeruk', 'Semangka']);
+  assert.equal(r.tahap, 3); assert.equal(r.adaLagi, false);
+});
+
+test('opsiBertahap_: pilihan sekarang (bukan dari tab Menu) tetap tampil di atas', () => {
+  const r = siapkan().opsiBertahap_({ g: 'sambal', p: '', v: 'Sambal bawang' }, 1);
+  assert.deepEqual(nama(r), ['Sambal bawang', 'Sambal terasi', 'Sambal ijo']);
+});

@@ -76,13 +76,34 @@ test('balasAI_: daftar tidak terbawa ke pesan berikutnya', () => {
 test('menu_default_paket → pilihan lauk utama bernomor dari tab Menu (default nomor 1), ikut terkirim', () => {
   const g = siapkan();
   g.slotDefault_ = () => [{ g: 'nasi', p: '', v: 'Nasi putih' }, { g: 'lauk utama', p: 'ayam', v: 'Ayam bakar' }, { g: 'sayur', p: '', v: 'Buncis' }];
-  g.opsiSlot_ = () => [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }, { n: 'Rendang' }];
-  const r = g.jalankanToolAI_('menu_default_paket', { produk: 'nasi kotak', paket: 'nasi kotak ayam' }, '62852', {});
+  g.opsiBertahap_ = (s, th) => th >= 2 ? { list: [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }, { n: 'Rendang' }], tahap: 3, adaLagi: false }
+    : { list: [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }], tahap: 1, adaLagi: true };
+  const r = g.jalankanToolAI_('menu_default_paket', { produk: 'nasi kotak', paket: 'nasi kotak ayam', tahap: 1 }, '62852', {});
+  const t = g.teksDaftarAI_();
+  assert.match(t, /1\. Ayam bakar \(default\)\n2\. Ayam goreng\n0\. Pilihan lain/);   // tahap 1 = rekomendasi (y1)
+  assert.doesNotMatch(t, /Rendang/);
+  assert.match(t, /\*0\* untuk pilihan lain/);
+  assert.match(r, /2\. Ayam goreng/);
+  assert.match(r, /tahap: 2/);                  // AI diberi tahu cara membuka tahap berikutnya
+  assert.match(r, /Buncis/);
+});
+
+test('menu_default_paket tahap 2 → daftar lebih lengkap, tanpa "0. Pilihan lain" bila sudah semua', () => {
+  const g = siapkan();
+  g.slotDefault_ = () => [{ g: 'lauk utama', p: 'ayam', v: 'Ayam bakar' }];
+  g.opsiBertahap_ = (s, th) => th >= 2 ? { list: [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }, { n: 'Rendang' }], tahap: 3, adaLagi: false }
+    : { list: [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }], tahap: 1, adaLagi: true };
+  g.jalankanToolAI_('menu_default_paket', { produk: 'nasi kotak', paket: 'nasi kotak ayam', tahap: 2 }, '62852', {});
   const t = g.teksDaftarAI_();
   assert.match(t, /1\. Ayam bakar \(default\)\n2\. Ayam goreng\n3\. Rendang/);
-  assert.match(t, /[Kk]etik \*?nomor/);
-  assert.match(r, /2\. Ayam goreng/);
-  assert.match(r, /Buncis/);
+  assert.doesNotMatch(t, /Pilihan lain/);
+});
+
+test('tool menu_default_paket punya parameter tahap (wajib)', () => {
+  const g = siapkan();
+  const t = require('vm').runInContext('TOOLS_AI_.find(x => x.name === "menu_default_paket").input_schema', g);
+  assert.ok(t.required.includes('tahap'));
+  assert.equal(t.properties.tahap.type, 'integer');
 });
 
 test('prompt: daftar bernomor di awal & jawaban angka = nomor dari daftar terakhir', () => {

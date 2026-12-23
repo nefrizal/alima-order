@@ -10,8 +10,8 @@ const SLOTS = [
   { g: 'kemasan', p: '', v: 'Kotak warna 19x19' },
 ];
 const OPSI = {
-  'lauk utama|ayam': ['Ayam bakar', 'Ayam goreng kalasan', 'Ayam rendang'], 'lauk utama|ikan': ['Ikan fillet asam manis', 'Ikan balado'],
-  'sambal|': ['Sambal terasi', 'Sambal ijo', 'Sambal merah'], 'buah|': ['Jeruk', 'Semangka', 'Pisang'],
+  'lauk utama|ayam': [['Ayam bakar', 'Ayam goreng kalasan', 'Ayam rendang'], [], []], 'lauk utama|ikan': [['Ikan fillet asam manis', 'Ikan balado'], [], []],
+  'sambal|': [['Sambal terasi', 'Sambal ijo', 'Sambal merah'], ['Sambal bawang'], ['Sambal matah']], 'buah|': [['Jeruk', 'Semangka', 'Pisang'], [], []],
 };
 function siapkan(prop) {
   const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js');
@@ -22,7 +22,13 @@ function siapkan(prop) {
   g.AUTO_REPLY_NOMOR_UJI = []; g.normalizePhone = s => String(s || '').replace(/\D/g, '');
   g.judul_ = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
   g.slotDefault_ = () => SLOTS.map(s => Object.assign({}, s));
-  g.opsiTampil_ = s => (OPSI[s.g + '|' + (s.p || '')] || []).map(n => ({ n }));
+  // OPSI: [tahap1 (y1), tahap2 tambahan (y2), sisanya] — tiruan opsiBertahap_ di KataKunciBackend.js
+  g.opsiBertahap_ = (s, th) => {
+    const t = OPSI[s.g + '|' + (s.p || '')]; if (!t) return { list: [], tahap: 3, adaLagi: false };
+    const lv = Math.min(3, th || 1), list = [].concat(t[0], lv >= 2 ? t[1] : [], lv >= 3 ? t[2] : []);
+    if (s.v && !list.some(n => n.toLowerCase() === String(s.v).toLowerCase())) list.unshift(s.v);
+    return { list: list.map(n => ({ n })), tahap: lv, adaLagi: lv < 3 };
+  };
   g.sheetOrderWa_ = () => ({ appendRow: r => baris.push(r), getLastRow: () => 1 + baris.length,
     getRange: () => ({ getValues: () => baris.map(b => b), setValues: v => ditulis.push(v[0]) }) });
   g.barisOrderWa_ = (w, d, c) => [d, c];
@@ -63,7 +69,7 @@ function setelahCatat(o) {
 test('ketik nomor item → pilihan bernomor dari tab Menu (pilihan sekarang ditandai ✅), tanpa AI', () => {
   const { g } = setelahCatat();
   const r = g.balasAI_('62852', '6', keb);
-  assert.match(r.teks, /^Pilihan Sambal:\n\n1\. Sambal terasi\n2\. Sambal ijo ✅\n3\. Sambal merah\n\nKetik \*nomor pilihan\*/);
+  assert.match(r.teks, /^Pilihan Sambal:\n\n1\. Sambal terasi\n2\. Sambal ijo ✅\n3\. Sambal merah\n0\. Pilihan lain/);
 });
 
 test('pilih nomor opsi → draft diperbarui, ringkasan baru dengan item yang diganti', () => {
@@ -117,4 +123,17 @@ test('tanpa ringkasan sebelumnya, angka tetap ke AI', () => {
   const { g } = siapkan();
   g.balasAIGemini_ = () => ({ teks: 'AI', info: '' });
   assert.equal(g.balasAI_('62852', '1', keb).teks, 'AI');
+});
+
+test('pilihan item bertahap: rekomendasi dulu + "0. Pilihan lain"; 0 → y1+y2; 0 lagi → semua', () => {
+  const { g } = setelahCatat();
+  const t1 = g.balasAI_('62852', '6', keb).teks;
+  assert.match(t1, /3\. Sambal merah\n0\. Pilihan lain\n\nKetik \*nomor pilihan\*, atau \*0\* untuk pilihan lain/);
+  assert.doesNotMatch(t1, /Sambal bawang/);
+  const t2 = g.balasAI_('62852', '0', keb).teks;
+  assert.match(t2, /4\. Sambal bawang\n0\. Pilihan lain/);
+  const t3 = g.balasAI_('62852', '0', keb).teks;
+  assert.match(t3, /5\. Sambal matah\n\nKetik \*nomor pilihan\*\./);
+  assert.doesNotMatch(t3, /Pilihan lain/);
+  assert.match(g.balasAI_('62852', '5', keb).teks, /6 Sambal: Sambal matah/);
 });
