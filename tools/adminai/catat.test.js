@@ -185,7 +185,7 @@ test('catat_order ditolak bila customer belum pernah menyebut tanggal/jam', () =
 for (const kata of ['besok jam 11', 'kamis siang', '24/12 jam 12', 'tgl 24 des', '11.30', 'lusa']) {
   test('catat_order diterima bila customer menyebut waktu: ' + kata, () => {
     const { g, baris } = siapkan();
-    g.AI_RIWAYAT_ = [{ role: 'user', content: 'Halo selamat pagi' }, { role: 'user', content: kata }];
+    g.AI_RIWAYAT_ = [{ role: 'user', content: 'Halo selamat pagi' }, { role: 'assistant', content: 'Berapa jumlah kotaknya?' }, { role: 'user', content: '10' }, { role: 'user', content: kata }];
     g.AI_PESAN_ = 'Pjb2';
     assert.match(g.jalankanToolAI_('catat_order', lengkap(), '62852', {}), /tercatat/);
     assert.equal(baris.length, 1);
