@@ -115,7 +115,7 @@ test('menu_default_paket → pilihan lauk utama bernomor dari tab Menu (default 
     : { list: [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }], tahap: 1, adaLagi: true };
   const r = g.jalankanToolAI_('menu_default_paket', { produk: 'nasi kotak', paket: 'nasi kotak ayam', tahap: 1 }, '62852', {});
   const t = g.teksDaftarAI_();
-  assert.match(t, /1\. Ayam bakar \(default\)\n2\. Ayam goreng\n0\. Pilihan lain/);   // tahap 1 = rekomendasi (y1)
+  assert.match(t, /1\. Ayam bakar \(rekomendasi\)\n2\. Ayam goreng\n0\. Pilihan lain/);   // tahap 1 = rekomendasi (y1)
   assert.doesNotMatch(t, /Rendang/);
   assert.match(t, /\*0\* untuk pilihan lain/);
   assert.match(r, /2\. Ayam goreng/);
@@ -130,7 +130,7 @@ test('menu_default_paket tahap 2 → daftar lebih lengkap, tanpa "0. Pilihan lai
     : { list: [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }], tahap: 1, adaLagi: true };
   g.jalankanToolAI_('menu_default_paket', { produk: 'nasi kotak', paket: 'nasi kotak ayam', tahap: 2 }, '62852', {});
   const t = g.teksDaftarAI_();
-  assert.match(t, /1\. Ayam bakar \(default\)\n2\. Ayam goreng\n3\. Rendang/);
+  assert.match(t, /1\. Ayam bakar \(rekomendasi\)\n2\. Ayam goreng\n3\. Rendang/);
   assert.doesNotMatch(t, /Pilihan lain/);
 });
 
