@@ -73,13 +73,13 @@ test('pertanyaan (ada "?") di tengah → dijawab AI, lalu alur berlanjut', () =>
   assert.match(balas(g, '30'), /tanggal/i);
 });
 
-test('setelah ringkasan: ok → terima kasih + mohon tunggu konfirmasi; pesan lain < 2 menit → sama', () => {
+test('setelah ringkasan: ok pertama → terima kasih + mohon tunggu konfirmasi; berikutnya (< 2 menit) → 🙏', () => {
   const { g } = siapkan();
   balas(g, 'ok'); balas(g, '100'); balas(g, '26 des'); balas(g, '11'); balas(g, '1');
   const t = 'Terima kasih Pak Nefrizal, mohon tunggu konfirmasi dari tim kami 🙏';
   assert.equal(balas(g, 'ok'), t);
-  assert.equal(balas(g, 'halo kak'), t);
-  assert.equal(balas(g, 'ok'), t);
+  assert.equal(balas(g, 'ok'), '🙏');        // berikutnya cukup 🙏
+  assert.equal(balas(g, 'halo kak'), '🙏');
 });
 
 test('setelah ringkasan, nomor item tetap untuk ubah menu', () => {
