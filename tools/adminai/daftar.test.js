@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const muatGas = require('../resep/muat-gas');
 
 const PAKET = {
-  'nasi kotak': [{ nama: 'nasi kotak ayam', harga_default: 25 }, { nama: 'nasi kotak ayam + ikan', harga_default: 28.5 }],
+  'nasi kotak': [{ nama: 'nasi kotak ayam', harga_default: 25 }, { nama: 'nasi kotak ayam + ikan', harga_default: 28.5 }, { nama: 'nasi kotak ayam+ikan fillet+daging', harga_default: 35 }],
   'prasmanan': [{ nama: 'prasmanan a', harga_default: 45 }],
   'snack kotak': [{ nama: '', harga_default: 0 }], // tanpa nama paket → tidak tampil
   'custom': [{ nama: 'custom', harga_default: 0 }],
@@ -31,15 +31,36 @@ test('tampilkan_daftar tanpa produk → jenis paket bernomor sesuai urutan tab P
   assert.match(r, /jangan mengulang daftar/i);
 });
 
-test('tampilkan_daftar dengan produk (nama atau nomor) → paket bernomor + harga per kotak', () => {
+test('tampilkan_daftar Nasi Kotak → pilih jumlah lauk utama dulu (1/2/3)', () => {
   const g = siapkan();
-  g.jalankanToolAI_('tampilkan_daftar', { produk: 'Nasi Kotak' }, '62852', {});
+  const r = g.jalankanToolAI_('tampilkan_daftar', { produk: 'Nasi Kotak', jumlah_lauk: 0 }, '62852', {});
   const t = g.teksDaftarAI_();
-  assert.match(t, /Nasi Kotak/);
-  assert.match(t, /1\. Nasi Kotak Ayam — Rp25\.000\n2\. Nasi Kotak Ayam \+ Ikan — Rp28\.500/);
-  const g2 = siapkan();
-  g2.jalankanToolAI_('tampilkan_daftar', { produk: '2' }, '62852', {});
-  assert.match(g2.teksDaftarAI_(), /1\. Prasmanan A — Rp45\.000/);
+  assert.match(t, /\*Nasi Kotak\*[^\n]*\n\n1\. Satu lauk utama\n2\. Dua lauk utama\n3\. Tiga lauk utama/);
+  assert.doesNotMatch(t, /Rp/);
+  assert.match(r, /jumlah_lauk/);                // AI diberi tahu langkah berikutnya
+});
+
+test('tampilkan_daftar Nasi Kotak + jumlah_lauk → paket sesuai jumlah lauk (hitung "+"), bernomor + harga', () => {
+  const g = siapkan();
+  g.jalankanToolAI_('tampilkan_daftar', { produk: 'Nasi Kotak', jumlah_lauk: 1 }, '62852', {});
+  assert.match(g.teksDaftarAI_(), /1\. Nasi Kotak Ayam — Rp25\.000\n\n/);
+  assert.doesNotMatch(g.teksDaftarAI_(), /Ikan/);
+  g.jalankanToolAI_('tampilkan_daftar', { produk: '1', jumlah_lauk: 2 }, '62852', {});
+  assert.match(g.teksDaftarAI_(), /1\. Nasi Kotak Ayam \+ Ikan — Rp28\.500/);
+  g.jalankanToolAI_('tampilkan_daftar', { produk: 'Nasi Kotak', jumlah_lauk: 3 }, '62852', {});
+  assert.match(g.teksDaftarAI_(), /1\. Nasi Kotak Ayam\+ikan Fillet\+daging — Rp35\.000/i);
+});
+
+test('tampilkan_daftar produk tanpa variasi jumlah lauk → langsung daftar paket', () => {
+  const g = siapkan();
+  g.jalankanToolAI_('tampilkan_daftar', { produk: '2', jumlah_lauk: 0 }, '62852', {});
+  assert.match(g.teksDaftarAI_(), /1\. Prasmanan A — Rp45\.000/);
+});
+
+test('tool tampilkan_daftar punya parameter jumlah_lauk (wajib)', () => {
+  const t = require('vm').runInContext('TOOLS_AI_.find(x => x.name === "tampilkan_daftar").input_schema', siapkan());
+  assert.ok(t.required.includes('jumlah_lauk'));
+  assert.equal(t.properties.jumlah_lauk.type, 'integer');
 });
 
 test('tampilkan_daftar produk tak dikenal → error berisi daftar yang benar', () => {
