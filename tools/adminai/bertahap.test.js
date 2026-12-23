@@ -89,12 +89,12 @@ const SHEET_H = [
   ['packaging', 'Kotak warna 19x19', '', '', '', '', '', '', '', 'ya'],
 ];
 
-test('kolom H "3 besar" = tahapan; kolom J "default" = isi paket (default ikut tahap 1)', () => {
+test('hanya kolom H "3 besar": y1 = tahap 1 & y1 pertama = default paket; kolom J diabaikan', () => {
   const g = siapkan(SHEET_H);
   assert.deepEqual(Array.from(g.slotDefault_('nasi kotak', 'nasi kotak ayam'), x => x.g + ':' + x.v),
-    ['lauk utama:Ayam bakar padang', 'sambal:Sambal terasi', 'packaging:Kotak warna 19x19']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 1)), ['Sambal terasi', 'Sambal ijo']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 2)), ['Sambal terasi', 'Sambal ijo', 'Sambal merah']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 3)), ['Sambal terasi', 'Sambal ijo', 'Sambal merah', 'Sambal matah']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 1)), ['Ayam goreng kalasan', 'Ayam bakar padang']);
+    ['lauk utama:Ayam goreng kalasan', 'sambal:Sambal ijo']);       // packaging hanya "ya" di J → bukan default
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 1)), ['Sambal ijo']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 2)), ['Sambal ijo', 'Sambal merah']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 3)), ['Sambal ijo', 'Sambal merah', 'Sambal terasi', 'Sambal matah']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 1)), ['Ayam goreng kalasan']);
 });
