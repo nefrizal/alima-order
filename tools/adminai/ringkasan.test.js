@@ -102,3 +102,9 @@ test('ringkasanOrder_: lauk utama tunggal tetap "Lauk utama"', () => {
   const t = g.ringkasanOrder_(input({ paket: 'Nasi Kotak Ayam', lauk_utama: 'Ayam goreng' }), keb);
   assert.ok(t.includes('• Lauk utama: Ayam goreng'), t);
 });
+
+test('ringkasanOrder_: Snack Nampah → satuan "nampah", bukan "kotak"', () => {
+  const t = siapkan().ringkasanOrder_(input({ produk: 'Snack Nampah', paket: 'Snack Nampah A', lauk_utama: '', jumlah_kotak: 5 }), keb);
+  assert.match(t, /📦 Snack Nampah A — 5 nampah/);
+  assert.doesNotMatch(t, /kotak/i);
+});

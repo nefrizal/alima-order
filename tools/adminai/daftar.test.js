@@ -124,3 +124,11 @@ test('pesan pertama tapi AI menyerahkan ke tim (komplain) → tanpa daftar', () 
   g.balasAIGemini_ = (hp, pesan, k) => { g.AI_RIWAYAT_ = []; g.jalankanToolAI_('serahkan_ke_tim', { alasan: 'komplain' }, hp, k); return { teks: 'Mohon maaf Pak, admin kami segera membalas 🙏', info: '' }; };
   assert.equal(g.balasAI_('62852', 'nasinya basi kemarin', {}).teks, 'Mohon maaf Pak, admin kami segera membalas 🙏');
 });
+
+test('tampilkan_daftar Snack Nampah → "harga per nampah"', () => {
+  const g = siapkan();
+  g.masterUntukBalasan_ = () => ({ paket: { 'snack nampah': [{ nama: 'snack nampah a', harga_default: 150 }] } });
+  g.daftarProduk_ = () => ['snack nampah'];
+  g.jalankanToolAI_('tampilkan_daftar', { produk: '1' }, '62852', {});
+  assert.match(g.teksDaftarAI_(), /Snack Nampah\* — harga per nampah:\n\n1\. Snack Nampah A — Rp150\.000/);
+});
