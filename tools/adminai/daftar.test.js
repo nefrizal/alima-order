@@ -188,3 +188,10 @@ test('tampilkan_daftar Snack Nampah → "harga per nampah"', () => {
   g.jalankanToolAI_('tampilkan_daftar', { produk: '1' }, '62852', {});
   assert.match(g.teksDaftarAI_(), /Snack Nampah\* — harga per nampah:\n\n1\. Snack Nampah A — Rp150\.000/);
 });
+
+test('daftar jumlah lauk ditutup "Silakan pilih nomornya."', () => {
+  const g = siapkan();
+  g.jalankanToolAI_('tampilkan_daftar', { produk: 'Nasi Kotak', jumlah_lauk: 0 }, '62852', {});
+  assert.match(g.teksDaftarAI_(), /\n\nSilakan pilih nomornya\.$/);
+  assert.doesNotMatch(g.teksDaftarAI_(), /Ketik/);
+});
