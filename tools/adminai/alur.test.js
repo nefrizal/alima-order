@@ -97,3 +97,47 @@ test('tampilkan_menu paket tanpa rincian (nampah 125 kue) → tidak error, tanpa
   assert.equal(g.teksDaftarAI_(), '');
   assert.match(r, /jumlah nampah/i);
 });
+
+// Pilih lauk utama dengan nomor → diproses kode (AI kadang lupa memanggil tampilkan_menu)
+function denganDaftarLauk(opsi) {
+  const s = siapkan();
+  s.g.slotDefault_ = () => SLOTS.map(x => Object.assign({}, x));
+  s.g.opsiBertahap_ = (sl, th) => sl.g === 'lauk utama'
+    ? (th >= 2 ? { list: opsi.map(n => ({ n })), tahap: 2, adaLagi: false } : { list: opsi.slice(0, 2).map(n => ({ n })), tahap: 1, adaLagi: true })
+    : { list: [], tahap: 3, adaLagi: false };
+  s.g.balasAIGemini_ = (hp, ps, k) => { s.g.AI_RIWAYAT_ = [{ role: 'assistant', content: 'x' }];
+    s.g.jalankanToolAI_('menu_default_paket', { produk: 'Nasi Kotak', paket: 'Nasi Kotak Udang', tahap: 1 }, hp, k); return { teks: 'Pilih lauknya:', info: '' }; };
+  s.g.balasAI_('62852', '5', keb);
+  s.g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
+  return s;
+}
+
+test('ketik nomor lauk → kode langsung kirim susunan menu dengan lauk itu (tanpa AI)', () => {
+  const { g } = denganDaftarLauk(['Udang goreng tepung', 'Udang Sambal', 'Udang mentega']);
+  const r = g.balasAI_('62852', '2', keb).teks;
+  assert.match(r, /Udang Sambal/);
+  assert.match(r, /📦 Nasi Kotak Udang\n1 Nasi: Nasi putih\n2 Lauk utama: Udang Sambal/);
+  assert.match(r, /atau ketik \*OK\* bila menu sudah sesuai/);
+});
+
+test('ketik 0 di daftar lauk → kode kirim pilihan lain (tahap berikutnya)', () => {
+  const { g } = denganDaftarLauk(['Udang goreng tepung', 'Udang Sambal', 'Udang mentega']);
+  const r = g.balasAI_('62852', '0', keb).teks;
+  assert.match(r, /3\. Udang mentega/);
+  assert.match(g.balasAI_('62852', '3', keb).teks, /2 Lauk utama: Udang mentega/);
+});
+
+test('nomor lauk di luar daftar → pesan jelas, tanpa AI', () => {
+  const { g } = denganDaftarLauk(['Udang goreng tepung', 'Udang Sambal']);
+  assert.match(g.balasAI_('62852', '9', keb).teks, /Nomor 9 tidak ada/);
+});
+
+test('tanggal/jam dijawab singkat ("25", "11") atas pertanyaan tanggal/jam → diterima', () => {
+  const { g, baris } = siapkan();
+  g.AI_RIWAYAT_ = [{ role: 'assistant', content: 'Berapa jumlah kotaknya?' }, { role: 'user', content: '100' },
+    { role: 'assistant', content: 'Untuk hari dan tanggal berapa pengantarannya?' }, { role: 'user', content: '25' },
+    { role: 'assistant', content: 'Jam berapa pengantarannya?' }, { role: 'user', content: '11' }];
+  g.AI_PESAN_ = 'KDA';
+  assert.match(g.jalankanToolAI_('catat_order', isi({ jumlah_kotak: 100, tgl_jam_antar: '2026-12-25 11:00' }), '62852', keb), /tercatat/);
+  assert.equal(baris.length, 1);
+});
