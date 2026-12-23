@@ -141,3 +141,14 @@ test('tanggal/jam dijawab singkat ("25", "11") atas pertanyaan tanggal/jam → d
   assert.match(g.jalankanToolAI_('catat_order', isi({ jumlah_kotak: 100, tgl_jam_antar: '2026-12-25 11:00' }), '62852', keb), /tercatat/);
   assert.equal(baris.length, 1);
 });
+
+for (const tanya of ['Berapa banyak kotak Nasi Kotak Daging yang ingin Bapak pesan?', 'Mau pesan berapa kotak, Pak?', 'Untuk berapa porsi?', 'Jumlahnya berapa?']) {
+  test('jumlah dijawab atas pertanyaan: ' + tanya, () => {
+    const { g, baris } = siapkan();
+    g.AI_RIWAYAT_ = [{ role: 'assistant', content: tanya }, { role: 'user', content: '100' },
+      { role: 'assistant', content: 'Untuk tanggal berapa?' }, { role: 'user', content: '26 des jam 13' }];
+    g.AI_PESAN_ = 'ya';
+    assert.match(g.jalankanToolAI_('catat_order', isi({ jumlah_kotak: 100, tgl_jam_antar: '2026-12-26 13:00' }), '62852', keb), /tercatat/);
+    assert.equal(baris.length, 1);
+  });
+}

@@ -91,11 +91,24 @@ test('kuota habis: 429 di kedua model', () => {
   assert.match(url[1], /gemini-3\.8-flash:/);
 });
 
-test('503 diulang lalu berhasil', () => {
+test('503 di model utama → langsung model cadangan, tanpa menunggu', () => {
+  const { g, url } = siapkan([{ kode: 503, isi: {} }, ok([{ text: 'Oke' }])]);
+  let tidur = 0; g.Utilities = { sleep: ms => { tidur += ms; } };
+  assert.equal(g.balasAIGemini_('62852', 'x', {}).teks, 'Oke');
+  assert.equal(url.length, 2);
+  assert.match(url[0], /flash-lite/); assert.match(url[1], /gemini-3\.8-flash:/);
+  assert.equal(tidur, 0);
+});
+
+test('kedua model 503 → jeda singkat, coba sekali lagi (maks 4 panggilan)', () => {
   const { g, url } = siapkan([{ kode: 503, isi: {} }, { kode: 503, isi: {} }, ok([{ text: 'Oke' }])]);
+  let tidur = 0; g.Utilities = { sleep: ms => { tidur += ms; } };
   assert.equal(g.balasAIGemini_('62852', 'x', {}).teks, 'Oke');
   assert.equal(url.length, 3);
-  assert.ok(url.every(u => /flash-lite/.test(u)));
+  assert.ok(tidur > 0 && tidur <= 1000);
+  const b = siapkan([{ kode: 503, isi: {} }, { kode: 503, isi: {} }, { kode: 503, isi: {} }, { kode: 503, isi: {} }]);
+  assert.equal(b.g.balasAIGemini_('62852', 'x', {}).teks, '');
+  assert.equal(b.url.length, 4);
 });
 
 test('diblokir: promptFeedback', () => {
