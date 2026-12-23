@@ -154,3 +154,23 @@ test('setelah terima kasih, customer masih bisa ketik nomor untuk ubah item', ()
   g.balasAI_('62852', 'ok', keb);
   assert.match(g.balasAI_('62852', '6', keb).teks, /Pilihan Sambal/);
 });
+
+// Tumpeng: susunan isi tetap — tampil tanpa "Grup:", tidak bisa diganti lewat nomor
+function tumpeng() {
+  const s = siapkan();
+  s.g.slotDefault_ = () => [{ g: 'tumpeng a (20 porsi)', p: '', v: 'Nasi Kuning 20 porsi', tetap: true }, { g: 'tumpeng a (20 porsi)', p: '', v: 'Ayam Bakar 10 porsi', tetap: true }];
+  s.g.jalankanToolAI_('tampilkan_menu', { produk: 'tumpeng', paket: 'Tumpeng Paket 20 Porsi', lauk_utama: '' }, '62852', keb);
+  return s;
+}
+test('tumpeng: susunan isi bernomor tanpa label grup, ajakan hanya OK', () => {
+  const { g } = tumpeng();
+  const t = g.teksDaftarAI_();
+  assert.match(t, /📦 Tumpeng Paket 20 Porsi\n1 Nasi Kuning 20 porsi\n2 Ayam Bakar 10 porsi\n\nketik \*OK\* bila sudah sesuai\./);
+  assert.doesNotMatch(t, /perubahan item|Tumpeng a \(20/);
+});
+test('tumpeng: ketik nomor item → isi paket tetap, diarahkan OK', () => {
+  const { g } = tumpeng();
+  g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
+  assert.match(g.balasAI_('62852', '1', keb).teks, /isi tumpeng.*tetap.*OK/i);
+  assert.match(g.balasAI_('62852', 'ok', keb).teks, /Berapa jumlah unit/);
+});

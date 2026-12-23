@@ -144,3 +144,19 @@ test('snack nampah 125 kue / soga isi 15 → tanpa rincian item', () => {
   assert.deepEqual(isiSnack('snack nampah', 'nampah 125 kue'), []);
   assert.deepEqual(isiSnack('snack', 'soga isi 15 snack'), []);
 });
+
+// Tumpeng: isi tetap dari grup "tumpeng x (.. porsi)" tab Menu. Pasangan (pemilik, 24/12):
+// Tumpeng Paket 20 Porsi → tumpeng a; tumpeng A → b; B → c; C → d; D → e
+const SHEET_TUMPENG = [
+  ['Group', 'Item', 'Bahan Dasar', '3 besar'],
+  ['nasi', 'Nasi putih', '', 'y1'],
+  ['tumpeng a (20 porsi)', 'Nasi Kuning 20 porsi', '', ''], ['tumpeng a (20 porsi)', 'nampah', '', ''],
+  ['tumpeng b (30 porsi)', 'Nasi Kuning 30 porsi', '', ''], ['tumpeng b (30 porsi)', 'Ayam Bakar 10 porsi', '', ''],
+  ['tumpeng e (30 porsi)', 'Udang Celup Tepung 30 porsi', '', ''],
+];
+const isiTumpeng = pk => Array.from(siapkan(SHEET_TUMPENG).slotDefault_('tumpeng', pk), x => x.v + (x.tetap ? ' [tetap]' : ''));
+test('tumpeng: paket → isi grup tab Menu sesuai pasangan, item tetap, tanpa nasi/sayur default', () => {
+  assert.deepEqual(isiTumpeng('Tumpeng Paket 20 Porsi'), ['Nasi Kuning 20 porsi [tetap]', 'Nampah [tetap]']);
+  assert.deepEqual(isiTumpeng('tumpeng A'), ['Nasi Kuning 30 porsi [tetap]', 'Ayam Bakar 10 porsi [tetap]']);
+  assert.deepEqual(isiTumpeng('tumpeng D'), ['Udang Celup Tepung 30 porsi [tetap]']);
+});
