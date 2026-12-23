@@ -109,3 +109,17 @@ test('puding & minuman tidak pernah jadi default paket otomatis, tapi tetap bert
   assert.deepEqual(Array.from(g.slotDefault_('nasi kotak', 'nasi kotak ayam'), x => x.g + ':' + x.v), ['nasi:Nasi putih']);
   assert.deepEqual(nama(g.opsiBertahap_({ g: 'puding', p: '' }, 1)), ['Puding Coklat']);
 });
+
+test('grup snack hanya default untuk paket Snack / Snack Nampah / Coffee Break, bukan Nasi Kotak', () => {
+  const g = siapkan([
+    ['Group', 'Item', 'Bahan Dasar', '3 besar', 'default'],
+    ['nasi', 'Nasi putih', '', 'y1', ''],
+    ['snack', 'Bolu gulung', '', 'y1', ''],
+  ]);
+  const isi = (pr, pk) => Array.from(g.slotDefault_(pr, pk), x => x.g + ':' + x.v);
+  assert.deepEqual(isi('nasi kotak', 'nasi kotak ayam'), ['nasi:Nasi putih']);
+  assert.deepEqual(isi('prasmanan', 'prasmanan ayam'), ['nasi:Nasi putih']);
+  assert.ok(isi('snack', 'snack kotak a').includes('snack:Bolu gulung'));
+  assert.ok(isi('snack nampah', 'snack nampah a').includes('snack:Bolu gulung'));
+  assert.ok(isi('coffee break', 'coffee break 1').includes('snack:Bolu gulung'));
+});
