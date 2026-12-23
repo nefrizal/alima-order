@@ -98,3 +98,14 @@ test('hanya kolom H "3 besar": y1 = tahap 1 & y1 pertama = default paket; kolom 
   assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 3)), ['Sambal ijo', 'Sambal merah', 'Sambal terasi', 'Sambal matah']);
   assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 1)), ['Ayam goreng kalasan']);
 });
+
+test('puding & minuman tidak pernah jadi default paket otomatis, tapi tetap bertahap', () => {
+  const g = siapkan([
+    ['Group', 'Item', 'Bahan Dasar', '3 besar', 'default'],
+    ['nasi', 'Nasi putih', '', 'y1', ''],
+    ['puding', 'Puding Coklat', '', 'y1', ''], ['puding', 'Puding strawberi', '', 'y2', ''],
+    ['minuman', 'Jus mangga', '', 'y1', ''],
+  ]);
+  assert.deepEqual(Array.from(g.slotDefault_('nasi kotak', 'nasi kotak ayam'), x => x.g + ':' + x.v), ['nasi:Nasi putih']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'puding', p: '' }, 1)), ['Puding Coklat']);
+});
