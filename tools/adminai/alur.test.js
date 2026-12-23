@@ -44,16 +44,13 @@ test('setelah menu: ketik nomor → pilihan; pilih → daftar menu diperbarui (b
   assert.equal(baris.length, 0);
 });
 
-test('OK setelah menu → ke AI (lanjut tanya jumlah); perubahan menu ikut tercatat saat catat_order', () => {
+test('OK setelah menu → kode tanya jumlah (tanpa AI); perubahan menu ikut tercatat saat catat_order', () => {
   const { g, baris } = siapkan();
   g.balasAIGemini_ = (hp, ps, k) => { g.AI_RIWAYAT_ = [{ role: 'assistant', content: 'x' }]; g.jalankanToolAI_('tampilkan_menu', menu, hp, k); return { teks: 'Menu:', info: '' }; };
   g.balasAI_('62852', '1', keb);
   g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
   g.balasAI_('62852', '4', keb); g.balasAI_('62852', '2', keb);    // sambal → Sambal ijo
-  let keAI = 0;
-  g.balasAIGemini_ = () => { keAI++; return { teks: 'Berapa jumlah kotaknya, Pak?', info: '' }; };
-  assert.equal(g.balasAI_('62852', 'OK', keb).teks, 'Berapa jumlah kotaknya, Pak?');
-  assert.equal(keAI, 1);
+  assert.match(g.balasAI_('62852', 'OK', keb).teks, /Berapa jumlah kotak yang dipesan, Pak Nefrizal?/);
   // AI mencatat tanpa menyebut sambal → sambal pilihan customer tetap dipakai
   g.AI_RIWAYAT_ = null;
   g.jalankanToolAI_('catat_order', Object.assign({}, menu, { nama: 'Nefrizal', lauk_tambahan: '', sayur: '', sambal: '', jumlah_kotak: 50, alamat: 'Pjb2',

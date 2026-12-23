@@ -1,0 +1,89 @@
+// Setelah OK di susunan menu: jumlah → hari/tanggal → jam → alamat diproses kode (tanpa Gemini), lalu ringkasan.
+// Setelah ringkasan: ok / pesan lain < 2 menit → "Terima kasih …, mohon tunggu konfirmasi dari tim kami". Jalankan: node --test tools/adminai/
+const test = require('node:test'), assert = require('node:assert/strict');
+const muatGas = require('../resep/muat-gas');
+
+const PAKET = { 'nasi kotak': [{ nama: 'nasi kotak ayam', harga_default: 27 }] };
+function siapkan() {
+  const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js');
+  const p = { GEMINI_API_KEY: 'k' }, cache = {}, baris = [];
+  g.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k in p ? p[k] : null), setProperty: (k, v) => { p[k] = v; } }) };
+  g.CacheService = { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) };
+  g.Utilities = { formatDate: (d, tz, f) => f === 'yyyy-MM-dd' ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '20261223' };
+  g.AUTO_REPLY_NOMOR_UJI = []; g.normalizePhone = s => String(s || '').replace(/\D/g, '');
+  g.judul_ = s => String(s || '').replace(/\b\w/g, c => c.toUpperCase());
+  g.masterUntukBalasan_ = () => ({ paket: PAKET });
+  g.daftarProduk_ = () => Object.keys(PAKET);
+  g.slotDefault_ = () => [{ g: 'nasi', p: '', v: 'Nasi putih' }, { g: 'lauk utama', p: 'ayam', v: 'Ayam bakar padang' }];
+  g.opsiBertahap_ = () => ({ list: [], tahap: 2, adaLagi: false });
+  g.parseTgl_ = t => /26/.test(t) ? new Date(2026, 11, 26) : /besok/.test(t) ? new Date(2026, 11, 24) : null;
+  g.parseJam_ = t => { const m = String(t).match(/(\d{1,2})(?:[.:](\d{2}))?/); if (!m) return ''; let j = +m[1]; if (/sore|malam/.test(t) && j < 12) j += 12; return String(j).padStart(2, '0') + ':' + (m[2] || '00'); };
+  g.sheetOrderWa_ = () => ({ appendRow: r => baris.push(r), getLastRow: () => 1 + baris.length, getRange: () => ({ getValues: () => [], setValues: () => {} }) });
+  g.barisOrderWa_ = (w, d, c) => [d, c];
+  // langsung ke susunan menu (navigasi paket)
+  g.balasAIGemini_ = () => { g.AI_RIWAYAT_ = []; return { teks: 'Halo', info: '' }; };
+  g.balasAI_('62852', 'Halo', keb);
+  g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
+  g.balasAI_('62852', '1', keb);   // jenis: nasi kotak (1 jumlah lauk saja → langsung daftar paket)
+  g.balasAI_('62852', '1', keb);   // paket → susunan menu
+  return { g, baris };
+}
+const keb = { sebutan: 'Bapak', nama: 'Nefrizal', alamatBiasa: 'Pjb2' };
+const balas = (g, t) => g.balasAI_('62852', t, keb).teks;
+
+test('OK di susunan menu → kode tanya jumlah (tanpa AI)', () => {
+  const { g } = siapkan();
+  assert.match(balas(g, 'OK'), /Berapa jumlah kotak yang dipesan, Pak Nefrizal\?/);
+});
+
+test('jumlah → hari/tanggal → jam → alamat → ringkasan & draft tercatat', () => {
+  const { g, baris } = siapkan();
+  balas(g, 'ok');
+  assert.match(balas(g, '100'), /tanggal/i);
+  assert.match(balas(g, '26 des'), /[Jj]am berapa/);
+  const a = balas(g, 'jam 3 sore');
+  assert.match(a, /alamat/i); assert.match(a, /1.*Pjb2/s);
+  const r = balas(g, '1');
+  assert.match(r, /📦 Nasi Kotak Ayam — 100 kotak/);
+  assert.match(r, /📅 Sabtu, 26 Desember 2026 · jam 15:00/);
+  assert.match(r, /📍 Pjb2/);
+  assert.match(r, /Rp2\.700\.000/);
+  assert.equal(baris.length, 1);
+  assert.equal(baris[0][0].lauk_utama, 'Ayam bakar padang');
+});
+
+test('jawaban tak terbaca → ditanya ulang dengan contoh', () => {
+  const { g } = siapkan();
+  balas(g, 'ok');
+  assert.match(balas(g, 'banyak'), /angka/i);
+  balas(g, '50');
+  assert.match(balas(g, 'secepatnya'), /contoh/i);
+  balas(g, 'besok');
+  assert.match(balas(g, 'pagi aja'), /contoh/i);
+  balas(g, '11');
+  assert.match(balas(g, 'Jl. Sudirman No. 5, Batam Center'), /📍 Jl\. Sudirman No\. 5, Batam Center/);
+});
+
+test('pertanyaan (ada "?") di tengah → dijawab AI, lalu alur berlanjut', () => {
+  const { g } = siapkan();
+  balas(g, 'ok');
+  g.balasAIGemini_ = () => ({ teks: 'Minimal 20 kotak, Pak.', info: '' });
+  assert.equal(balas(g, 'minimal pesan berapa?'), 'Minimal 20 kotak, Pak.');
+  g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
+  assert.match(balas(g, '30'), /tanggal/i);
+});
+
+test('setelah ringkasan: ok → terima kasih + mohon tunggu konfirmasi; pesan lain < 2 menit → sama', () => {
+  const { g } = siapkan();
+  balas(g, 'ok'); balas(g, '100'); balas(g, '26 des'); balas(g, '11'); balas(g, '1');
+  const t = 'Terima kasih Pak Nefrizal, mohon tunggu konfirmasi dari tim kami 🙏';
+  assert.equal(balas(g, 'ok'), t);
+  assert.equal(balas(g, 'halo kak'), t);
+  assert.equal(balas(g, 'ok'), t);
+});
+
+test('setelah ringkasan, nomor item tetap untuk ubah menu', () => {
+  const { g } = siapkan();
+  balas(g, 'ok'); balas(g, '100'); balas(g, '26 des'); balas(g, '11'); balas(g, '1');
+  assert.match(balas(g, '1'), /Nasi/);
+});
