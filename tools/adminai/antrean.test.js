@@ -34,6 +34,14 @@ test('bersihkanTeksAI_: buang baris sampah model (kasus nyata 22/12)', () => {
   assert.equal(g.bersihkanTeksAI_(kotor), 'Baik Bapak Nefrizal, pesanan 100 kotak sudah kami catat ya. Terima kasih! 😊');
 });
 
+test('bersihkanTeksAI_: buang baris panggilan fungsi yang bocor (kasus nyata 23/12)', () => {
+  const g = siapkan(kunciPalsu(false));
+  const kotor = 'Halo Pak Nefrizal, selamat malam! Silakan pilih jenis paket di bawah ya. 😊\n\npesan: tampilkan_daftar(produk="", jumlah_lauk=0)\n';
+  assert.equal(g.bersihkanTeksAI_(kotor), 'Halo Pak Nefrizal, selamat malam! Silakan pilih jenis paket di bawah ya. 😊');
+  assert.equal(g.bersihkanTeksAI_('Oke\ncatat_order({"nama":"x"})\nmenu_default_paket(produk="a")'), 'Oke');
+  assert.equal(g.bersihkanTeksAI_('Baik, saya cek dulu.\n```tool_code\nprint(tampilkan_menu(paket="x"))\n```'), 'Baik, saya cek dulu.');
+});
+
 test('bersihkanTeksAI_: teks normal tidak diubah (termasuk daftar & jam)', () => {
   const g = siapkan(kunciPalsu(false));
   const t = 'Pilihan paket:\n1. Nasi Kotak A — Rp25.000\n2. Nasi Kotak B — Rp28.500\nJam antar: 11:00 ya Kak';
