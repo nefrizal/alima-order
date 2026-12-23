@@ -34,35 +34,33 @@ test('slotDefault_: tiap grup 1 default = y1 pertama; lauk utama = y1 pertama pe
   assert.deepEqual(lihat, ['nasi:Nasi putih', 'lauk utama:Ayam bakar padang', 'lauk utama:Ikan fillet asam manis', 'sambal:Sambal terasi', 'buah:Jeruk']);
 });
 
-test('opsiBertahap_ tahap 1 = y1 saja, ada pilihan lain', () => {
+test('opsiBertahap_ tampilan pertama = y1 + y2 (y1 di atas), ada pilihan lain', () => {
   const r = siapkan().opsiBertahap_({ g: 'sambal', p: '' }, 1);
-  assert.deepEqual(nama(r), ['Sambal terasi', 'Sambal ijo']);
+  assert.deepEqual(nama(r), ['Sambal terasi', 'Sambal ijo', 'Sambal merah']);
   assert.equal(r.tahap, 1); assert.equal(r.adaLagi, true);
 });
 
-test('opsiBertahap_ tahap 2 = y1 + y2; tahap 3 = semua (urut tahap, lalu urutan sheet)', () => {
-  const g = siapkan();
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 2)), ['Sambal terasi', 'Sambal ijo', 'Sambal merah']);
-  const r3 = g.opsiBertahap_({ g: 'sambal', p: '' }, 3);
-  assert.deepEqual(nama(r3), ['Sambal terasi', 'Sambal ijo', 'Sambal merah', 'Sambal matah']);
-  assert.equal(r3.adaLagi, false);
+test('opsiBertahap_ "0" (tahap 2) = semua (urut y1, y2, lalu urutan sheet)', () => {
+  const r = siapkan().opsiBertahap_({ g: 'sambal', p: '' }, 2);
+  assert.deepEqual(nama(r), ['Sambal terasi', 'Sambal ijo', 'Sambal merah', 'Sambal matah']);
+  assert.equal(r.adaLagi, false);
 });
 
 test('opsiBertahap_ lauk utama difilter per protein', () => {
   const g = siapkan();
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 1)), ['Ayam bakar padang', 'Ayam goreng kalasan']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 3)), ['Ayam bakar padang', 'Ayam goreng kalasan', 'Ayam rendang', 'Ayam kremes']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 1)), ['Ayam bakar padang', 'Ayam goreng kalasan', 'Ayam rendang']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 2)), ['Ayam bakar padang', 'Ayam goreng kalasan', 'Ayam rendang', 'Ayam kremes']);
 });
 
-test('opsiBertahap_: tahap tanpa tambahan item dilewati (buah tanpa y2 → tahap 2 langsung semua)', () => {
-  const r = siapkan().opsiBertahap_({ g: 'buah', p: '' }, 2);
+test('opsiBertahap_: grup tanpa y1/y2 → langsung semua', () => {
+  const r = siapkan([['Group', 'Item', 'Bahan Dasar', '3 besar'], ['buah', 'Jeruk', '', ''], ['buah', 'Semangka', '', '']]).opsiBertahap_({ g: 'buah', p: '' }, 1);
   assert.deepEqual(nama(r), ['Jeruk', 'Semangka']);
-  assert.equal(r.tahap, 3); assert.equal(r.adaLagi, false);
+  assert.equal(r.tahap, 2); assert.equal(r.adaLagi, false);
 });
 
 test('opsiBertahap_: pilihan sekarang (bukan dari tab Menu) tetap tampil di atas', () => {
   const r = siapkan().opsiBertahap_({ g: 'sambal', p: '', v: 'Sambal bawang' }, 1);
-  assert.deepEqual(nama(r), ['Sambal bawang', 'Sambal terasi', 'Sambal ijo']);
+  assert.deepEqual(nama(r), ['Sambal bawang', 'Sambal terasi', 'Sambal ijo', 'Sambal merah']);
 });
 
 test('tanda "ya" / "Y" / "y1 " juga dibaca sebagai y1; "Y2" sebagai y2', () => {
@@ -93,10 +91,9 @@ test('hanya kolom H "3 besar": y1 = tahap 1 & y1 pertama = default paket; kolom 
   const g = siapkan(SHEET_H);
   assert.deepEqual(Array.from(g.slotDefault_('nasi kotak', 'nasi kotak ayam'), x => x.g + ':' + x.v),
     ['lauk utama:Ayam goreng kalasan', 'sambal:Sambal ijo']);       // packaging hanya "ya" di J → bukan default
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 1)), ['Sambal ijo']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 2)), ['Sambal ijo', 'Sambal merah']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 3)), ['Sambal ijo', 'Sambal merah', 'Sambal terasi', 'Sambal matah']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 1)), ['Ayam goreng kalasan']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 1)), ['Sambal ijo', 'Sambal merah']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 2)), ['Sambal ijo', 'Sambal merah', 'Sambal terasi', 'Sambal matah']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 1)), ['Ayam goreng kalasan', 'Ayam rendang']);
 });
 
 test('puding & minuman tidak pernah jadi default paket otomatis, tapi tetap bertahap', () => {
@@ -107,7 +104,7 @@ test('puding & minuman tidak pernah jadi default paket otomatis, tapi tetap bert
     ['minuman', 'Jus mangga', '', 'y1', ''],
   ]);
   assert.deepEqual(Array.from(g.slotDefault_('nasi kotak', 'nasi kotak ayam'), x => x.g + ':' + x.v), ['nasi:Nasi putih']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'puding', p: '' }, 1)), ['Puding Coklat']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'puding', p: '' }, 1)), ['Puding Coklat', 'Puding strawberi']);
 });
 
 test('grup snack hanya default untuk paket Snack / Snack Nampah / Coffee Break, bukan Nasi Kotak', () => {
