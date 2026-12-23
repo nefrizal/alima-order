@@ -87,3 +87,32 @@ test('setelah ringkasan, nomor item tetap untuk ubah menu', () => {
   balas(g, 'ok'); balas(g, '100'); balas(g, '26 des'); balas(g, '11'); balas(g, '1');
   assert.match(balas(g, '1'), /Nasi/);
 });
+
+// Pengantaran hanya wilayah Kota Batam
+function sampaiAlamat() {
+  const s = siapkan();
+  balas(s.g, 'ok'); balas(s.g, '100'); balas(s.g, '26 des');
+  return s;
+}
+test('pertanyaan alamat menyebut pengantaran hanya wilayah Kota Batam', () => {
+  const { g } = sampaiAlamat();
+  assert.match(balas(g, '11'), /hanya.*Kota Batam/i);
+});
+for (const luar of ['Jl. Pramuka No 3, Tanjung Pinang', 'tanjungpinang', 'Bintan, Lobam', 'Tanjung Balai Karimun', 'Jakarta Selatan', 'Johor Bahru']) {
+  test('alamat di luar Batam ditolak: ' + luar, () => {
+    const { g, baris } = sampaiAlamat(); balas(g, '11');
+    const r = balas(g, luar);
+    assert.match(r, /Mohon maaf.*Kota Batam/i);
+    assert.equal(baris.length, 0);
+    assert.match(balas(g, 'Tiban Indah Blok C No 5'), /📍 Tiban Indah Blok C No 5/);   // tetap bisa kirim alamat Batam
+  });
+}
+for (const dalam of ['Belakang Padang', 'Rempang Cate', 'Batu Aji, Batam', 'KDA']) {
+  test('alamat Batam diterima: ' + dalam, () => {
+    const { g } = sampaiAlamat(); balas(g, '11');
+    assert.match(balas(g, dalam), /📍/);
+  });
+}
+test('prompt AI: pengantaran hanya Kota Batam', () => {
+  assert.match(siapkan().g.promptSistemAdmin_(), /hanya.*Kota Batam/i);
+});
