@@ -1,0 +1,120 @@
+// Ringkasan bernomor + ubah item dengan ketik nomor (diproses kode, bukan AI). Jalankan: node --test tools/adminai/
+const test = require('node:test'), assert = require('node:assert/strict');
+const muatGas = require('../resep/muat-gas');
+
+const SLOTS = [
+  { g: 'nasi', p: '', v: 'Nasi putih' },
+  { g: 'lauk utama', p: 'ayam', v: 'Ayam bakar' }, { g: 'lauk utama', p: 'ikan', v: 'Ikan fillet asam manis' },
+  { g: 'tambahan', p: '', v: 'Serut kentang' }, { g: 'sayur', p: '', v: 'Tumis buncis wortel' }, { g: 'sambal', p: '', v: 'Sambal terasi' },
+  { g: 'kerupuk', p: '', v: 'Kerupuk udang kecil' }, { g: 'buah', p: '', v: 'Jeruk' }, { g: 'air mineral', p: '', v: 'Sanford 220' },
+  { g: 'kemasan', p: '', v: 'Kotak warna 19x19' },
+];
+const OPSI = {
+  'lauk utama|ayam': ['Ayam bakar', 'Ayam goreng kalasan', 'Ayam rendang'], 'lauk utama|ikan': ['Ikan fillet asam manis', 'Ikan balado'],
+  'sambal|': ['Sambal terasi', 'Sambal ijo', 'Sambal merah'], 'buah|': ['Jeruk', 'Semangka', 'Pisang'],
+};
+function siapkan(prop) {
+  const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js');
+  const p = Object.assign({ GEMINI_API_KEY: 'k' }, prop), cache = {}, baris = [], ditulis = [];
+  g.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k in p ? p[k] : null), setProperty: (k, v) => { p[k] = v; } }) };
+  g.CacheService = { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) };
+  g.Utilities = { formatDate: () => '20261223' };
+  g.AUTO_REPLY_NOMOR_UJI = []; g.normalizePhone = s => String(s || '').replace(/\D/g, '');
+  g.judul_ = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
+  g.slotDefault_ = () => SLOTS.map(s => Object.assign({}, s));
+  g.opsiTampil_ = s => (OPSI[s.g + '|' + (s.p || '')] || []).map(n => ({ n }));
+  g.sheetOrderWa_ = () => ({ appendRow: r => baris.push(r), getLastRow: () => 1 + baris.length,
+    getRange: () => ({ getValues: () => baris.map(b => b), setValues: v => ditulis.push(v[0]) }) });
+  g.barisOrderWa_ = (w, d, c) => [d, c];
+  g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
+  return { g, cache, baris, ditulis };
+}
+const input = o => Object.assign({ nama: 'Nefrizal', produk: 'Nasi Kotak', paket: 'Nasi Kotak Ayam+Ikan Fillet', lauk_utama: 'Ayam goreng kalasan + Ikan fillet asam manis',
+  lauk_tambahan: '', sayur: '', sambal: 'Sambal ijo', jumlah_kotak: 50, alamat: 'Pjb2', tgl_jam_antar: '2026-12-24 11:00',
+  perkiraan_total: 0, catatan: '', lauk_utama_dikonfirmasi: true }, o || {});
+const keb = { sebutan: 'Bapak', nama: 'Nefrizal' };
+
+test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebut"', () => {
+  const t = siapkan().g.ringkasanOrder_(input(), keb);
+  assert.ok(t.includes([
+    '📦 Nasi Kotak Ayam+Ikan Fillet — 50 kotak',
+    '1 Nasi: Nasi putih',
+    '2 Lauk utama 1: Ayam goreng kalasan',
+    '3 Lauk utama 2: Ikan fillet asam manis',
+    '4 Tambahan: Serut kentang',
+    '5 Sayur: Tumis buncis wortel',
+    '6 Sambal: Sambal ijo',
+    '7 Kerupuk: Kerupuk udang kecil',
+    '8 Buah: Jeruk',
+    '9 Air mineral: Sanford 220',
+    '10 Kemasan: Kotak warna 19x19',
+    '',
+    'ketik nomor untuk perubahan item tersebut',
+  ].join('\n')), t);
+  assert.match(t, /📅 Kamis, 24 Desember 2026/);
+});
+
+function setelahCatat(o) {
+  const s = siapkan(o);
+  s.g.jalankanToolAI_('catat_order', input(), '62852', keb);
+  return s;
+}
+
+test('ketik nomor item → pilihan bernomor dari tab Menu (pilihan sekarang ditandai ✅), tanpa AI', () => {
+  const { g } = setelahCatat();
+  const r = g.balasAI_('62852', '6', keb);
+  assert.match(r.teks, /^Pilihan Sambal:\n\n1\. Sambal terasi\n2\. Sambal ijo ✅\n3\. Sambal merah\n\nKetik \*nomor pilihan\*/);
+});
+
+test('pilih nomor opsi → draft diperbarui, ringkasan baru dengan item yang diganti', () => {
+  const { g, ditulis, baris } = setelahCatat();
+  g.balasAI_('62852', '8', keb);
+  const r = g.balasAI_('62852', '2', keb);
+  assert.match(r.teks, /8 Buah: Semangka/);
+  assert.match(r.teks, /6 Sambal: Sambal ijo/);       // item lain tetap
+  assert.match(r.teks, /ketik nomor untuk perubahan item tersebut/);
+  assert.equal(baris.length + ditulis.length, 2);       // tercatat lagi (perbarui / baris baru)
+  assert.match(String((ditulis[0] || baris[1])[1]), /Buah → Semangka/);
+});
+
+test('ganti lauk utama 2 → hanya lauk ke-2 berubah', () => {
+  const { g } = setelahCatat();
+  g.balasAI_('62852', '3', keb);
+  const r = g.balasAI_('62852', '2', keb);
+  assert.match(r.teks, /2 Lauk utama 1: Ayam goreng kalasan\n3 Lauk utama 2: Ikan balado/);
+});
+
+test('bisa ubah beberapa kali berturut-turut', () => {
+  const { g } = setelahCatat();
+  g.balasAI_('62852', '6', keb); g.balasAI_('62852', '3', keb);
+  g.balasAI_('62852', '8', keb);
+  const r = g.balasAI_('62852', '3', keb);
+  assert.match(r.teks, /6 Sambal: Sambal merah/);
+  assert.match(r.teks, /8 Buah: Pisang/);
+});
+
+test('item tanpa daftar pilihan → diminta mengetik pengganti; teks berikutnya jadi isinya', () => {
+  const { g } = setelahCatat();
+  assert.match(g.balasAI_('62852', '7', keb).teks, /ketik.*Kerupuk.*pengganti/i);
+  assert.match(g.balasAI_('62852', 'kerupuk kulit', keb).teks, /7 Kerupuk: Kerupuk kulit/i);
+});
+
+test('nomor item di luar daftar → pesan jelas, tetap tanpa AI', () => {
+  const { g } = setelahCatat();
+  assert.match(g.balasAI_('62852', '15', keb).teks, /Nomor 15 tidak ada.*1.10/);
+});
+
+test('pesan bukan angka setelah ringkasan → ke AI dan mode ubah berakhir', () => {
+  const { g } = setelahCatat();
+  let dipanggil = 0;
+  g.balasAIGemini_ = () => { dipanggil++; return { teks: 'Sama-sama Pak 🙏', info: '' }; };
+  assert.equal(g.balasAI_('62852', 'ok terima kasih', keb).teks, 'Sama-sama Pak 🙏');
+  assert.equal(g.balasAI_('62852', '1', keb).teks, 'Sama-sama Pak 🙏'); // angka sekarang ke AI lagi
+  assert.equal(dipanggil, 2);
+});
+
+test('tanpa ringkasan sebelumnya, angka tetap ke AI', () => {
+  const { g } = siapkan();
+  g.balasAIGemini_ = () => ({ teks: 'AI', info: '' });
+  assert.equal(g.balasAI_('62852', '1', keb).teks, 'AI');
+});

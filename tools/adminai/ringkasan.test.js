@@ -11,6 +11,9 @@ function siapkan() {
     { g: 'tambahan', p: '', v: 'Serut kentang' }, { g: 'sayur', p: '', v: 'Buncis' }, { g: 'sambal', p: '', v: 'Sambal merah' },
     { g: 'kerupuk', p: '', v: 'Kerupuk udang kecil' }, { g: 'buah', p: '', v: 'Jeruk' }, { g: 'air mineral', p: '', v: 'Sanford 220' },
   ] : []);
+  // Item sekarang bernomor ("1 Nasi: …", diuji di ubah.test.js); di sini isi item dicek dgn awalan "• "
+  const asli = g.ringkasanOrder_;
+  g.ringkasanOrder_ = (i, k) => asli(i, k).replace(/^\d+ (?=[^\n]*: )/gm, '• ');
   return g;
 }
 const input = o => Object.assign({ nama: 'Nefrizal', produk: 'Nasi Kotak', paket: 'Nasi Kotak Ayam + Ikan', lauk_utama: 'Ayam bakar + Ikan balado',
