@@ -51,6 +51,20 @@ test('tampilkan_daftar Nasi Kotak + jumlah_lauk → paket sesuai jumlah lauk (hi
   assert.match(g.teksDaftarAI_(), /1\. Nasi Kotak Ayam\+ikan Fillet\+daging — Rp35\.000/i);
 });
 
+test('jumlah lauk dihitung dari bagian yg berisi lauk; paket tanpa lauk ("C+ + Aqua") → "Paket lainnya"', () => {
+  const g = siapkan();
+  g.masterUntukBalasan_ = () => ({ paket: { 'prasmanan': [
+    { nama: 'prasmanan ayam', harga_default: 34 }, { nama: 'prasmanan ayam+ikan fillet', harga_default: 45 },
+    { nama: 'prasmanan C+ + Aqua Botol Kaca', harga_default: 66 }] } });
+  g.daftarProduk_ = () => ['prasmanan'];
+  g.jalankanToolAI_('tampilkan_daftar', { produk: 'prasmanan', jumlah_lauk: 0 }, '62852', {});
+  assert.match(g.teksDaftarAI_(), /1\. Satu lauk utama\n2\. Dua lauk utama\n3\. Paket lainnya/);
+  g.jalankanToolAI_('tampilkan_daftar', { produk: 'prasmanan', jumlah_lauk: 2 }, '62852', {});
+  assert.doesNotMatch(g.teksDaftarAI_(), /Aqua/);
+  g.jalankanToolAI_('tampilkan_daftar', { produk: 'prasmanan', jumlah_lauk: 3 }, '62852', {});
+  assert.match(g.teksDaftarAI_(), /1\. Prasmanan C\+ \+ Aqua Botol Kaca — Rp66\.000/);
+});
+
 test('tampilkan_daftar produk tanpa variasi jumlah lauk → langsung daftar paket', () => {
   const g = siapkan();
   g.jalankanToolAI_('tampilkan_daftar', { produk: '2', jumlah_lauk: 0 }, '62852', {});
