@@ -114,7 +114,7 @@ test('pesan bukan angka setelah ringkasan → ke AI dan mode ubah berakhir', () 
   const { g } = setelahCatat();
   let dipanggil = 0;
   g.balasAIGemini_ = () => { dipanggil++; return { teks: 'Sama-sama Pak 🙏', info: '' }; };
-  assert.equal(g.balasAI_('62852', 'ok terima kasih', keb).teks, 'Sama-sama Pak 🙏');
+  assert.equal(g.balasAI_('62852', 'kalau tambah 10 kotak bisa?', keb).teks, 'Sama-sama Pak 🙏');
   assert.equal(g.balasAI_('62852', '1', keb).teks, 'Sama-sama Pak 🙏'); // angka sekarang ke AI lagi
   assert.equal(dipanggil, 2);
 });
@@ -136,4 +136,20 @@ test('pilihan item bertahap: rekomendasi dulu + "0. Pilihan lain"; 0 → y1+y2; 
   assert.match(t3, /5\. Sambal matah\n\nKetik \*nomor pilihan\*\./);
   assert.doesNotMatch(t3, /Pilihan lain/);
   assert.match(g.balasAI_('62852', '5', keb).teks, /6 Sambal: Sambal matah/);
+});
+
+for (const ok of ['ok', 'OK', 'oke', 'Ok siap', 'ya', 'baik', 'terima kasih', 'makasih', '👍', 'sip', 'ok terima kasih pak', 'Siap, makasih 🙏']) {
+  test('setelah ringkasan akhir, "' + ok + '" → "Mohon ditunggu" (tanpa AI, tanpa ringkasan ulang)', () => {
+    const { g, baris, ditulis } = setelahCatat();
+    const r = g.balasAI_('62852', ok, keb);
+    assert.match(r.teks, /^Mohon ditunggu/);
+    assert.doesNotMatch(r.teks, /ringkasan|📦/);
+    assert.equal(baris.length + ditulis.length, 1);    // tidak dicatat ulang
+  });
+}
+
+test('setelah "Mohon ditunggu", customer masih bisa ketik nomor untuk ubah item', () => {
+  const { g } = setelahCatat();
+  g.balasAI_('62852', 'ok', keb);
+  assert.match(g.balasAI_('62852', '6', keb).teks, /Pilihan Sambal/);
 });
