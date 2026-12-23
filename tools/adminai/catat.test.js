@@ -35,6 +35,40 @@ for (const [kasus, ubah, kata] of [
   });
 }
 
+// Snack / coffee break: paket tanpa lauk utama di tab Menu → lauk utama tidak wajib
+test('catat_order snack (menu tanpa lauk utama) → tercatat tanpa lauk utama', () => {
+  const { g, baris } = siapkan();
+  g.slotDefault_ = () => [{ g: 'snack', p: '', v: 'Risoles' }, { g: 'minuman', p: '', v: 'Teh' }];
+  const r = g.jalankanToolAI_('catat_order', lengkap({ produk: 'Snack Kotak', paket: 'Snack Kotak A', lauk_utama: '', lauk_utama_dikonfirmasi: false }), '62852', {});
+  assert.match(r, /tercatat/);
+  assert.equal(baris.length, 1);
+});
+
+test('catat_order coffee break (tidak ada di tab Menu) → tercatat tanpa lauk utama', () => {
+  const { g, baris } = siapkan();
+  g.slotDefault_ = () => [];
+  assert.match(g.jalankanToolAI_('catat_order', lengkap({ produk: 'Coffee Break', paket: 'Coffee Break 1', lauk_utama: '', lauk_utama_dikonfirmasi: false }), '62852', {}), /tercatat/);
+  assert.equal(baris.length, 1);
+});
+
+test('catat_order nasi kotak (menu punya lauk utama) → tetap wajib lauk utama', () => {
+  const { g, baris } = siapkan();
+  g.slotDefault_ = () => [{ g: 'lauk utama', p: 'ayam', v: 'Ayam bakar' }];
+  assert.throws(() => g.jalankanToolAI_('catat_order', lengkap({ produk: 'Nasi Kotak', paket: 'Nasi Kotak Ayam', lauk_utama: '' }), '62852', {}), /lauk utama/);
+  assert.equal(baris.length, 0);
+});
+
+test('menu_default_paket snack → item bawaan, tanpa daftar lauk utama, lanjut ke jumlah', () => {
+  const { g } = siapkan();
+  g.judul_ = s => s.charAt(0).toUpperCase() + s.slice(1);
+  g.slotDefault_ = () => [{ g: 'snack', p: '', v: 'Risoles' }];
+  const t = g.jalankanToolAI_('menu_default_paket', { produk: 'Snack Kotak', paket: 'Snack Kotak A' }, '62852', {});
+  assert.match(t, /tidak punya pilihan lauk utama/);
+  assert.match(t, /jumlah/);
+  assert.match(t, /Snack: Risoles/);
+  assert.equal(g.teksDaftarAI_(), '');
+});
+
 // Teks "sudah kami catat" yang menyertai panggilan GAGAL tidak boleh dipakai sebagai jawaban cadangan.
 test('teks penyerta tool gagal tidak dipakai', () => {
   const { g } = siapkan();
