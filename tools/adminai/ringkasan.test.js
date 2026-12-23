@@ -119,3 +119,18 @@ test('itemPesananAI_: label slot (Kue 1, Air minum) dipakai di ringkasan', () =>
   const t = g.ringkasanOrder_(input({ produk: 'snack', paket: 'kotak 2 kue + sanford 220', lauk_utama: '', jumlah_kotak: 30 }), keb);
   assert.ok(t.includes('• Kue 1: Bolu gulung\n• Kue 2: Epok epok\n• Air minum: Sanford 220'), t);
 });
+
+test('satuanAI_: nasi kotak/snack → kotak, prasmanan → porsi, snack nampah → nampah, tumpeng → unit', () => {
+  const g = siapkan();
+  assert.equal(g.satuanAI_('nasi kotak', 'nasi kotak ayam'), 'kotak');
+  assert.equal(g.satuanAI_('snack', 'kotak 3 kue + sanford 220'), 'kotak');
+  assert.equal(g.satuanAI_('prasmanan', 'prasmanan ayam'), 'porsi');
+  assert.equal(g.satuanAI_('snack nampah', 'nampah 30 kue'), 'nampah');
+  assert.equal(g.satuanAI_('tumpeng', 'tumpeng mini'), 'unit');
+});
+
+test('ringkasanOrder_: prasmanan → "100 porsi"; tumpeng → "2 unit"', () => {
+  const g = siapkan();
+  assert.match(g.ringkasanOrder_(input({ produk: 'prasmanan', paket: 'prasmanan ayam', jumlah_kotak: 100 }), keb), /Prasmanan Ayam — 100 porsi/);
+  assert.match(g.ringkasanOrder_(input({ produk: 'tumpeng', paket: 'tumpeng mini', jumlah_kotak: 2, lauk_utama: '' }), keb), /Tumpeng Mini — 2 unit/);
+});

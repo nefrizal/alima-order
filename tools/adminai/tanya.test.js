@@ -116,3 +116,10 @@ for (const dalam of ['Belakang Padang', 'Rempang Cate', 'Batu Aji, Batam', 'KDA'
 test('prompt AI: pengantaran hanya Kota Batam', () => {
   assert.match(siapkan().g.promptSistemAdmin_(), /hanya.*Kota Batam/i);
 });
+
+test('jumlah: jawaban atas "berapa unit" (tumpeng) dikenali sebagai jumlah', () => {
+  const { g } = siapkan();
+  g.AI_RIWAYAT_ = [{ role: 'assistant', content: 'Berapa unit yang dipesan?' }, { role: 'user', content: '2' }];
+  g.AI_PESAN_ = 'x';
+  assert.equal(g.customerSebutJumlahAI_(2), true);
+});
