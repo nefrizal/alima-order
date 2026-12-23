@@ -22,9 +22,9 @@ test('ringkasanOrder_: semua item, hari-tanggal-jam, alamat, perkiraan, penutup'
   const t = siapkan().ringkasanOrder_(input(), keb);
   assert.match(t, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:/);
   assert.match(t, /Nasi Kotak Ayam \+ Ikan — 100 kotak/);
-  for (const baris of ['• Nasi: Nasi putih', '• Lauk utama: Ayam bakar + Ikan balado', '• Tambahan: Serut kentang', '• Sayur: Buncis',
+  for (const baris of ['• Nasi: Nasi putih', '• Lauk utama 1: Ayam bakar', '• Lauk utama 2: Ikan balado', '• Tambahan: Serut kentang', '• Sayur: Buncis',
     '• Sambal: Sambal merah', '• Kerupuk: Kerupuk udang kecil', '• Buah: Jeruk', '• Air mineral: Sanford 220']) assert.ok(t.includes(baris), baris);
-  assert.equal((t.match(/Lauk utama/g) || []).length, 1); // slot default per protein diganti pilihan customer (1 baris)
+  assert.equal((t.match(/Lauk utama/g) || []).length, 2); // default per protein diganti pilihan customer (1 baris per lauk)
   assert.match(t, /📅 Kamis, 24 Desember 2026 · jam 11:00/);
   assert.match(t, /📍 Nusa Indah/);
   assert.match(t, /💰 Perkiraan Rp2\.850\.000 \(belum termasuk ongkir; total akhir dikonfirmasi tim\)/);
@@ -45,7 +45,7 @@ test('ringkasanOrder_: tanggal tak terbaca ditulis apa adanya; tanpa perkiraan �
 
 test('ringkasanOrder_: produk tak dikenal → hanya item dari input', () => {
   const t = siapkan().ringkasanOrder_(input({ produk: 'X', sayur: 'Capcay' }), keb);
-  assert.ok(t.includes('• Lauk utama: Ayam bakar + Ikan balado') && t.includes('• Sayur: Capcay'));
+  assert.ok(t.includes('• Lauk utama 1: Ayam bakar\n• Lauk utama 2: Ikan balado') && t.includes('• Sayur: Capcay'));
   assert.ok(!t.includes('Kerupuk'));
 });
 
@@ -78,4 +78,27 @@ test('ringkasanOrder_: placeholder "-" / nama grup / "default" tidak menimpa def
   assert.ok(t.includes('• Tambahan: Serut kentang'), t);
   assert.ok(t.includes('• Sambal: Sambal merah'), t);
   assert.ok(t.includes('• Sayur: Buncis'), t);
+});
+
+test('ringkasanOrder_: lauk utama >1 → baris "Lauk utama 1", "Lauk utama 2" (urutan tetap)', () => {
+  const t = siapkan().ringkasanOrder_(input({ lauk_utama: 'Ayam Bakar Padang + Sotong goreng tepung' }), keb);
+  assert.ok(t.includes('• Nasi: Nasi putih\n• Lauk utama 1: Ayam Bakar Padang\n• Lauk utama 2: Sotong goreng tepung\n• Tambahan: Serut kentang'), t);
+  assert.doesNotMatch(t, /Lauk utama:/);
+});
+
+test('ringkasanOrder_: 3 lauk dipisah koma/"dan" → Lauk utama 1..3', () => {
+  const t = siapkan().ringkasanOrder_(input({ lauk_utama: 'Ayam bakar, Ikan balado dan Rendang' }), keb);
+  assert.ok(t.includes('• Lauk utama 1: Ayam bakar\n• Lauk utama 2: Ikan balado\n• Lauk utama 3: Rendang'), t);
+});
+
+test('ringkasanOrder_: lauk utama kosong, paket 2 protein → default per slot jadi Lauk utama 1 & 2', () => {
+  const t = siapkan().ringkasanOrder_(input({ lauk_utama: '' }), keb);
+  assert.ok(t.includes('• Lauk utama 1: Ayam bakar\n• Lauk utama 2: Ikan fillet asam manis'), t);
+});
+
+test('ringkasanOrder_: lauk utama tunggal tetap "Lauk utama"', () => {
+  const g = siapkan();
+  g.slotDefault_ = () => [{ g: 'nasi', p: '', v: 'Nasi putih' }, { g: 'lauk utama', p: 'ayam', v: 'Ayam bakar' }];
+  const t = g.ringkasanOrder_(input({ paket: 'Nasi Kotak Ayam', lauk_utama: 'Ayam goreng' }), keb);
+  assert.ok(t.includes('• Lauk utama: Ayam goreng'), t);
 });
