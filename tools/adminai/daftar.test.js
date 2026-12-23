@@ -1,0 +1,92 @@
+// Model praktis: AI menampilkan daftar bernomor dari tab Paket (jenis paket → paket + harga). Jalankan: node --test tools/adminai/
+const test = require('node:test'), assert = require('node:assert/strict');
+const muatGas = require('../resep/muat-gas');
+
+const PAKET = {
+  'nasi kotak': [{ nama: 'nasi kotak ayam', harga_default: 25 }, { nama: 'nasi kotak ayam + ikan', harga_default: 28.5 }],
+  'prasmanan': [{ nama: 'prasmanan a', harga_default: 45 }],
+  'snack kotak': [{ nama: '', harga_default: 0 }], // tanpa nama paket → tidak tampil
+  'custom': [{ nama: 'custom', harga_default: 0 }],
+};
+function siapkan(prop) {
+  const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js');
+  const p = Object.assign({ GEMINI_API_KEY: 'k' }, prop);
+  g.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k in p ? p[k] : null), setProperty: (k, v) => { p[k] = v; } }) };
+  g.Utilities = { formatDate: () => '20261223' };
+  g.AUTO_REPLY_NOMOR_UJI = []; g.normalizePhone = s => String(s || '').replace(/\D/g, '');
+  g.judul_ = s => String(s || '').replace(/\b\w/g, c => c.toUpperCase());
+  g.masterUntukBalasan_ = () => ({ paket: PAKET });
+  g.daftarProduk_ = () => Object.keys(PAKET).filter(k => PAKET[k].some(x => x.nama));
+  return g;
+}
+
+test('tampilkan_daftar tanpa produk → jenis paket bernomor sesuai urutan tab Paket', () => {
+  const g = siapkan();
+  const r = g.jalankanToolAI_('tampilkan_daftar', { produk: '' }, '62852', {});
+  const t = g.teksDaftarAI_();
+  assert.match(t, /1\. Nasi Kotak\n2\. Prasmanan\n3\. Custom/);
+  assert.doesNotMatch(t, /Snack Kotak/);
+  assert.match(t, /[Kk]etik \*?nomor/);
+  assert.match(r, /1\. Nasi Kotak/);           // AI tahu arti tiap nomor
+  assert.match(r, /jangan mengulang daftar/i);
+});
+
+test('tampilkan_daftar dengan produk (nama atau nomor) → paket bernomor + harga per kotak', () => {
+  const g = siapkan();
+  g.jalankanToolAI_('tampilkan_daftar', { produk: 'Nasi Kotak' }, '62852', {});
+  const t = g.teksDaftarAI_();
+  assert.match(t, /Nasi Kotak/);
+  assert.match(t, /1\. Nasi Kotak Ayam — Rp25\.000\n2\. Nasi Kotak Ayam \+ Ikan — Rp28\.500/);
+  const g2 = siapkan();
+  g2.jalankanToolAI_('tampilkan_daftar', { produk: '2' }, '62852', {});
+  assert.match(g2.teksDaftarAI_(), /1\. Prasmanan A — Rp45\.000/);
+});
+
+test('tampilkan_daftar produk tak dikenal → error berisi daftar yang benar', () => {
+  const g = siapkan();
+  assert.throws(() => g.jalankanToolAI_('tampilkan_daftar', { produk: 'pizza' }, '62852', {}), /tidak ada.*Nasi Kotak/s);
+});
+
+test('balasAI_: sapaan AI + daftar susunan kode; baris bernomor buatan AI dibuang (tidak dobel)', () => {
+  const g = siapkan();
+  g.balasAIGemini_ = (hp, pesan, k) => {
+    g.jalankanToolAI_('tampilkan_daftar', { produk: '' }, hp, k);
+    return { teks: 'Halo Pak Nefrizal, silakan pilih jenis paketnya 😊\n1. Nasi Kotak\n2. Prasmanan', info: '' };
+  };
+  const r = g.balasAI_('62852', 'halo', {});
+  assert.match(r.teks, /^Halo Pak Nefrizal, silakan pilih jenis paketnya 😊\n\n/);
+  assert.equal((r.teks.match(/Nasi Kotak/g) || []).length, 1);
+  assert.match(r.teks, /3\. Custom/);
+});
+
+test('balasAI_: AI tanpa teks / gagal setelah daftar → daftar tetap terkirim', () => {
+  const g = siapkan();
+  g.balasAIGemini_ = (hp, pesan, k) => { g.jalankanToolAI_('tampilkan_daftar', { produk: '' }, hp, k); return { teks: '', info: 'Gemini: jawaban kosong' }; };
+  assert.match(g.balasAI_('62852', 'halo', {}).teks, /^Silakan pilih/);
+});
+
+test('balasAI_: daftar tidak terbawa ke pesan berikutnya', () => {
+  const g = siapkan();
+  g.balasAIGemini_ = (hp, pesan, k) => { g.jalankanToolAI_('tampilkan_daftar', { produk: '' }, hp, k); return { teks: 'Halo', info: '' }; };
+  g.balasAI_('62852', 'halo', {});
+  g.balasAIGemini_ = () => ({ teks: 'Siap', info: '' });
+  assert.equal(g.balasAI_('62852', 'ok', {}).teks, 'Siap');
+});
+
+test('menu_default_paket → pilihan lauk utama bernomor dari tab Menu (default nomor 1), ikut terkirim', () => {
+  const g = siapkan();
+  g.slotDefault_ = () => [{ g: 'nasi', p: '', v: 'Nasi putih' }, { g: 'lauk utama', p: 'ayam', v: 'Ayam bakar' }, { g: 'sayur', p: '', v: 'Buncis' }];
+  g.opsiSlot_ = () => [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }, { n: 'Rendang' }];
+  const r = g.jalankanToolAI_('menu_default_paket', { produk: 'nasi kotak', paket: 'nasi kotak ayam' }, '62852', {});
+  const t = g.teksDaftarAI_();
+  assert.match(t, /1\. Ayam bakar \(default\)\n2\. Ayam goreng\n3\. Rendang/);
+  assert.match(t, /[Kk]etik \*?nomor/);
+  assert.match(r, /2\. Ayam goreng/);
+  assert.match(r, /Buncis/);
+});
+
+test('prompt: daftar bernomor di awal & jawaban angka = nomor dari daftar terakhir', () => {
+  const s = siapkan().promptSistemAdmin_();
+  assert.match(s, /tampilkan_daftar/);
+  assert.match(s, /angka/);
+});

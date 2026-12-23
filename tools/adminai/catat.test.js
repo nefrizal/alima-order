@@ -125,13 +125,12 @@ test('menu_default_paket: menu default per slot + pilihan pengganti', () => {
   g.opsiSlot_ = s => ({ ayam: [{ n: 'Ayam bakar' }, { n: 'Ayam goreng' }], ikan: [{ n: 'Ikan fillet asam manis' }, { n: 'Ikan balado' }] }[s.p] || [{ n: 'Capcay' }, { n: 'Tumis buncis' }]);
   g.judul_ = s => s.charAt(0).toUpperCase() + s.slice(1);
   const t = g.jalankanToolAI_('menu_default_paket', { produk: 'Nasi Kotak', paket: 'Nasi Kotak Ayam + Ikan' }, '62852', {});
-  assert.match(t, /Lauk utama \(ayam\): Ayam bakar/);
-  assert.match(t, /Ayam goreng/);
-  assert.match(t, /Lauk utama \(ikan\): Ikan fillet asam manis/);
+  assert.match(t, /\*Lauk utama \(ayam\)\*\n1\. Ayam bakar \(default\)\n2\. Ayam goreng/);   // bernomor, bersambung per protein
+  assert.match(t, /\*Lauk utama \(ikan\)\*\n3\. Ikan fillet asam manis \(default\)\n4\. Ikan balado/);
   assert.match(t, /Sayur: Capcay/);
   assert.doesNotMatch(t, /Tumis buncis/);                       // selain lauk utama: default saja, tidak ditawarkan
   assert.ok(t.indexOf('Ayam goreng') < t.indexOf('Sayur: Capcay')); // lauk utama ditanya dulu
-  assert.match(t, /tanyakan/i);
+  assert.match(t, /tunggu customer memilih/i);
 });
 
 test('menu_default_paket: paket tidak dikenal → pesan jelas', () => {
