@@ -89,3 +89,11 @@ test('prompt: urutan tampilkan_menu → OK → jumlah → hari → jam → alama
   assert.match(s, /JUMLAH[\s\S]*HARI[\s\S]*JAM[\s\S]*ALAMAT/);
   assert.match(s, /satu pertanyaan per pesan/i);
 });
+
+test('tampilkan_menu paket tanpa rincian (nampah 125 kue) → tidak error, tanpa daftar, lanjut tanya jumlah', () => {
+  const { g } = siapkan();
+  g.slotDefault_ = () => [];
+  const r = g.jalankanToolAI_('tampilkan_menu', { produk: 'snack nampah', paket: 'nampah 125 kue', lauk_utama: '' }, '62852', keb);
+  assert.equal(g.teksDaftarAI_(), '');
+  assert.match(r, /jumlah nampah/i);
+});

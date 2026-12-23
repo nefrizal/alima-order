@@ -119,7 +119,31 @@ test('grup snack hanya default untuk paket Snack / Snack Nampah / Coffee Break, 
   const isi = (pr, pk) => Array.from(g.slotDefault_(pr, pk), x => x.g + ':' + x.v);
   assert.deepEqual(isi('nasi kotak', 'nasi kotak ayam'), ['nasi:Nasi putih']);
   assert.deepEqual(isi('prasmanan', 'prasmanan ayam'), ['nasi:Nasi putih']);
-  assert.ok(isi('snack', 'snack kotak a').includes('snack:Bolu gulung'));
-  assert.ok(isi('snack nampah', 'snack nampah a').includes('snack:Bolu gulung'));
-  assert.ok(isi('coffee break', 'coffee break 1').includes('snack:Bolu gulung'));
+  assert.ok(isi('snack', 'mika 1 kue').includes('snack:Bolu gulung'));
+  assert.ok(isi('coffee break', 'coffee break 2 snack').includes('snack:Bolu gulung'));
+  assert.ok(!isi('nasi kotak', 'nasi kotak ayam').some(x => x.startsWith('snack')));
+});
+
+// Paket snack: isi default dari nama paket (N kue + minuman setelah "+"); grup makan lain tidak ikut
+const SHEET_SNACK = [
+  ['Group', 'Item', 'Bahan Dasar', '3 besar', 'default'],
+  ['nasi', 'Nasi putih', '', 'y1', ''], ['sayur', 'Buncis', '', 'y1', ''],
+  ['snack', 'sanford 220', '', 'y1', ''], ['snack', 'Bolu gulung', '', 'y1', ''], ['snack', 'Epok epok', '', 'y1', ''],
+  ['snack', 'Lemper', '', 'y2', ''], ['snack', 'Risoles', '', '', ''],
+];
+const isiSnack = (pr, pk) => Array.from(siapkan(SHEET_SNACK).slotDefault_(pr, pk), x => (x.label || x.g) + ':' + x.v);
+
+test('snack "kotak 3 kue + sanford 220" → Kue 1..3 (y1 dulu, lalu y2) + Air minum; tanpa nasi/sayur', () => {
+  assert.deepEqual(isiSnack('snack', 'kotak 3 kue + sanford 220'), ['Kue 1:Bolu gulung', 'Kue 2:Epok epok', 'Kue 3:Lemper', 'Air minum:Sanford 220']);
+});
+test('snack "kotak 2 kue + teh kotak 200" → minuman dari nama paket', () => {
+  assert.deepEqual(isiSnack('snack', 'kotak 2 kue + teh kotak 200'), ['Kue 1:Bolu gulung', 'Kue 2:Epok epok', 'Air minum:Teh kotak 200']);
+});
+test('snack "mika 1 kue" → satu "Kue", tanpa minuman; coffee break "3 snack" → 3 kue', () => {
+  assert.deepEqual(isiSnack('snack', 'mika 1 kue'), ['Kue:Bolu gulung']);
+  assert.deepEqual(isiSnack('coffee break', 'coffee break 3 snack'), ['Kue 1:Bolu gulung', 'Kue 2:Epok epok', 'Kue 3:Lemper']);
+});
+test('snack nampah 125 kue / soga isi 15 → tanpa rincian item', () => {
+  assert.deepEqual(isiSnack('snack nampah', 'nampah 125 kue'), []);
+  assert.deepEqual(isiSnack('snack', 'soga isi 15 snack'), []);
 });

@@ -111,3 +111,11 @@ test('ringkasanOrder_: Snack Nampah → satuan "nampah", bukan "kotak"', () => {
   assert.match(t, /📦 Snack Nampah A — 5 nampah/);
   assert.doesNotMatch(t, /kotak/i);
 });
+
+test('itemPesananAI_: label slot (Kue 1, Air minum) dipakai di ringkasan', () => {
+  const g = siapkan();
+  g.slotDefault_ = () => [{ g: 'snack', p: '', v: 'Bolu gulung', label: 'Kue 1' }, { g: 'snack', p: '', v: 'Epok epok', label: 'Kue 2' },
+    { g: 'air mineral', p: '', v: 'Sanford 220', label: 'Air minum' }];
+  const t = g.ringkasanOrder_(input({ produk: 'snack', paket: 'kotak 2 kue + sanford 220', lauk_utama: '', jumlah_kotak: 30 }), keb);
+  assert.ok(t.includes('• Kue 1: Bolu gulung\n• Kue 2: Epok epok\n• Air minum: Sanford 220'), t);
+});
