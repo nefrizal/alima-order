@@ -31,7 +31,6 @@ test('ringkasanOrder_: semua item, hari-tanggal-jam, alamat, perkiraan, penutup'
   assert.match(t, /📅 Kamis, 24 Desember 2026\n\d+ ⏰ Jam 11\.00/);
   assert.match(t, /📍 Nusa Indah/);
   assert.match(t, /💰 Total Rp\. 2\.850\.000,-/);
-  assert.match(t, /Tim KSM Catering akan segera mengonfirmasi/);
 });
 
 test('ringkasanOrder_: pilihan customer menggantikan default sayur/sambal/tambahan', () => {
@@ -139,4 +138,14 @@ test('satuanAI_: aqiqah → ekor (termasuk aqiqah prasmanan)', () => {
   assert.equal(siapkan().satuanAI_('aqiqah', 'Aqiqah kotak - kambing betina 20kg'), 'ekor');
   assert.equal(siapkan().satuanAI_('aqiqah', 'Aqiqah prasmanan - kambing jantan 30kg'), 'ekor');
   assert.equal(siapkan().satuanAI_('aqiqah', ''), 'ekor');
+});
+
+test('kapitalisasi: kata setelah "+" ikut kapital; nama penerima kapital', () => {
+  const g = siapkan();
+  const t = g.ringkasanOrder_(input({ paket: 'nasi kotak ikan fillet+udang', penerima_nama: 'nefrizal', penerima_hp: '62852' }), keb);
+  assert.match(t, /📦 Nasi Kotak Ikan Fillet\+Udang\n/);
+  assert.match(t, /Penerima: Nefrizal · 62852/);
+});
+test('ringkasan tidak lagi berisi "Pesanan sudah kami catat" (pindah ke balasan OK)', () => {
+  assert.doesNotMatch(siapkan().ringkasanOrder_(input(), keb), /Pesanan sudah kami catat/);
 });
