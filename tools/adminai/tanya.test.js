@@ -33,17 +33,17 @@ const balas = (g, t) => g.balasAI_('62852', t, keb).teks;
 
 test('OK di susunan menu → kode kirim formulir Qty/Hari/Jam/Alamat/Penerima (tanpa AI)', () => {
   const { g } = siapkan();
-  assert.match(balas(g, 'OK'), /Mohon lengkapi data pesanan berikut dalam satu pesan, Pak Nefrizal:\n\nQty: \nHari\/tanggal: \nJam: \nAlamat: \nPenerima: \n\nContoh pengisian:/);
+  assert.match(balas(g, 'OK'), /^Mohon lengkapi data berikut:\n\nPaket : Nasi Kotak Ayam\nQty : \nHari : \nJam : \nAlamat : \nPenerima : \n\nAlamat: ketik "=" jika alamat sama dengan order sebelumnya \(Pjb2\)\. Pengantaran hanya wilayah Kota Batam\.\nPenerima: tulis nama & no HP, atau ketik "=" jika penerima adalah pemesan sendiri$/);
 });
 
 test('jumlah → hari/tanggal → jam → alamat → ringkasan & draft tercatat', () => {
   const { g, baris } = siapkan();
   balas(g, 'ok');
-  assert.match(balas(g, '100'), /tanggal/i);
-  assert.match(balas(g, '26 des'), /Jam: /);
+  assert.match(balas(g, '100'), /Hari : /);
+  assert.match(balas(g, '26 des'), /Jam : /);
   const a = balas(g, 'jam 3 sore');
-  assert.match(a, /alamat/i); assert.match(a, /1.*Pjb2/s);
-  assert.match(balas(g, '1'), /Penerima: /);
+  assert.match(a, /Alamat : /); assert.match(a, /=.*Pjb2/s);
+  assert.match(balas(g, '1'), /Penerima : /);
   const r = balas(g, '=');
   assert.match(r, /📦 Nasi Kotak Ayam\n0 Qty 100 kotak/);
   assert.match(r, /📅 Sabtu, 26 Desember 2026\n\d+ ⏰ Jam 15\.00/);
@@ -72,7 +72,7 @@ test('pertanyaan (ada "?") di tengah → dijawab AI, lalu alur berlanjut', () =>
   g.balasAIGemini_ = () => ({ teks: 'Minimal 20 kotak, Pak.', info: '' });
   assert.equal(balas(g, 'minimal pesan berapa?'), 'Minimal 20 kotak, Pak.');
   g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
-  assert.match(balas(g, '30'), /tanggal/i);
+  assert.match(balas(g, '30'), /Hari : /);
 });
 
 test('setelah ringkasan: ok pertama → terima kasih + mohon tunggu konfirmasi; berikutnya (< 2 menit) → 🙏', () => {
@@ -191,7 +191,7 @@ test('penerima tanpa no HP / tanpa nama → ditanya ulang', () => {
 
 test('kalimat pertanyaan penerima: Ketik tanda "=" bila penerima adalah pemesan sendiri.', () => {
   const s = siapkan(); balas(s.g, 'ok'); balas(s.g, '100'); balas(s.g, '26 des'); balas(s.g, '11');
-  assert.match(balas(s.g, '1'), /tanda "=" bila penerima adalah pemesan sendiri/);
+  assert.match(balas(s.g, '1'), /ketik "=" jika penerima adalah pemesan sendiri/);
 });
 
 for (const sama of ['"="', '“=”', "'='", ' = ']) {
@@ -268,8 +268,23 @@ test('formulir kurang / tak terbaca → hanya sisa isian yang diminta, isian ben
   balas(g, 'ok');
   const r = balas(g, 'Qty: banyak\nHari/tanggal: 26 des\nJam: 11');
   assert.match(r, /Qty belum terbaca/);
-  assert.match(r, /Mohon lengkapi data berikut:\n\nQty: \nAlamat: \nPenerima: /);
-  assert.doesNotMatch(r, /Jam: \n/);
+  assert.match(r, /Mohon lengkapi data berikut:\n\nQty : \nAlamat : \nPenerima : /);
+  assert.doesNotMatch(r, /Jam : /);
   assert.equal(baris.length, 0);
   assert.match(balas(g, 'Qty: 30\nAlamat: 1\nPenerima: "="'), /0 Qty 30 kotak/);
+});
+
+test('formulir: "Alamat : =" → alamat order sebelumnya; baris "Paket :" diabaikan', () => {
+  const { g } = siapkan();
+  balas(g, 'ok');
+  const r = balas(g, 'Paket : Nasi Kotak Ayam\nQty : 60\nHari : 26 des\nJam : 11\nAlamat : =\nPenerima : =');
+  assert.match(r, /📍 Pjb2/);
+  assert.match(r, /0 Qty 60 kotak/);
+});
+test('formulir: alamat "=" tapi belum pernah order → diminta tulis alamat', () => {
+  const { g } = siapkan();
+  balas(g, 'ok');
+  const r = g.balasAI_('62852', 'Qty : 60\nHari : 26 des\nJam : 11\nAlamat : =\nPenerima : =', { sebutan: 'Bapak', nama: 'Nefrizal' }).teks;
+  assert.match(r, /Belum ada alamat order sebelumnya/);
+  assert.match(r, /Alamat : /);
 });

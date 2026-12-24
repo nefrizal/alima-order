@@ -50,7 +50,7 @@ test('OK setelah menu → kode kirim formulir (tanpa AI); perubahan menu ikut te
   g.balasAI_('62852', '1', keb);
   g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
   g.balasAI_('62852', '4', keb); g.balasAI_('62852', '2', keb);    // sambal → Sambal ijo
-  assert.match(g.balasAI_('62852', 'OK', keb).teks, /Qty: /);
+  assert.match(g.balasAI_('62852', 'OK', keb).teks, /Qty : /);
   // AI mencatat tanpa menyebut sambal → sambal pilihan customer tetap dipakai
   g.AI_RIWAYAT_ = null;
   g.jalankanToolAI_('catat_order', Object.assign({}, menu, { nama: 'Nefrizal', lauk_tambahan: '', sayur: '', sambal: '', jumlah_kotak: 50, alamat: 'Pjb2',

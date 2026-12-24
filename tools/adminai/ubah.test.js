@@ -176,5 +176,5 @@ test('tumpeng: ketik nomor item → isi paket tetap, diarahkan OK', () => {
   const { g } = tumpeng();
   g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
   assert.match(g.balasAI_('62852', '1', keb).teks, /isi paket ini sudah tetap.*OK/i);
-  assert.match(g.balasAI_('62852', 'ok', keb).teks, /Qty: 100 \(unit\)/);
+  assert.match(g.balasAI_('62852', 'ok', keb).teks, /Qty : /);
 });
