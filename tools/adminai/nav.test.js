@@ -79,7 +79,7 @@ test('formulir 1 diisi (disalin, label Tggl) → langsung ringkasan, tanpa susun
   const { g, baris } = sampaiForm1(kebL);
   const r = g.balasAI_('62852', 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27.000\nQty : 25\nTggl : 26 des\nJam : 11', kebL).teks;
   assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\n\n📦 Nasi Kotak Ayam\n0 Qty 25 kotak\n\n1 Nasi: Nasi putih\n2 Lauk utama: Ayam bakar padang\n3 Sambal: Sambal terasi\n\n4 📅 Sabtu, 26 Desember 2026\n5 ⏰ Jam 11\.00\n6 📍 Pjb2\n7 👤 Penerima: Nefrizal · 62852/);
-  assert.match(r, /\nketik\n6 untuk merubah alamat\n7 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\nketik OK jika pesanan sudah sesuai\n/);
+  assert.match(r, /\nketik\n6 untuk merubah alamat\n7 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\n\nketik OK jika pesanan sudah sesuai\n/);
   assert.doesNotMatch(r, /susunan menu/);
   assert.equal(baris.length, 1);
   assert.equal(baris[0][0].lauk_utama, 'Ayam bakar padang');   // lauk rekomendasi ikut tercatat
