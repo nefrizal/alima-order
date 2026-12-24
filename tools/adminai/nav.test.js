@@ -121,3 +121,35 @@ test('alamat diubah lewat nomornya → tanda (order sebelumnya) hilang untuk ala
   const r = g.balasAI_('62852', 'Tiban Indah', kebL).teks;
   assert.match(r, /6 📍 Tiban Indah\n7 👤 Penerima: Nefrizal · 62852 \(order sebelumnya\)/);
 });
+
+// (pemilik, 24/12) Qty di bawah batas gratis → konfirmasi charge sebelum ringkasan: ok lanjut, b kembali isi formulir
+function denganCharge(k, info) {
+  const s = siapkan();
+  s.g.masterUntukBalasan_ = () => ({ paket: { 'nasi kotak': [Object.assign({ nama: 'nasi kotak ayam', harga_default: 27 }, info)] } });
+  s.g.daftarProduk_ = () => ['nasi kotak'];
+  s.g.balasAI_('62852', 'Halo', k); tanpaAI(s.g); s.g.balasAI_('62852', '1', k); s.g.balasAI_('62852', '1', k);
+  return s;
+}
+test('Qty < batas gratis → konfirmasi "qty order dibawah 50 dikenakan delivery charge 60rb / ok / b"', () => {
+  const { g, baris } = denganCharge(kebL, { min_free_delivery: 50, delivery_charge: 60 });
+  const r = g.balasAI_('62852', 'Qty : 40\nTggl : 27 des\nJam : 17', kebL).teks;
+  assert.equal(r, 'qty order dibawah 50 dikenakan delivery charge 60rb\nketik ok untuk lanjut\nketik b untuk batal');
+  assert.equal(baris.length, 0);
+  const s = g.balasAI_('62852', 'ok', kebL).teks;
+  assert.match(s, /0 Qty 40 kotak/);
+  assert.match(s, /🚚 Delivery charge: Rp\. 60\.000,-/);
+  assert.doesNotMatch(s, /ℹ️/);
+  assert.equal(baris.length, 1);
+});
+test('konfirmasi charge: b → formulir dikirim ulang (kosong), Qty baru ≥ batas → langsung ringkasan', () => {
+  const { g } = denganCharge(kebL, { min_free_delivery: 50, delivery_charge: 60 });
+  g.balasAI_('62852', 'Qty : 40\nTggl : 27 des\nJam : 17', kebL);
+  assert.match(g.balasAI_('62852', 'b', kebL).teks, /Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27\.000\nQty : \nTggl : \nJam : /);
+  assert.match(g.balasAI_('62852', 'Qty : 60\nTggl : 27 des\nJam : 17', kebL).teks, /0 Qty 60 kotak/);
+});
+test('prasmanan/coffee break: service charge; Qty ≥ batas → tanpa konfirmasi', () => {
+  const { g } = denganCharge(kebL, { min_free_service: 50, service_charge: 200 });
+  assert.equal(g.balasAI_('62852', 'Qty : 30\nTggl : 27 des\nJam : 17', kebL).teks, 'qty order dibawah 50 dikenakan service charge 200rb\nketik ok untuk lanjut\nketik b untuk batal');
+  const h = denganCharge(kebL, { min_free_delivery: 50, delivery_charge: 60 });
+  assert.match(h.g.balasAI_('62852', 'Qty : 50\nTggl : 27 des\nJam : 17', kebL).teks, /0 Qty 50 kotak/);
+});

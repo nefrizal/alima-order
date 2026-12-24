@@ -323,10 +323,4 @@ test('jam diisi "pagi"/"sore" tanpa angka → ditanya jam tepatnya', () => {
   assert.match(r, /Jam : /);
 });
 
-test('Qty di bawah batas gratis → keterangan charge di atas ringkasan (delivery / service sesuai tab Paket)', () => {
-  const r = ringkasDengan({ min_free_delivery: 50, delivery_charge: 60 }, 40);
-  assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\nℹ️ Qty order di bawah 50 kotak dikenakan delivery charge Rp60\.000\n\n📦/);
-  assert.match(ringkasDengan({ min_free_service: 50, service_charge: 200 }, 30), /ℹ️ Qty order di bawah 50 kotak dikenakan service charge Rp200\.000/);
-  assert.doesNotMatch(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60 }, 50), /ℹ️/);
-  assert.doesNotMatch(ringkasDengan({}, 2), /ℹ️/);
-});
+
