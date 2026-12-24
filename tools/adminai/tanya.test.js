@@ -81,7 +81,6 @@ test('setelah ringkasan: ok pertama → terima kasih + mohon tunggu konfirmasi; 
   const t = 'Terima kasih Pak Nefrizal, mohon tunggu konfirmasi dari tim kami 🙏';
   assert.equal(balas(g, 'ok'), t);
   assert.equal(balas(g, 'ok'), '🙏');        // berikutnya cukup 🙏
-  assert.equal(balas(g, 'halo kak'), '🙏');
 });
 
 test('setelah ringkasan, nomor item tetap untuk ubah menu', () => {
@@ -238,4 +237,14 @@ test('ringkasan akhir: ketik nomor ⏰ → hanya jam diubah', () => {
   const { g } = ringkasanAkhir();
   assert.match(balas(g, '4'), /Jam berapa/);
   assert.match(balas(g, '13'), /3 📅 Sabtu, 26 Desember 2026\n4 ⏰ Jam 13\.00/);
+});
+
+test('setelah balasan 🙏, pesan berikutnya → order baru (sapaan + daftar jenis paket)', () => {
+  const { g, baris } = ringkasanAkhir();
+  balas(g, 'ok'); assert.equal(balas(g, 'ok'), '🙏');
+  const r = balas(g, 'halo');
+  assert.match(r, /pesanan baru/i);
+  assert.match(r, /1\. Nasi Kotak/i);
+  assert.match(balas(g, '1'), /1. Nasi Kotak Ayam — Rp27.000/);   // navigasi order baru jalan
+  assert.equal(baris.length, 1);                       // draft lama tetap
 });
