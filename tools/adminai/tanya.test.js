@@ -79,7 +79,7 @@ test('pertanyaan (ada "?") di tengah → dijawab AI, lalu alur berlanjut', () =>
 test('setelah ringkasan: ok pertama → terima kasih + mohon tunggu konfirmasi; berikutnya (< 2 menit) → 🙏', () => {
   const { g } = siapkan();
   balas(g, 'ok'); balas(g, '100'); balas(g, '26 des'); balas(g, '11'); balas(g, '1'); balas(g, '=');
-  const t = 'Pesanan sudah kami catat. Tim KSM Catering akan segera meng-konfirmasi ya 🙏';
+  const t = 'Pesanan sudah kami catat. Mohon transfer DP 50% ke rekening Bank Mandiri 1090031113798 atas nama PT. Katering Sukses Mandiri. Mohon share bukti transfer. Terima kasih 🙏';
   assert.equal(balas(g, 'ok'), t);
   assert.equal(balas(g, 'ok'), '🙏');        // berikutnya cukup 🙏
 });

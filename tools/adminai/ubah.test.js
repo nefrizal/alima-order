@@ -147,7 +147,7 @@ for (const ok of ['ok', 'OK', 'oke', 'Ok siap', 'ya', 'baik', 'terima kasih', 'm
   test('setelah ringkasan akhir, "' + ok + '" → terima kasih + mohon tunggu konfirmasi (tanpa AI, tanpa ringkasan ulang)', () => {
     const { g, baris, ditulis } = setelahCatat();
     const r = g.balasAI_('62852', ok, keb);
-    assert.equal(r.teks, 'Pesanan sudah kami catat. Tim KSM Catering akan segera meng-konfirmasi ya 🙏');
+    assert.equal(r.teks, 'Pesanan sudah kami catat. Mohon transfer DP 50% ke rekening Bank Mandiri 1090031113798 atas nama PT. Katering Sukses Mandiri. Mohon share bukti transfer. Terima kasih 🙏');
     assert.doesNotMatch(r.teks, /ringkasan|📦/);
     assert.equal(baris.length + ditulis.length, 1);    // tidak dicatat ulang
   });

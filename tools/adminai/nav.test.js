@@ -169,10 +169,10 @@ test('format ringkasan: "Paket …", garis pemisah antarbagian, petunjuk "angka 
   ].join('\n')), r);
   assert.doesNotMatch(r, /📦/);
 });
-test('ketik OK setelah ringkasan → "Pesanan sudah kami catat. Tim KSM Catering akan segera meng-konfirmasi ya 🙏"', () => {
+test('ketik OK setelah ringkasan → "Pesanan sudah kami catat. Mohon transfer DP 50% ke rekening Bank Mandiri 1090031113798 atas nama PT. Katering Sukses Mandiri. Mohon share bukti transfer. Terima kasih 🙏"', () => {
   const { g } = sampaiForm1(kebL);
   g.balasAI_('62852', '50\n26 des\n11', kebL);
-  assert.equal(g.balasAI_('62852', 'ok', kebL).teks, 'Pesanan sudah kami catat. Tim KSM Catering akan segera meng-konfirmasi ya 🙏');
+  assert.equal(g.balasAI_('62852', 'ok', kebL).teks, 'Pesanan sudah kami catat. Mohon transfer DP 50% ke rekening Bank Mandiri 1090031113798 atas nama PT. Katering Sukses Mandiri. Mohon share bukti transfer. Terima kasih 🙏');
 });
 
 // (pemilik, 24/12) Qty di bawah minimum order (kolom I tab Paket) → info + ubah qty atau B batal pesan
