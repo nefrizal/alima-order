@@ -160,3 +160,17 @@ test('tumpeng: paket → isi grup tab Menu sesuai pasangan, item tetap, tanpa na
   assert.deepEqual(isiTumpeng('tumpeng A'), ['Nasi Kuning 30 porsi [tetap]', 'Ayam Bakar 10 porsi [tetap]']);
   assert.deepEqual(isiTumpeng('tumpeng D'), ['Udang Celup Tepung 30 porsi [tetap]']);
 });
+
+// Grup tab Menu yang namanya sama persis dengan nama paket → isi paket tetap (aqiqah)
+const SHEET_AQIQAH = [
+  ['Group', 'Item', 'Bahan Dasar', '3 besar'],
+  ['nasi', 'Nasi putih', '', 'y1'],
+  ['aqiqah kotak - kambing betina 30kg', 'Rincian Per Kotak:', '', ''],
+  ['aqiqah kotak - kambing betina 30kg', 'Nasi Putih', '', ''], ['aqiqah kotak - kambing betina 30kg', 'Gulai Kambing', '', ''],
+  ['aqiqah prasmanan - kambing jantan 20kg', '200 Tusuk Sate', '', ''],
+];
+test('aqiqah: grup bernama sama dengan paket → isi tetap; baris judul ":" dibuang', () => {
+  const g = siapkan(SHEET_AQIQAH);
+  assert.deepEqual(Array.from(g.slotDefault_('aqiqah', 'Aqiqah kotak - kambing betina 30kg'), x => x.v + (x.tetap ? ' [tetap]' : '')), ['Nasi Putih [tetap]', 'Gulai Kambing [tetap]']);
+  assert.deepEqual(Array.from(g.slotDefault_('aqiqah', 'Aqiqah prasmanan - kambing jantan 20kg'), x => x.v), ['200 Tusuk Sate']);
+});

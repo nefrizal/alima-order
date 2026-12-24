@@ -171,6 +171,6 @@ test('tumpeng: susunan isi bernomor tanpa label grup, ajakan hanya OK', () => {
 test('tumpeng: ketik nomor item → isi paket tetap, diarahkan OK', () => {
   const { g } = tumpeng();
   g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
-  assert.match(g.balasAI_('62852', '1', keb).teks, /isi tumpeng.*tetap.*OK/i);
+  assert.match(g.balasAI_('62852', '1', keb).teks, /isi paket ini sudah tetap.*OK/i);
   assert.match(g.balasAI_('62852', 'ok', keb).teks, /Berapa jumlah unit/);
 });

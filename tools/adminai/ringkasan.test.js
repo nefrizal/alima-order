@@ -134,3 +134,7 @@ test('ringkasanOrder_: prasmanan → "100 porsi"; tumpeng → "2 unit"', () => {
   assert.match(g.ringkasanOrder_(input({ produk: 'prasmanan', paket: 'prasmanan ayam', jumlah_kotak: 100 }), keb), /Prasmanan Ayam — 100 porsi/);
   assert.match(g.ringkasanOrder_(input({ produk: 'tumpeng', paket: 'tumpeng mini', jumlah_kotak: 2, lauk_utama: '' }), keb), /Tumpeng Mini — 2 unit/);
 });
+
+test('satuanAI_: aqiqah → paket', () => {
+  assert.equal(siapkan().satuanAI_('aqiqah', 'Aqiqah kotak - kambing betina 20kg'), 'paket');
+});
