@@ -195,3 +195,23 @@ test('daftar jumlah lauk ditutup "Silakan pilih nomornya."', () => {
   assert.match(g.teksDaftarAI_(), /\n\nSilakan pilih nomornya\.$/);
   assert.doesNotMatch(g.teksDaftarAI_(), /Ketik/);
 });
+
+test('daftar jumlah lauk menampilkan "Minimum order = …" dari kolom I tab Paket', () => {
+  const g = siapkan();
+  g.masterUntukBalasan_ = () => ({ paket: { 'nasi kotak': [
+    { nama: 'nasi kotak ayam', harga_default: 27, min_order: 20 }, { nama: 'nasi kotak ayam + ikan', harga_default: 38, min_order: 20 }] } });
+  g.daftarProduk_ = () => ['nasi kotak'];
+  g.jalankanToolAI_('tampilkan_daftar', { produk: 'nasi kotak', jumlah_lauk: 0 }, '62852', {});
+  assert.match(g.teksDaftarAI_(), /mau berapa lauk utama\?\nMinimum order = 20 kotak\n\n1\. Satu lauk utama/);
+});
+test('minimum order berbeda antar paket → rentang; kosong → tanpa baris', () => {
+  const g = siapkan();
+  g.masterUntukBalasan_ = () => ({ paket: { 'prasmanan': [
+    { nama: 'prasmanan ayam', harga_default: 34, min_order: 50 }, { nama: 'prasmanan ayam+ikan fillet', harga_default: 45, min_order: 100 }] } });
+  g.daftarProduk_ = () => ['prasmanan'];
+  g.jalankanToolAI_('tampilkan_daftar', { produk: 'prasmanan', jumlah_lauk: 0 }, '62852', {});
+  assert.match(g.teksDaftarAI_(), /Minimum order = 50–100 porsi/);
+  const h = siapkan();
+  h.jalankanToolAI_('tampilkan_daftar', { produk: 'Nasi Kotak', jumlah_lauk: 0 }, '62852', {});
+  assert.doesNotMatch(h.teksDaftarAI_(), /Minimum/);
+});
