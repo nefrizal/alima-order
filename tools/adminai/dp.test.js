@@ -81,5 +81,6 @@ test('dpAdaMedia_: url / pesan kosong = media; teks biasa bukan', () => {
   const { g } = siapkan();
   assert.ok(g.dpAdaMedia_({ url: 'https://x', message: 'ini buktinya' }));
   assert.ok(g.dpAdaMedia_({ message: '' }));
+  assert.ok(g.dpAdaMedia_({ message: 'non-text message' }));
   assert.ok(!g.dpAdaMedia_({ message: 'sudah transfer' }));
 });
