@@ -183,7 +183,7 @@ test('penerima lain: "Budi Santoso 0812-3456-7890" → nama & no HP terbaca', ()
 });
 test('penerima tanpa no HP / tanpa nama → ditanya ulang', () => {
   const { g, baris } = sampaiPenerima();
-  assert.match(balas(g, 'Budi'), /no HP/i);
+  assert.match(balas(g, '!!'), /nama penerima/i);   // tanpa nama & tanpa no HP
   assert.match(balas(g, '08123456789'), /nama/i);
   assert.equal(baris.length, 0);
   assert.match(balas(g, 'Budi 08123456789'), /👤 Penerima: Budi · 08123456789/);
@@ -307,4 +307,17 @@ test('formulir disalin, sebagian masih kosong → hanya yang kosong diminta, tan
   const r = balas(g, 'Mohon copy pesan ini dan lengkapi datanya :\nPaket : Nasi Kotak Ayam\nQty : 100\nHari : \nJam : 11\nAlamat : \nPenerima : \n\nAlamat: ketik "=" jika alamat sama dengan order sebelumnya (Pjb2). Pengantaran hanya wilayah Kota Batam.\nPenerima: tulis nama & no HP, atau ketik "=" jika penerima adalah pemesan sendiri');
   assert.doesNotMatch(r, /belum terbaca|Mohon sertakan/);
   assert.match(r, /Hari : \nAlamat : \nPenerima : /);
+});
+
+test('penerima hanya nama → nama itu + no WA pemesan (tidak ditanya ulang)', () => {
+  const { g } = siapkan();
+  balas(g, 'ok');
+  assert.match(balas(g, 'Qty : 150\nHari : senin\nJam : 10\nAlamat : piayu\nPenerima : heru abdi'.replace('senin', '26 des')), /👤 Penerima: Heru Abdi · 62852/);
+});
+test('jam diisi "pagi"/"sore" tanpa angka → ditanya jam tepatnya', () => {
+  const { g } = siapkan();
+  balas(g, 'ok');
+  const r = balas(g, 'Qty : 150\nHari : senin\nJam : pagi\nAlamat : piayu\nPenerima : =');
+  assert.match(r, /Jam berapa tepatnya di pagi hari\? contoh: 09\.00/);
+  assert.match(r, /Jam : /);
 });
