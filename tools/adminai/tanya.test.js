@@ -194,3 +194,10 @@ test('kalimat pertanyaan penerima: Ketik tanda "=" bila penerima adalah pemesan 
   const s = siapkan(); balas(s.g, 'ok'); balas(s.g, '100'); balas(s.g, '26 des'); balas(s.g, '11');
   assert.match(balas(s.g, '1'), /Ketik tanda "=" bila penerima adalah pemesan sendiri\.$/);
 });
+
+for (const sama of ['"="', '“=”', "'='", ' = ']) {
+  test('penerima: ' + sama + ' juga berarti pemesan sendiri', () => {
+    const { g } = sampaiPenerima();
+    assert.match(balas(g, sama), /👤 Penerima: Nefrizal · 62852/);
+  });
+}
