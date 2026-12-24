@@ -89,3 +89,15 @@ test('teks biasa di tengah navigasi → tetap ke AI', () => {
   assert.equal(g.balasAI_('62852', 'bisa antar ke tanjung uncang?', keb).teks, 'Bisa Pak');
   assert.equal(keAI, 1);
 });
+
+// Paket isi tetap (tumpeng/aqiqah): footer "OK ... 0 untuk kembali"; 0 → daftar paket sebelumnya
+test('susunan paket tetap: footer OK / 0 kembali; ketik 0 → kembali ke daftar paket', () => {
+  const { g } = siapkan();
+  g.slotDefault_ = () => [{ g: 'tumpeng a', p: '', v: 'Nasi Kuning 20 porsi', tetap: true }];
+  g.balasAI_('62852', 'Halo', keb); tanpaAI(g); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb);
+  const t = g.balasAI_('62852', '1', keb).teks;
+  assert.match(t, /1 Nasi Kuning 20 porsi\n\nketik \*OK\* bila sudah sesuai, \*0\* untuk kembali ke sebelumnya\./);
+  const k = g.balasAI_('62852', '0', keb).teks;
+  assert.match(k, /satu lauk utama — harga per kotak:\n\n1\. Nasi Kotak Ayam/);
+  assert.match(g.balasAI_('62852', '2', keb).teks, /📦 Nasi Kotak Ikan Fillet/);   // bisa pilih paket lain
+});

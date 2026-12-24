@@ -165,7 +165,7 @@ function tumpeng() {
 test('tumpeng: susunan isi bernomor tanpa label grup, ajakan hanya OK', () => {
   const { g } = tumpeng();
   const t = g.teksDaftarAI_();
-  assert.match(t, /📦 Tumpeng Paket 20 Porsi\n1 Nasi Kuning 20 porsi\n2 Ayam Bakar 10 porsi\n\nketik \*OK\* bila sudah sesuai\./);
+  assert.match(t, /📦 Tumpeng Paket 20 Porsi\n1 Nasi Kuning 20 porsi\n2 Ayam Bakar 10 porsi\n\nketik \*OK\* bila sudah sesuai, \*0\* untuk kembali ke sebelumnya\./);
   assert.doesNotMatch(t, /perubahan item|Tumpeng a \(20/);
 });
 test('tumpeng: ketik nomor item → isi paket tetap, diarahkan OK', () => {
