@@ -82,7 +82,7 @@ test('pilih nomor opsi → draft diperbarui, ringkasan baru dengan item yang dig
   const r = g.balasAI_('62852', '2', keb);
   assert.match(r.teks, /8 Semangka/);
   assert.match(r.teks, /6 Sambal ijo/);       // item lain tetap
-  assert.match(r.teks, /ketik* angka di kiri baris untuk merubah baris tersebut/);
+  assert.match(r.teks, /\*ketik\* angka di kiri baris untuk merubah baris tersebut/);
   assert.equal(baris.length + ditulis.length, 2);       // tercatat lagi (perbarui / baris baru)
   assert.match(String((ditulis[0] || baris[1])[1]), /Buah → Semangka/);
 });
