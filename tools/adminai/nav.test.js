@@ -174,3 +174,46 @@ test('ketik OK setelah ringkasan → "Pesanan sudah kami catat. Tim KSM Catering
   g.balasAI_('62852', '50\n26 des\n11', kebL);
   assert.equal(g.balasAI_('62852', 'ok', kebL).teks, 'Pesanan sudah kami catat. Tim KSM Catering akan segera meng-konfirmasi ya 🙏');
 });
+
+// (pemilik, 24/12) Qty di bawah minimum order (kolom I tab Paket) → info + ubah qty atau B batal pesan
+function denganMin(k) {
+  const s = siapkan();
+  s.g.masterUntukBalasan_ = () => ({ paket: { 'nasi kotak': [{ nama: 'nasi kotak ayam', harga_default: 27, min_order: 20 }] } });
+  s.g.daftarProduk_ = () => ['nasi kotak'];
+  s.g.balasAI_('62852', 'Halo', k); tanpaAI(s.g); s.g.balasAI_('62852', '1', k); s.g.balasAI_('62852', '1', k);
+  return s;
+}
+const PESAN_MIN = 'Pesanan minimum 20 kotak.\nKetik jumlah baru (minimal 20 kotak), atau ketik *B* untuk batal pesan.';
+test('formulir: Qty di bawah minimum → info minimum; jumlah baru ≥ minimum → lanjut ringkasan', () => {
+  const { g, baris } = denganMin(kebL);
+  const r = g.balasAI_('62852', 'Qty : 15\nTggl : 26 des\nJam : 13', kebL).teks;
+  assert.ok(r.startsWith(PESAN_MIN), r);
+  assert.equal(baris.length, 0);
+  assert.match(g.balasAI_('62852', '25', kebL).teks, /0 Qty 25 kotak/);
+});
+test('formulir: Qty di bawah minimum lalu B → pesanan dibatalkan + daftar jenis paket', () => {
+  const { g, baris } = denganMin(kebL);
+  g.balasAI_('62852', 'Qty : 15\nTggl : 26 des\nJam : 13', kebL);
+  const r = g.balasAI_('62852', 'b', kebL).teks;
+  assert.match(r, /^Baik, pesanan dibatalkan/);
+  assert.match(r, /1\. Nasi Kotak/);
+  assert.equal(baris.length, 0);
+});
+test('ubah Qty dari ringkasan (0) ke bawah minimum → info minimum; B → draft ditandai Batal', () => {
+  const { g, baris } = denganMin(kebL);
+  g.batalkanDraftAI_ = () => { g.AI_DRAFT_BATAL_UJI_ = 1; return true; };
+  g.balasAI_('62852', 'Qty : 30\nTggl : 26 des\nJam : 13', kebL);
+  g.balasAI_('62852', '0', kebL);
+  assert.equal(g.balasAI_('62852', '15', kebL).teks, PESAN_MIN);
+  assert.match(g.balasAI_('62852', 'B', kebL).teks, /^Baik, pesanan dibatalkan/);
+  assert.equal(g.AI_DRAFT_BATAL_UJI_, 1);   // penanda dari stub sheet: status draft diubah "Batal"
+});
+
+test("batalkanDraftAI_: draft Baru terbaru dari nomor ini (≤ 3 jam, belum ada No Order) → status Batal", () => {
+  const { g } = siapkan();
+  const set = [];
+  const baris = [['h'], [new Date(), 'x', '62852', '', '', '', '', '', '', '', '', '', '', 'Baru', '', '']];
+  g.sheetOrderWa_ = () => ({ getLastRow: () => baris.length, getRange: (r, c, n, k) => (k ? { getValues: () => baris.slice(r - 1, r - 1 + n) } : { setValue: v => set.push([r, c, v]) }) });
+  assert.equal(g.batalkanDraftAI_('62852'), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(set)), [[2, 14, 'Batal']]);
+});
