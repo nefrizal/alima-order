@@ -43,7 +43,9 @@ const keb = { sebutan: 'Bapak', nama: 'Nefrizal' };
 test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebut"', () => {
   const t = siapkan().g.ringkasanOrder_(input(), keb);
   assert.ok(t.includes([
-    '📦 Nasi Kotak Ayam+Ikan Fillet — 50 kotak',
+    '📦 Nasi Kotak Ayam+Ikan Fillet',
+    '0 Qty 50 kotak',
+    '',
     '1 Nasi: Nasi putih',
     '2 Lauk utama 1: Ayam goreng kalasan',
     '3 Lauk utama 2: Ikan fillet asam manis',
@@ -54,8 +56,10 @@ test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebu
     '8 Buah: Jeruk',
     '9 Air mineral: Sanford 220',
     '10 Kemasan: Kotak warna 19x19',
-    '11 📅 Kamis, 24 Desember 2026 · jam 11:00',
-    '12 📍 Pjb2',
+    '',
+    '11 📅 Kamis, 24 Desember 2026',
+    '12 ⏰ Jam 11.00',
+    '13 📍 Pjb2',
   ].join('\n')), t);
   assert.match(t, /\n\nketik nomor untuk perubahan item tersebut\n/);
 });
@@ -107,7 +111,7 @@ test('item tanpa daftar pilihan → diminta mengetik pengganti; teks berikutnya 
 
 test('nomor item di luar daftar → pesan jelas, tetap tanpa AI', () => {
   const { g } = setelahCatat();
-  assert.match(g.balasAI_('62852', '15', keb).teks, /Nomor 15 tidak ada.*1.12/);
+  assert.match(g.balasAI_('62852', '15', keb).teks, /Nomor 15 tidak ada.*1.13/);
 });
 
 test('pesan bukan angka > 2 menit setelah ringkasan → ke AI dan mode ubah berakhir', () => {

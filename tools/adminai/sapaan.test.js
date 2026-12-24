@@ -53,5 +53,5 @@ test('ringkasan: nama paket kapital tiap kata', () => {
   g.slotDefault_ = () => [];
   const t = g.ringkasanOrder_({ paket: 'nasi kotak ayam', jumlah_kotak: 25, alamat: 'A', tgl_jam_antar: 'besok', lauk_utama: 'Ayam' }, { sebutan: 'Bapak', nama: 'nefrizal' });
   assert.match(t, /^Baik Pak Nefrizal,/);
-  assert.match(t, /📦 Nasi Kotak Ayam — 25 kotak/);
+  assert.match(t, /📦 Nasi Kotak Ayam\n0 Qty 25 kotak/);
 });

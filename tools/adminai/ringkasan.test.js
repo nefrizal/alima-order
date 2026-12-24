@@ -24,11 +24,11 @@ const keb = { sebutan: 'Bapak', nama: 'Nefrizal' };
 test('ringkasanOrder_: semua item, hari-tanggal-jam, alamat, perkiraan, penutup', () => {
   const t = siapkan().ringkasanOrder_(input(), keb);
   assert.match(t, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:/);
-  assert.match(t, /Nasi Kotak Ayam \+ Ikan — 100 kotak/);
+  assert.match(t, /📦 Nasi Kotak Ayam \+ Ikan\n0 Qty 100 kotak\n\n/);
   for (const baris of ['• Nasi: Nasi putih', '• Lauk utama 1: Ayam bakar', '• Lauk utama 2: Ikan balado', '• Tambahan: Serut kentang', '• Sayur: Buncis',
     '• Sambal: Sambal merah', '• Kerupuk: Kerupuk udang kecil', '• Buah: Jeruk', '• Air mineral: Sanford 220']) assert.ok(t.includes(baris), baris);
   assert.equal((t.match(/Lauk utama/g) || []).length, 2); // default per protein diganti pilihan customer (1 baris per lauk)
-  assert.match(t, /📅 Kamis, 24 Desember 2026 · jam 11:00/);
+  assert.match(t, /📅 Kamis, 24 Desember 2026\n\d+ ⏰ Jam 11\.00/);
   assert.match(t, /📍 Nusa Indah/);
   assert.match(t, /💰 Total Rp\. 2\.850\.000,-/);
   assert.match(t, /Tim KSM Catering akan segera mengonfirmasi/);
@@ -108,7 +108,7 @@ test('ringkasanOrder_: lauk utama tunggal tetap "Lauk utama"', () => {
 
 test('ringkasanOrder_: Snack Nampah → satuan "nampah", bukan "kotak"', () => {
   const t = siapkan().ringkasanOrder_(input({ produk: 'Snack Nampah', paket: 'Snack Nampah A', lauk_utama: '', jumlah_kotak: 5 }), keb);
-  assert.match(t, /📦 Snack Nampah A — 5 nampah/);
+  assert.match(t, /📦 Snack Nampah A\n0 Qty 5 nampah/);
   assert.doesNotMatch(t, /kotak/i);
 });
 
@@ -131,8 +131,8 @@ test('satuanAI_: nasi kotak/snack → kotak, prasmanan → porsi, snack nampah �
 
 test('ringkasanOrder_: prasmanan → "100 porsi"; tumpeng → "2 unit"', () => {
   const g = siapkan();
-  assert.match(g.ringkasanOrder_(input({ produk: 'prasmanan', paket: 'prasmanan ayam', jumlah_kotak: 100 }), keb), /Prasmanan Ayam — 100 porsi/);
-  assert.match(g.ringkasanOrder_(input({ produk: 'tumpeng', paket: 'tumpeng mini', jumlah_kotak: 2, lauk_utama: '' }), keb), /Tumpeng Mini — 2 unit/);
+  assert.match(g.ringkasanOrder_(input({ produk: 'prasmanan', paket: 'prasmanan ayam', jumlah_kotak: 100 }), keb), /0 Qty 100 porsi/);
+  assert.match(g.ringkasanOrder_(input({ produk: 'tumpeng', paket: 'tumpeng mini', jumlah_kotak: 2, lauk_utama: '' }), keb), /0 Qty 2 unit/);
 });
 
 test('satuanAI_: aqiqah → ekor (termasuk aqiqah prasmanan)', () => {

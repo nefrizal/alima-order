@@ -45,8 +45,8 @@ test('jumlah → hari/tanggal → jam → alamat → ringkasan & draft tercatat'
   assert.match(a, /alamat/i); assert.match(a, /1.*Pjb2/s);
   assert.match(balas(g, '1'), /nama dan no HP penerima/);
   const r = balas(g, '=');
-  assert.match(r, /📦 Nasi Kotak Ayam — 100 kotak/);
-  assert.match(r, /📅 Sabtu, 26 Desember 2026 · jam 15:00/);
+  assert.match(r, /📦 Nasi Kotak Ayam\n0 Qty 100 kotak/);
+  assert.match(r, /📅 Sabtu, 26 Desember 2026\n\d+ ⏰ Jam 15\.00/);
   assert.match(r, /📍 Pjb2/);
   assert.match(r, /💰 Total Rp\. 2\.700\.000,-/);
   assert.equal(baris.length, 1);
@@ -206,24 +206,36 @@ for (const sama of ['"="', '“=”', "'='", ' = ']) {
 function ringkasanAkhir() { const s = sampaiPenerima(); s.r = balas(s.g, '='); return s; }
 test('ringkasan: 📅 📍 👤 bernomor lanjutan (menu 1–2 → 3, 4, 5); ajakan ubah di bawah total', () => {
   const { r } = ringkasanAkhir();
-  assert.match(r, /2 Lauk utama: Ayam bakar padang\n3 📅 Sabtu, 26 Desember 2026 · jam 11:00\n4 📍 Pjb2\n5 👤 Penerima: Nefrizal · 62852/);
+  assert.match(r, /0 Qty 100 kotak\n\n1 Nasi: Nasi putih\n2 Lauk utama: Ayam bakar padang\n\n3 📅 Sabtu, 26 Desember 2026\n4 ⏰ Jam 11\.00\n5 📍 Pjb2\n6 👤 Penerima: Nefrizal · 62852/);
   assert.match(r, /💰 Total[^\n]*\n(?:[^\n]*\n)*?\nketik nomor untuk perubahan item tersebut/);
 });
 test('ketik nomor 📍 → tanya alamat → ringkasan baru (penerima tetap)', () => {
   const { g } = ringkasanAkhir();
-  assert.match(balas(g, '4'), /alamat/i);
+  assert.match(balas(g, '5'), /alamat/i);
   const r = balas(g, 'Tiban Indah Blok C');
-  assert.match(r, /4 📍 Tiban Indah Blok C\n5 👤 Penerima: Nefrizal · 62852/);
+  assert.match(r, /5 📍 Tiban Indah Blok C\n6 👤 Penerima: Nefrizal · 62852/);
 });
 test('ketik nomor 📅 → tanya tanggal lalu jam → ringkasan baru', () => {
   const { g } = ringkasanAkhir();
   assert.match(balas(g, '3'), /tanggal/i);
-  assert.match(balas(g, 'besok'), /[Jj]am berapa/);
-  assert.match(balas(g, '13'), /3 📅 Kamis, 24 Desember 2026 · jam 13:00\n4 📍 Pjb2/);
+  assert.match(balas(g, 'besok'), /3 📅 Kamis, 24 Desember 2026\n4 ⏰ Jam 11\.00\n5 📍 Pjb2/);
 });
 test('ketik nomor 👤 → tanya penerima → ringkasan baru', () => {
   const { g, baris } = ringkasanAkhir();
-  assert.match(balas(g, '5'), /nama dan no HP penerima/);
-  assert.match(balas(g, 'Budi 08123456789'), /5 👤 Penerima: Budi · 08123456789/);
+  assert.match(balas(g, '6'), /nama dan no HP penerima/);
+  assert.match(balas(g, 'Budi 08123456789'), /6 👤 Penerima: Budi · 08123456789/);
   assert.match(String(baris[baris.length - 1][1]), /Penerima: Budi 08123456789/);
+});
+
+test('ringkasan akhir: ketik 0 → ubah Qty → ringkasan baru (total ikut berubah)', () => {
+  const { g } = ringkasanAkhir();
+  assert.match(balas(g, '0'), /Berapa jumlah kotak/);
+  const r = balas(g, '40');
+  assert.match(r, /0 Qty 40 kotak/);
+  assert.match(r, /💰 Total Rp\. 1\.080\.000,-/);
+});
+test('ringkasan akhir: ketik nomor ⏰ → hanya jam diubah', () => {
+  const { g } = ringkasanAkhir();
+  assert.match(balas(g, '4'), /Jam berapa/);
+  assert.match(balas(g, '13'), /3 📅 Sabtu, 26 Desember 2026\n4 ⏰ Jam 13\.00/);
 });
