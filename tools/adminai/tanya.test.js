@@ -46,7 +46,7 @@ test('jumlah → hari/tanggal → jam → alamat → ringkasan & draft tercatat'
   assert.match(a, /Alamat : /); assert.match(a, /=.*Pjb2/s);
   assert.match(balas(g, '1'), /Penerima : /);
   const r = balas(g, '=');
-  assert.match(r, /📦 Nasi Kotak Ayam\n0 Qty 100 kotak/);
+  assert.match(r, /Paket Nasi Kotak Ayam\n0 Qty 100 kotak/);
   assert.match(r, /📅 Sabtu, 26 Desember 2026\n\d+ ⏰ Jam 15\.00/);
   assert.match(r, /📍 Pjb2/);
   assert.match(r, /💰 Total Rp\. 2\.700\.000,-/);
@@ -79,7 +79,7 @@ test('pertanyaan (ada "?") di tengah → dijawab AI, lalu alur berlanjut', () =>
 test('setelah ringkasan: ok pertama → terima kasih + mohon tunggu konfirmasi; berikutnya (< 2 menit) → 🙏', () => {
   const { g } = siapkan();
   balas(g, 'ok'); balas(g, '100'); balas(g, '26 des'); balas(g, '11'); balas(g, '1'); balas(g, '=');
-  const t = 'Terima kasih Pak Nefrizal, pesanan sudah kami catat. Mohon tunggu konfirmasi dari tim kami 🙏';
+  const t = 'Pesanan sudah kami catat. Tim KSM Catering akan segera meng-konfirmasi ya 🙏';
   assert.equal(balas(g, 'ok'), t);
   assert.equal(balas(g, 'ok'), '🙏');        // berikutnya cukup 🙏
 });
@@ -206,8 +206,8 @@ for (const sama of ['"="', '“=”', "'='", ' = ']) {
 function ringkasanAkhir() { const s = sampaiPenerima(); s.r = balas(s.g, '='); return s; }
 test('ringkasan: 📅 📍 👤 bernomor lanjutan (menu 1–2 → 3, 4, 5); ajakan ubah di bawah total', () => {
   const { r } = ringkasanAkhir();
-  assert.match(r, /0 Qty 100 kotak\n\n1 Nasi: Nasi putih\n2 Lauk utama: Ayam bakar padang\n\n3 📅 Sabtu, 26 Desember 2026\n4 ⏰ Jam 11\.00\n5 📍 Pjb2\n6 👤 Penerima: Nefrizal · 62852/);
-  assert.match(r, /💰 Total[^\n]*\n(?:[^\n]*\n)*?\n\*ketik\*\n5 untuk merubah alamat\n6 untuk merubah nama dan wa penerima\nnomor lain untuk merubah item menu\n\nketik \*OK\* jika pesanan sudah sesuai$/);
+  assert.match(r, /0 Qty 100 kotak\n-----------------------------------------\n1 Nasi: Nasi putih\n2 Lauk utama: Ayam bakar padang\n-----------------------------------------\n3 📅 Sabtu, 26 Desember 2026\n4 ⏰ Jam 11\.00\n5 📍 Pjb2\n6 👤 Penerima: Nefrizal · 62852/);
+  assert.match(r, /💰 Total[^\n]*\n(?:[^\n]*\n)*?-----------------------------------------\n\*ketik\*\n5 untuk merubah alamat\n6 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\n\nketik \*OK\* jika pesanan sudah sesuai$/);
 });
 test('ketik nomor 📍 → tanya alamat → ringkasan baru (penerima tetap)', () => {
   const { g } = ringkasanAkhir();

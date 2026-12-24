@@ -43,9 +43,9 @@ const keb = { sebutan: 'Bapak', nama: 'Nefrizal' };
 test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebut"', () => {
   const t = siapkan().g.ringkasanOrder_(input(), keb);
   assert.ok(t.includes([
-    '📦 Nasi Kotak Ayam+Ikan Fillet',
+    'Paket Nasi Kotak Ayam+Ikan Fillet',
     '0 Qty 50 kotak',
-    '',
+    '-----------------------------------------',
     '1 Nasi: Nasi putih',
     '2 Lauk utama 1: Ayam goreng kalasan',
     '3 Lauk utama 2: Ikan fillet asam manis',
@@ -56,12 +56,12 @@ test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebu
     '8 Buah: Jeruk',
     '9 Air mineral: Sanford 220',
     '10 Kemasan: Kotak warna 19x19',
-    '',
+    '-----------------------------------------',
     '11 📅 Kamis, 24 Desember 2026',
     '12 ⏰ Jam 11.00',
     '13 📍 Pjb2',
   ].join('\n')), t);
-  assert.match(t, /\n\n\*ketik\*\n13 untuk merubah alamat\n14 untuk merubah nama dan wa penerima\nnomor lain untuk merubah item menu\n\nketik \*OK\* jika pesanan sudah sesuai$/);
+  assert.match(t, /\n-----------------------------------------\n\*ketik\*\n13 untuk merubah alamat\n14 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\n\nketik \*OK\* jika pesanan sudah sesuai$/);
 });
 
 function setelahCatat(o) {
@@ -82,7 +82,7 @@ test('pilih nomor opsi → draft diperbarui, ringkasan baru dengan item yang dig
   const r = g.balasAI_('62852', '2', keb);
   assert.match(r.teks, /8 Buah: Semangka/);
   assert.match(r.teks, /6 Sambal: Sambal ijo/);       // item lain tetap
-  assert.match(r.teks, /nomor lain untuk merubah item menu/);
+  assert.match(r.teks, /angka lain, untuk merubah item yang diinginkan/);
   assert.equal(baris.length + ditulis.length, 2);       // tercatat lagi (perbarui / baris baru)
   assert.match(String((ditulis[0] || baris[1])[1]), /Buah → Semangka/);
 });
@@ -147,7 +147,7 @@ for (const ok of ['ok', 'OK', 'oke', 'Ok siap', 'ya', 'baik', 'terima kasih', 'm
   test('setelah ringkasan akhir, "' + ok + '" → terima kasih + mohon tunggu konfirmasi (tanpa AI, tanpa ringkasan ulang)', () => {
     const { g, baris, ditulis } = setelahCatat();
     const r = g.balasAI_('62852', ok, keb);
-    assert.equal(r.teks, 'Terima kasih Pak Nefrizal, pesanan sudah kami catat. Mohon tunggu konfirmasi dari tim kami 🙏');
+    assert.equal(r.teks, 'Pesanan sudah kami catat. Tim KSM Catering akan segera meng-konfirmasi ya 🙏');
     assert.doesNotMatch(r.teks, /ringkasan|📦/);
     assert.equal(baris.length + ditulis.length, 1);    // tidak dicatat ulang
   });

@@ -78,8 +78,8 @@ test('pilih paket → formulir 1: Paket + harga / Qty / Tggl / Jam', () => {
 test('formulir 1 diisi (disalin, label Tggl) → langsung ringkasan, tanpa susunan menu terpisah', () => {
   const { g, baris } = sampaiForm1(kebL);
   const r = g.balasAI_('62852', 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27.000\nQty : 25\nTggl : 26 des\nJam : 11', kebL).teks;
-  assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\n\n📦 Nasi Kotak Ayam\n0 Qty 25 kotak\n\n1 Nasi: Nasi putih\n2 Lauk utama: Ayam bakar padang\n3 Sambal: Sambal terasi\n\n4 📅 Sabtu, 26 Desember 2026\n5 ⏰ Jam 11\.00\n6 📍 Pjb2 \(order sebelumnya\)\n7 👤 Penerima: Nefrizal · 62852 \(order sebelumnya\)/);
-  assert.match(r, /\n\*ketik\*\n6 untuk merubah alamat\n7 untuk merubah nama dan wa penerima\nnomor lain untuk merubah item menu\n\nketik \*OK\* jika pesanan sudah sesuai$/);
+  assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\n\nPaket Nasi Kotak Ayam\n0 Qty 25 kotak\n-----------------------------------------\n1 Nasi: Nasi putih\n2 Lauk utama: Ayam bakar padang\n3 Sambal: Sambal terasi\n-----------------------------------------\n4 📅 Sabtu, 26 Desember 2026\n5 ⏰ Jam 11\.00\n6 📍 Pjb2 \(order sebelumnya\)\n7 👤 Penerima: Nefrizal · 62852 \(order sebelumnya\)/);
+  assert.match(r, /\n\*ketik\*\n6 untuk merubah alamat\n7 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\n\nketik \*OK\* jika pesanan sudah sesuai$/);
   assert.doesNotMatch(r, /susunan menu/);
   assert.equal(baris.length, 1);
   assert.equal(baris[0][0].lauk_utama, 'Ayam bakar padang');   // lauk rekomendasi ikut tercatat
@@ -152,4 +152,25 @@ test('prasmanan/coffee break: service charge; Qty ≥ batas → tanpa konfirmasi
   assert.equal(g.balasAI_('62852', 'Qty : 30\nTggl : 27 des\nJam : 17', kebL).teks, 'Pak Nefrizal, untuk pesanan di bawah 50 kotak ada service charge Rp200.000 (pesan 50 kotak bebas service charge).\n\nKetik *OK* untuk lanjut, atau *B* untuk ubah jumlah.');
   const h = denganCharge(kebL, { min_free_delivery: 50, delivery_charge: 60 });
   assert.match(h.g.balasAI_('62852', 'Qty : 50\nTggl : 27 des\nJam : 17', kebL).teks, /0 Qty 50 kotak/);
+});
+
+// (pemilik, 24/12) format ringkasan dengan garis pemisah
+test('format ringkasan: "Paket …", garis pemisah antarbagian, petunjuk "angka lain…"', () => {
+  const { g } = sampaiForm1(kebL);
+  const r = g.balasAI_('62852', '50\n26 des\n11', kebL).teks;
+  const G = '-----------------------------------------';
+  assert.ok(r.includes([
+    'Paket Nasi Kotak Ayam', '0 Qty 50 kotak', G,
+    '1 Nasi: Nasi putih', '2 Lauk utama: Ayam bakar padang', '3 Sambal: Sambal terasi', G,
+    '4 📅 Sabtu, 26 Desember 2026', '5 ⏰ Jam 11.00', '6 📍 Pjb2 (order sebelumnya)', '7 👤 Penerima: Nefrizal · 62852 (order sebelumnya)', G,
+    '💰 Total Rp. 1.350.000,-', G,
+    '*ketik*', '6 untuk merubah alamat', '7 untuk merubah nama dan wa penerima', 'angka lain, untuk merubah item yang diinginkan', '',
+    'ketik *OK* jika pesanan sudah sesuai',
+  ].join('\n')), r);
+  assert.doesNotMatch(r, /📦/);
+});
+test('ketik OK setelah ringkasan → "Pesanan sudah kami catat. Tim KSM Catering akan segera meng-konfirmasi ya 🙏"', () => {
+  const { g } = sampaiForm1(kebL);
+  g.balasAI_('62852', '50\n26 des\n11', kebL);
+  assert.equal(g.balasAI_('62852', 'ok', kebL).teks, 'Pesanan sudah kami catat. Tim KSM Catering akan segera meng-konfirmasi ya 🙏');
 });

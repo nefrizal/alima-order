@@ -24,7 +24,7 @@ const keb = { sebutan: 'Bapak', nama: 'Nefrizal' };
 test('ringkasanOrder_: semua item, hari-tanggal-jam, alamat, perkiraan, penutup', () => {
   const t = siapkan().ringkasanOrder_(input(), keb);
   assert.match(t, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:/);
-  assert.match(t, /📦 Nasi Kotak Ayam \+ Ikan\n0 Qty 100 kotak\n\n/);
+  assert.match(t, /Paket Nasi Kotak Ayam \+ Ikan\n0 Qty 100 kotak\n-----------------------------------------\n/);
   for (const baris of ['• Nasi: Nasi putih', '• Lauk utama 1: Ayam bakar', '• Lauk utama 2: Ikan balado', '• Tambahan: Serut kentang', '• Sayur: Buncis',
     '• Sambal: Sambal merah', '• Kerupuk: Kerupuk udang kecil', '• Buah: Jeruk', '• Air mineral: Sanford 220']) assert.ok(t.includes(baris), baris);
   assert.equal((t.match(/Lauk utama/g) || []).length, 2); // default per protein diganti pilihan customer (1 baris per lauk)
@@ -107,7 +107,7 @@ test('ringkasanOrder_: lauk utama tunggal tetap "Lauk utama"', () => {
 
 test('ringkasanOrder_: Snack Nampah → satuan "nampah", bukan "kotak"', () => {
   const t = siapkan().ringkasanOrder_(input({ produk: 'Snack Nampah', paket: 'Snack Nampah A', lauk_utama: '', jumlah_kotak: 5 }), keb);
-  assert.match(t, /📦 Snack Nampah A\n0 Qty 5 nampah/);
+  assert.match(t, /Paket Snack Nampah A\n0 Qty 5 nampah/);
   assert.doesNotMatch(t, /kotak/i);
 });
 
@@ -143,7 +143,7 @@ test('satuanAI_: aqiqah → ekor (termasuk aqiqah prasmanan)', () => {
 test('kapitalisasi: kata setelah "+" ikut kapital; nama penerima kapital', () => {
   const g = siapkan();
   const t = g.ringkasanOrder_(input({ paket: 'nasi kotak ikan fillet+udang', penerima_nama: 'nefrizal', penerima_hp: '62852' }), keb);
-  assert.match(t, /📦 Nasi Kotak Ikan Fillet\+Udang\n/);
+  assert.match(t, /Paket Nasi Kotak Ikan Fillet\+Udang\n/);
   assert.match(t, /Penerima: Nefrizal · 62852/);
 });
 test('ringkasan tidak lagi berisi "Pesanan sudah kami catat" (pindah ke balasan OK)', () => {
