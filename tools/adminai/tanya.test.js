@@ -47,7 +47,7 @@ test('jumlah → hari/tanggal → jam → alamat → ringkasan & draft tercatat'
   assert.match(r, /📦 Nasi Kotak Ayam — 100 kotak/);
   assert.match(r, /📅 Sabtu, 26 Desember 2026 · jam 15:00/);
   assert.match(r, /📍 Pjb2/);
-  assert.match(r, /Rp2\.700\.000/);
+  assert.match(r, /💰 Total Rp\. 2\.700\.000,-/);
   assert.equal(baris.length, 1);
   assert.equal(baris[0][0].lauk_utama, 'Ayam bakar padang');
 });
@@ -122,4 +122,30 @@ test('jumlah: jawaban atas "berapa unit" (tumpeng) dikenali sebagai jumlah', () 
   g.AI_RIWAYAT_ = [{ role: 'assistant', content: 'Berapa unit yang dipesan?' }, { role: 'user', content: '2' }];
   g.AI_PESAN_ = 'x';
   assert.equal(g.customerSebutJumlahAI_(2), true);
+});
+
+// Total + delivery/service charge dari kolom tab Paket (Free … Min. Qty, … Charge IDR)
+function ringkasDengan(paketInfo, jumlah) {
+  const s = siapkan();
+  s.g.masterUntukBalasan_ = () => ({ paket: { 'nasi kotak': [Object.assign({ nama: 'nasi kotak ayam', harga_default: 27 }, paketInfo)] } });
+  balas(s.g, 'ok'); balas(s.g, String(jumlah)); balas(s.g, '26 des'); balas(s.g, '11');
+  return balas(s.g, '1');
+}
+test('ringkasan: "Total Rp. 2.700.000,-" + Delivery charge Rp. 0,- bila jumlah ≥ min gratis', () => {
+  const r = ringkasDengan({ min_free_delivery: 50, delivery_charge: 60000 }, 100);
+  assert.match(r, /💰 Total Rp\. 2\.700\.000,-\n🚚 Delivery charge: Rp\. 0,-/);
+  assert.doesNotMatch(r, /Perkiraan|belum termasuk/);
+});
+test('ringkasan: jumlah < min gratis → Delivery charge sesuai kolom IDR', () => {
+  assert.match(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60000 }, 30), /💰 Total Rp\. 810\.000,-\n🚚 Delivery charge: Rp\. 60\.000,-/);
+});
+test('ringkasan: paket dengan service charge (prasmanan/coffee break) → baris "Service charge"', () => {
+  const r = ringkasDengan({ min_free_service: 50, service_charge: 150000 }, 40);
+  assert.match(r, /🧾 Service charge: Rp\. 150\.000,-/);
+  assert.doesNotMatch(r, /Delivery charge/);
+});
+test('ringkasan: paket tanpa kolom charge (aqiqah) → tanpa baris charge', () => {
+  const r = ringkasDengan({}, 2);
+  assert.match(r, /💰 Total Rp\. 54\.000,-/);
+  assert.doesNotMatch(r, /charge/i);
 });

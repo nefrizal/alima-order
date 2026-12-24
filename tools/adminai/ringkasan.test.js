@@ -30,7 +30,7 @@ test('ringkasanOrder_: semua item, hari-tanggal-jam, alamat, perkiraan, penutup'
   assert.equal((t.match(/Lauk utama/g) || []).length, 2); // default per protein diganti pilihan customer (1 baris per lauk)
   assert.match(t, /📅 Kamis, 24 Desember 2026 · jam 11:00/);
   assert.match(t, /📍 Nusa Indah/);
-  assert.match(t, /💰 Perkiraan Rp2\.850\.000 \(belum termasuk ongkir; total akhir dikonfirmasi tim\)/);
+  assert.match(t, /💰 Total Rp\. 2\.850\.000,-/);
   assert.match(t, /Tim KSM Catering akan segera mengonfirmasi/);
 });
 
