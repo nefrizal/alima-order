@@ -61,7 +61,7 @@ test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebu
     '12 ⏰ Jam 11.00',
     '13 📍 Pjb2',
   ].join('\n')), t);
-  assert.match(t, /\n-----------------------------------------\n\*ketik\*\n13 untuk merubah alamat\n14 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\n\nketik \*OK\* jika pesanan sudah sesuai$/);
+  assert.match(t, /\n-----------------------------------------\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai$/);
 });
 
 function setelahCatat(o) {
@@ -82,7 +82,7 @@ test('pilih nomor opsi → draft diperbarui, ringkasan baru dengan item yang dig
   const r = g.balasAI_('62852', '2', keb);
   assert.match(r.teks, /8 Semangka/);
   assert.match(r.teks, /6 Sambal ijo/);       // item lain tetap
-  assert.match(r.teks, /angka lain, untuk merubah item yang diinginkan/);
+  assert.match(r.teks, /ketik* angka di kiri baris untuk merubah baris tersebut/);
   assert.equal(baris.length + ditulis.length, 2);       // tercatat lagi (perbarui / baris baru)
   assert.match(String((ditulis[0] || baris[1])[1]), /Buah → Semangka/);
 });
