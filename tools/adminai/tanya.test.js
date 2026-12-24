@@ -25,7 +25,8 @@ function siapkan() {
   g.balasAI_('62852', 'Halo', keb);
   g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
   g.balasAI_('62852', '1', keb);   // jenis: nasi kotak (1 jumlah lauk saja → langsung daftar paket)
-  g.balasAI_('62852', '1', keb);   // paket → susunan menu
+  // susunan menu tanpa formulir 1 (jalur AI tampilkan_menu) → setelah OK: formulir lengkap 5 kolom (alur nomor diuji di nav.test.js)
+  g.jalankanToolAI_('tampilkan_menu', { produk: 'nasi kotak', paket: 'nasi kotak ayam', lauk_utama: '' }, '62852', keb);
   return { g, baris };
 }
 const keb = { sebutan: 'Bapak', nama: 'Nefrizal', alamatBiasa: 'Pjb2' };
