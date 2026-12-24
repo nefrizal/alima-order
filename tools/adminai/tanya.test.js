@@ -288,3 +288,23 @@ test('formulir: alamat "=" tapi belum pernah order → diminta tulis alamat', ()
   assert.match(r, /Belum ada alamat order sebelumnya/);
   assert.match(r, /Alamat : /);
 });
+
+// Customer menyalin seluruh formulir (pembuka + keterangan ikut) lalu mengisi
+test('formulir disalin utuh (pembuka & keterangan ikut) → isian terbaca benar', () => {
+  const { g, baris } = siapkan();
+  balas(g, 'ok');
+  const salin = 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam\nQty : 100\nHari : sabtu 26 des\nJam : 11\nAlamat : Tiban Indah\nPenerima : =\n\n' +
+    'Alamat: ketik "=" jika alamat sama dengan order sebelumnya (Pjb2). Pengantaran hanya wilayah Kota Batam.\nPenerima: tulis nama & no HP, atau ketik "=" jika penerima adalah pemesan sendiri';
+  const r = balas(g, salin);
+  assert.match(r, /0 Qty 100 kotak/);
+  assert.match(r, /📍 Tiban Indah\n/);
+  assert.match(r, /👤 Penerima: Nefrizal/);
+  assert.equal(baris.length, 1);
+});
+test('formulir disalin, sebagian masih kosong → hanya yang kosong diminta, tanpa error dari pembuka/keterangan', () => {
+  const { g } = siapkan();
+  balas(g, 'ok');
+  const r = balas(g, 'Mohon copy pesan ini dan lengkapi datanya :\nPaket : Nasi Kotak Ayam\nQty : 100\nHari : \nJam : 11\nAlamat : \nPenerima : \n\nAlamat: ketik "=" jika alamat sama dengan order sebelumnya (Pjb2). Pengantaran hanya wilayah Kota Batam.\nPenerima: tulis nama & no HP, atau ketik "=" jika penerima adalah pemesan sendiri');
+  assert.doesNotMatch(r, /belum terbaca|Mohon sertakan/);
+  assert.match(r, /Hari : \nAlamat : \nPenerima : /);
+});
