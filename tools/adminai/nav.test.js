@@ -218,3 +218,9 @@ test("batalkanDraftAI_: draft Baru terbaru dari nomor ini (≤ 3 jam, belum ada 
   assert.equal(g.batalkanDraftAI_('62852'), true);
   assert.deepEqual(JSON.parse(JSON.stringify(set)), [[2, 14, 'Batal']]);
 });
+
+test('ubah alamat dari ringkasan → "Mohon ketik lengkap alamat baru."', () => {
+  const { g } = sampaiForm1(kebL);
+  g.balasAI_('62852', '50\n26 des\n11', kebL);
+  assert.equal(g.balasAI_('62852', '6', kebL).teks, 'Mohon ketik lengkap alamat baru.');
+});
