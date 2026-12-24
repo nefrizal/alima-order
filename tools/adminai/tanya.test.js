@@ -31,19 +31,19 @@ function siapkan() {
 const keb = { sebutan: 'Bapak', nama: 'Nefrizal', alamatBiasa: 'Pjb2' };
 const balas = (g, t) => g.balasAI_('62852', t, keb).teks;
 
-test('OK di susunan menu → kode tanya jumlah (tanpa AI)', () => {
+test('OK di susunan menu → kode kirim formulir Qty/Hari/Jam/Alamat/Penerima (tanpa AI)', () => {
   const { g } = siapkan();
-  assert.match(balas(g, 'OK'), /Berapa jumlah kotak yang dipesan, Pak Nefrizal\?/);
+  assert.match(balas(g, 'OK'), /Mohon lengkapi data pesanan berikut dalam satu pesan, Pak Nefrizal:\n\nQty: \nHari\/tanggal: \nJam: \nAlamat: \nPenerima: \n\nContoh pengisian:/);
 });
 
 test('jumlah → hari/tanggal → jam → alamat → ringkasan & draft tercatat', () => {
   const { g, baris } = siapkan();
   balas(g, 'ok');
   assert.match(balas(g, '100'), /tanggal/i);
-  assert.match(balas(g, '26 des'), /[Jj]am berapa/);
+  assert.match(balas(g, '26 des'), /Jam: /);
   const a = balas(g, 'jam 3 sore');
   assert.match(a, /alamat/i); assert.match(a, /1.*Pjb2/s);
-  assert.match(balas(g, '1'), /nama dan no HP penerima/);
+  assert.match(balas(g, '1'), /Penerima: /);
   const r = balas(g, '=');
   assert.match(r, /📦 Nasi Kotak Ayam\n0 Qty 100 kotak/);
   assert.match(r, /📅 Sabtu, 26 Desember 2026\n\d+ ⏰ Jam 15\.00/);
@@ -191,7 +191,7 @@ test('penerima tanpa no HP / tanpa nama → ditanya ulang', () => {
 
 test('kalimat pertanyaan penerima: Ketik tanda "=" bila penerima adalah pemesan sendiri.', () => {
   const s = siapkan(); balas(s.g, 'ok'); balas(s.g, '100'); balas(s.g, '26 des'); balas(s.g, '11');
-  assert.match(balas(s.g, '1'), /Ketik tanda "=" bila penerima adalah pemesan sendiri\.$/);
+  assert.match(balas(s.g, '1'), /tanda "=" bila penerima adalah pemesan sendiri/);
 });
 
 for (const sama of ['"="', '“=”', "'='", ' = ']) {
@@ -247,4 +247,29 @@ test('setelah balasan 🙏, pesan berikutnya → order baru (sapaan + daftar jen
   assert.match(r, /1\. Nasi Kotak/i);
   assert.match(balas(g, '1'), /1. Nasi Kotak Ayam — Rp27.000/);   // navigasi order baru jalan
   assert.equal(baris.length, 1);                       // draft lama tetap
+});
+
+// Formulir satu pesan
+test('formulir lengkap berlabel dalam satu pesan → langsung ringkasan', () => {
+  const { g, baris } = siapkan();
+  balas(g, 'ok');
+  const r = balas(g, 'Qty: 100\nHari/tanggal: 26 des\nJam: 13.00\nAlamat: Tiban Indah\nPenerima: =');
+  assert.match(r, /0 Qty 100 kotak/);
+  assert.match(r, /📅 Sabtu, 26 Desember 2026\n\d+ ⏰ Jam 13\.00\n\d+ 📍 Tiban Indah\n\d+ 👤 Penerima: Nefrizal/);
+  assert.equal(baris.length, 1);
+});
+test('formulir 5 baris tanpa label (berurutan) → ringkasan', () => {
+  const { g } = siapkan();
+  balas(g, 'ok');
+  assert.match(balas(g, '50\n26 des\n11\n1\nBudi 08123456789'), /👤 Penerima: Budi · 08123456789/);
+});
+test('formulir kurang / tak terbaca → hanya sisa isian yang diminta, isian benar disimpan', () => {
+  const { g, baris } = siapkan();
+  balas(g, 'ok');
+  const r = balas(g, 'Qty: banyak\nHari/tanggal: 26 des\nJam: 11');
+  assert.match(r, /Qty belum terbaca/);
+  assert.match(r, /Mohon lengkapi data berikut:\n\nQty: \nAlamat: \nPenerima: /);
+  assert.doesNotMatch(r, /Jam: \n/);
+  assert.equal(baris.length, 0);
+  assert.match(balas(g, 'Qty: 30\nAlamat: 1\nPenerima: "="'), /0 Qty 30 kotak/);
 });
