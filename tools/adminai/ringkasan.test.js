@@ -11,9 +11,9 @@ function siapkan() {
     { g: 'tambahan', p: '', v: 'Serut kentang' }, { g: 'sayur', p: '', v: 'Buncis' }, { g: 'sambal', p: '', v: 'Sambal merah' },
     { g: 'kerupuk', p: '', v: 'Kerupuk udang kecil' }, { g: 'buah', p: '', v: 'Jeruk' }, { g: 'air mineral', p: '', v: 'Sanford 220' },
   ] : []);
-  // Item sekarang bernomor ("1 Nasi: …", diuji di ubah.test.js); di sini isi item dicek dgn awalan "• "
+  // Item sekarang bernomor ("1 …", diuji di ubah.test.js); di sini isi item dicek dgn awalan "• "
   const asli = g.ringkasanOrder_;
-  g.ringkasanOrder_ = (i, k) => asli(i, k).replace(/^\d+ (?=[^\n]*: )/gm, '• ');
+  g.ringkasanOrder_ = (i, k) => asli(i, k).replace(/^\d+ (?!Qty|📅|⏰|📍|👤)/gmu, '• ');
   return g;
 }
 const input = o => Object.assign({ nama: 'Nefrizal', produk: 'Nasi Kotak', paket: 'Nasi Kotak Ayam + Ikan', lauk_utama: 'Ayam bakar + Ikan balado',
@@ -25,9 +25,9 @@ test('ringkasanOrder_: semua item, hari-tanggal-jam, alamat, perkiraan, penutup'
   const t = siapkan().ringkasanOrder_(input(), keb);
   assert.match(t, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:/);
   assert.match(t, /Paket Nasi Kotak Ayam \+ Ikan\n0 Qty 100 kotak\n-----------------------------------------\n/);
-  for (const baris of ['• Nasi: Nasi putih', '• Lauk utama 1: Ayam bakar', '• Lauk utama 2: Ikan balado', '• Tambahan: Serut kentang', '• Sayur: Buncis',
-    '• Sambal: Sambal merah', '• Kerupuk: Kerupuk udang kecil', '• Buah: Jeruk', '• Air mineral: Sanford 220']) assert.ok(t.includes(baris), baris);
-  assert.equal((t.match(/Lauk utama/g) || []).length, 2); // default per protein diganti pilihan customer (1 baris per lauk)
+  for (const baris of ['• Nasi putih', '• Ayam bakar', '• Ikan balado', '• Serut kentang', '• Buncis',
+    '• Sambal merah', '• Kerupuk udang kecil', '• Jeruk', '• Sanford 220']) assert.ok(t.includes(baris), baris);
+  assert.ok(!t.includes('Ikan fillet asam manis'), 'lauk default per protein diganti pilihan customer'); // tanpa label kategori
   assert.match(t, /📅 Kamis, 24 Desember 2026\n\d+ ⏰ Jam 11\.00/);
   assert.match(t, /📍 Nusa Indah/);
   assert.match(t, /💰 Total Rp\. 2\.850\.000,-/);
@@ -35,7 +35,7 @@ test('ringkasanOrder_: semua item, hari-tanggal-jam, alamat, perkiraan, penutup'
 
 test('ringkasanOrder_: pilihan customer menggantikan default sayur/sambal/tambahan', () => {
   const t = siapkan().ringkasanOrder_(input({ sayur: 'Capcay', sambal: 'Sambal hijau', lauk_tambahan: 'Perkedel' }), keb);
-  assert.ok(t.includes('• Sayur: Capcay') && t.includes('• Sambal: Sambal hijau') && t.includes('• Tambahan: Perkedel'));
+  assert.ok(t.includes('• Capcay') && t.includes('• Sambal hijau') && t.includes('• Perkedel'));
   assert.ok(!t.includes('Buncis'));
 });
 
@@ -47,7 +47,7 @@ test('ringkasanOrder_: tanggal tak terbaca ditulis apa adanya; tanpa perkiraan �
 
 test('ringkasanOrder_: produk tak dikenal → hanya item dari input', () => {
   const t = siapkan().ringkasanOrder_(input({ produk: 'X', sayur: 'Capcay' }), keb);
-  assert.ok(t.includes('• Lauk utama 1: Ayam bakar\n• Lauk utama 2: Ikan balado') && t.includes('• Sayur: Capcay'));
+  assert.ok(t.includes('• Ayam bakar\n• Ikan balado') && t.includes('• Capcay'));
   assert.ok(!t.includes('Kerupuk'));
 });
 
@@ -77,32 +77,32 @@ test('balasAI_: draft ditolak → teks AI tetap', () => {
 
 test('ringkasanOrder_: placeholder "-" / nama grup / "default" tidak menimpa default tab Menu', () => {
   const t = siapkan().ringkasanOrder_(input({ lauk_tambahan: '-', sambal: 'Sambal', sayur: 'Default' }), keb);
-  assert.ok(t.includes('• Tambahan: Serut kentang'), t);
-  assert.ok(t.includes('• Sambal: Sambal merah'), t);
-  assert.ok(t.includes('• Sayur: Buncis'), t);
+  assert.ok(t.includes('• Serut kentang'), t);
+  assert.ok(t.includes('• Sambal merah'), t);
+  assert.ok(t.includes('• Buncis'), t);
 });
 
 test('ringkasanOrder_: lauk utama >1 → baris "Lauk utama 1", "Lauk utama 2" (urutan tetap)', () => {
   const t = siapkan().ringkasanOrder_(input({ lauk_utama: 'Ayam Bakar Padang + Sotong goreng tepung' }), keb);
-  assert.ok(t.includes('• Nasi: Nasi putih\n• Lauk utama 1: Ayam Bakar Padang\n• Lauk utama 2: Sotong goreng tepung\n• Tambahan: Serut kentang'), t);
+  assert.ok(t.includes('• Nasi putih\n• Ayam Bakar Padang\n• Sotong goreng tepung\n• Serut kentang'), t);
   assert.doesNotMatch(t, /Lauk utama:/);
 });
 
 test('ringkasanOrder_: 3 lauk dipisah koma/"dan" → Lauk utama 1..3', () => {
   const t = siapkan().ringkasanOrder_(input({ lauk_utama: 'Ayam bakar, Ikan balado dan Rendang' }), keb);
-  assert.ok(t.includes('• Lauk utama 1: Ayam bakar\n• Lauk utama 2: Ikan balado\n• Lauk utama 3: Rendang'), t);
+  assert.ok(t.includes('• Ayam bakar\n• Ikan balado\n• Rendang'), t);
 });
 
 test('ringkasanOrder_: lauk utama kosong, paket 2 protein → default per slot jadi Lauk utama 1 & 2', () => {
   const t = siapkan().ringkasanOrder_(input({ lauk_utama: '' }), keb);
-  assert.ok(t.includes('• Lauk utama 1: Ayam bakar\n• Lauk utama 2: Ikan fillet asam manis'), t);
+  assert.ok(t.includes('• Ayam bakar\n• Ikan fillet asam manis'), t);
 });
 
 test('ringkasanOrder_: lauk utama tunggal tetap "Lauk utama"', () => {
   const g = siapkan();
   g.slotDefault_ = () => [{ g: 'nasi', p: '', v: 'Nasi putih' }, { g: 'lauk utama', p: 'ayam', v: 'Ayam bakar' }];
   const t = g.ringkasanOrder_(input({ paket: 'Nasi Kotak Ayam', lauk_utama: 'Ayam goreng' }), keb);
-  assert.ok(t.includes('• Lauk utama: Ayam goreng'), t);
+  assert.ok(t.includes('• Ayam goreng'), t);
 });
 
 test('ringkasanOrder_: Snack Nampah → satuan "nampah", bukan "kotak"', () => {
@@ -116,7 +116,7 @@ test('itemPesananAI_: label slot (Kue 1, Air minum) dipakai di ringkasan', () =>
   g.slotDefault_ = () => [{ g: 'snack', p: '', v: 'Bolu gulung', label: 'Kue 1' }, { g: 'snack', p: '', v: 'Epok epok', label: 'Kue 2' },
     { g: 'air mineral', p: '', v: 'Sanford 220', label: 'Air minum' }];
   const t = g.ringkasanOrder_(input({ produk: 'snack', paket: 'kotak 2 kue + sanford 220', lauk_utama: '', jumlah_kotak: 30 }), keb);
-  assert.ok(t.includes('• Kue 1: Bolu gulung\n• Kue 2: Epok epok\n• Air minum: Sanford 220'), t);
+  assert.ok(t.includes('• Bolu gulung\n• Epok epok\n• Sanford 220'), t);
 });
 
 test('satuanAI_: nasi kotak/snack → kotak, prasmanan → porsi, snack nampah → nampah, tumpeng → unit', () => {

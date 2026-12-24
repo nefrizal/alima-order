@@ -78,7 +78,7 @@ test('pilih paket → formulir 1: Paket + harga / Qty / Tggl / Jam', () => {
 test('formulir 1 diisi (disalin, label Tggl) → langsung ringkasan, tanpa susunan menu terpisah', () => {
   const { g, baris } = sampaiForm1(kebL);
   const r = g.balasAI_('62852', 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27.000\nQty : 25\nTggl : 26 des\nJam : 11', kebL).teks;
-  assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\n\nPaket Nasi Kotak Ayam\n0 Qty 25 kotak\n-----------------------------------------\n1 Nasi: Nasi putih\n2 Lauk utama: Ayam bakar padang\n3 Sambal: Sambal terasi\n-----------------------------------------\n4 📅 Sabtu, 26 Desember 2026\n5 ⏰ Jam 11\.00\n6 📍 Pjb2 \(= order sebelumnya\)\n7 👤 Penerima: Nefrizal · 62852 \(= order sebelumnya\)/);
+  assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\n\nPaket Nasi Kotak Ayam\n0 Qty 25 kotak\n-----------------------------------------\n1 Nasi putih\n2 Ayam bakar padang\n3 Sambal terasi\n-----------------------------------------\n4 📅 Sabtu, 26 Desember 2026\n5 ⏰ Jam 11\.00\n6 📍 Pjb2 \(= order sebelumnya\)\n7 👤 Penerima: Nefrizal · 62852 \(= order sebelumnya\)/);
   assert.match(r, /\n\*ketik\*\n6 untuk merubah alamat\n7 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\n\nketik \*OK\* jika pesanan sudah sesuai$/);
   assert.doesNotMatch(r, /susunan menu/);
   assert.equal(baris.length, 1);
@@ -96,7 +96,7 @@ test('di ringkasan, ketik 2 (lauk utama) → pilihan lauk; pilih → ringkasan d
   const { g, baris } = sampaiForm1(kebL);
   g.balasAI_('62852', '25\n26 des\n11', kebL);
   assert.match(g.balasAI_('62852', '2', kebL).teks, /Pilihan Lauk utama:\n\n1\. Ayam bakar padang ✅\n2\. Ayam goreng kalasan/);
-  assert.match(g.balasAI_('62852', '2', kebL).teks, /2 Lauk utama: Ayam goreng kalasan/);
+  assert.match(g.balasAI_('62852', '2', kebL).teks, /2 Ayam goreng kalasan/);
   assert.equal(baris[baris.length - 1][0].lauk_utama, 'Ayam goreng kalasan');
 });
 
@@ -161,7 +161,7 @@ test('format ringkasan: "Paket …", garis pemisah antarbagian, petunjuk "angka 
   const G = '-----------------------------------------';
   assert.ok(r.includes([
     'Paket Nasi Kotak Ayam', '0 Qty 50 kotak', G,
-    '1 Nasi: Nasi putih', '2 Lauk utama: Ayam bakar padang', '3 Sambal: Sambal terasi', G,
+    '1 Nasi putih', '2 Ayam bakar padang', '3 Sambal terasi', G,
     '4 📅 Sabtu, 26 Desember 2026', '5 ⏰ Jam 11.00', '6 📍 Pjb2 (= order sebelumnya)', '7 👤 Penerima: Nefrizal · 62852 (= order sebelumnya)', G,
     '💰 Total Rp. 1.350.000,-', G,
     '*ketik*', '6 untuk merubah alamat', '7 untuk merubah nama dan wa penerima', 'angka lain, untuk merubah item yang diinginkan', '',

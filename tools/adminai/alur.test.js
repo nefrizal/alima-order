@@ -27,7 +27,7 @@ test('tampilkan_menu → daftar menu bernomor TANPA jumlah/tanggal/alamat + keti
   const { g } = siapkan();
   g.jalankanToolAI_('tampilkan_menu', menu, '62852', keb);
   const t = g.teksDaftarAI_();
-  assert.match(t, /^📦 Nasi Kotak Udang\n1 Nasi: Nasi putih\n2 Lauk utama: Udang goreng tepung\n3 Tambahan: Serut kentang\n4 Sambal: Sambal terasi\n5 Buah: Jeruk\n\nketik nomor untuk perubahan item tersebut, atau ketik \*OK\* bila menu sudah sesuai/);
+  assert.match(t, /^📦 Nasi Kotak Udang\n1 Nasi putih\n2 Udang goreng tepung\n3 Serut kentang\n4 Sambal terasi\n5 Jeruk\n\nketik nomor untuk perubahan item tersebut, atau ketik \*OK\* bila menu sudah sesuai/);
   assert.doesNotMatch(t, /📅|📍|kotak —/);
 });
 
@@ -39,7 +39,7 @@ test('setelah menu: ketik nomor → pilihan; pilih → daftar menu diperbarui (b
   g.balasAIGemini_ = () => { throw new Error('AI tidak boleh dipanggil'); };
   assert.match(g.balasAI_('62852', '4', keb).teks, /Pilihan Sambal/);
   const r = g.balasAI_('62852', '2', keb).teks;
-  assert.match(r, /^📦 Nasi Kotak Udang\n[\s\S]*4 Sambal: Sambal ijo\n5 Buah: Jeruk\n\nketik nomor untuk perubahan item tersebut, atau ketik \*OK\*/);
+  assert.match(r, /^📦 Nasi Kotak Udang\n[\s\S]*4 Sambal ijo\n5 Jeruk\n\nketik nomor untuk perubahan item tersebut, atau ketik \*OK\*/);
   assert.doesNotMatch(r, /📅/);
   assert.equal(baris.length, 0);
 });
@@ -113,7 +113,7 @@ test('ketik nomor lauk → kode langsung kirim susunan menu dengan lauk itu (tan
   const { g } = denganDaftarLauk(['Udang goreng tepung', 'Udang Sambal', 'Udang mentega']);
   const r = g.balasAI_('62852', '2', keb).teks;
   assert.match(r, /Udang Sambal/);
-  assert.match(r, /📦 Nasi Kotak Udang\n1 Nasi: Nasi putih\n2 Lauk utama: Udang Sambal/);
+  assert.match(r, /📦 Nasi Kotak Udang\n1 Nasi putih\n2 Udang Sambal/);
   assert.match(r, /atau ketik \*OK\* bila menu sudah sesuai/);
 });
 
@@ -121,7 +121,7 @@ test('ketik 0 di daftar lauk → kode kirim pilihan lain (tahap berikutnya)', ()
   const { g } = denganDaftarLauk(['Udang goreng tepung', 'Udang Sambal', 'Udang mentega']);
   const r = g.balasAI_('62852', '0', keb).teks;
   assert.match(r, /3\. Udang mentega/);
-  assert.match(g.balasAI_('62852', '3', keb).teks, /2 Lauk utama: Udang mentega/);
+  assert.match(g.balasAI_('62852', '3', keb).teks, /2 Udang mentega/);
 });
 
 test('nomor lauk di luar daftar → pesan jelas, tanpa AI', () => {

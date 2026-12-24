@@ -46,16 +46,16 @@ test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebu
     'Paket Nasi Kotak Ayam+Ikan Fillet',
     '0 Qty 50 kotak',
     '-----------------------------------------',
-    '1 Nasi: Nasi putih',
-    '2 Lauk utama 1: Ayam goreng kalasan',
-    '3 Lauk utama 2: Ikan fillet asam manis',
-    '4 Tambahan: Serut kentang',
-    '5 Sayur: Tumis buncis wortel',
-    '6 Sambal: Sambal ijo',
-    '7 Kerupuk: Kerupuk udang kecil',
-    '8 Buah: Jeruk',
-    '9 Air mineral: Sanford 220',
-    '10 Kemasan: Kotak warna 19x19',
+    '1 Nasi putih',
+    '2 Ayam goreng kalasan',
+    '3 Ikan fillet asam manis',
+    '4 Serut kentang',
+    '5 Tumis buncis wortel',
+    '6 Sambal ijo',
+    '7 Kerupuk udang kecil',
+    '8 Jeruk',
+    '9 Sanford 220',
+    '10 Kotak warna 19x19',
     '-----------------------------------------',
     '11 📅 Kamis, 24 Desember 2026',
     '12 ⏰ Jam 11.00',
@@ -80,8 +80,8 @@ test('pilih nomor opsi → draft diperbarui, ringkasan baru dengan item yang dig
   const { g, ditulis, baris } = setelahCatat();
   g.balasAI_('62852', '8', keb);
   const r = g.balasAI_('62852', '2', keb);
-  assert.match(r.teks, /8 Buah: Semangka/);
-  assert.match(r.teks, /6 Sambal: Sambal ijo/);       // item lain tetap
+  assert.match(r.teks, /8 Semangka/);
+  assert.match(r.teks, /6 Sambal ijo/);       // item lain tetap
   assert.match(r.teks, /angka lain, untuk merubah item yang diinginkan/);
   assert.equal(baris.length + ditulis.length, 2);       // tercatat lagi (perbarui / baris baru)
   assert.match(String((ditulis[0] || baris[1])[1]), /Buah → Semangka/);
@@ -91,7 +91,7 @@ test('ganti lauk utama 2 → hanya lauk ke-2 berubah', () => {
   const { g } = setelahCatat();
   g.balasAI_('62852', '3', keb);
   const r = g.balasAI_('62852', '2', keb);
-  assert.match(r.teks, /2 Lauk utama 1: Ayam goreng kalasan\n3 Lauk utama 2: Ikan balado/);
+  assert.match(r.teks, /2 Ayam goreng kalasan\n3 Ikan balado/);
 });
 
 test('bisa ubah beberapa kali berturut-turut', () => {
@@ -99,14 +99,14 @@ test('bisa ubah beberapa kali berturut-turut', () => {
   g.balasAI_('62852', '6', keb); g.balasAI_('62852', '3', keb);
   g.balasAI_('62852', '8', keb);
   const r = g.balasAI_('62852', '3', keb);
-  assert.match(r.teks, /6 Sambal: Sambal merah/);
-  assert.match(r.teks, /8 Buah: Pisang/);
+  assert.match(r.teks, /6 Sambal merah/);
+  assert.match(r.teks, /8 Pisang/);
 });
 
 test('item tanpa daftar pilihan → diminta mengetik pengganti; teks berikutnya jadi isinya', () => {
   const { g } = setelahCatat();
   assert.match(g.balasAI_('62852', '7', keb).teks, /ketik.*Kerupuk.*pengganti/i);
-  assert.match(g.balasAI_('62852', 'kerupuk kulit', keb).teks, /7 Kerupuk: Kerupuk kulit/i);
+  assert.match(g.balasAI_('62852', 'kerupuk kulit', keb).teks, /7 Kerupuk kulit/i);
 });
 
 test('nomor item di luar daftar → pesan jelas, tetap tanpa AI', () => {
@@ -140,7 +140,7 @@ test('pilihan item bertahap: rekomendasi dulu + "0. Pilihan lain"; 0 → y1+y2; 
   const t3 = g.balasAI_('62852', '0', keb).teks;
   assert.match(t3, /5\. Sambal matah\n\nKetik \*nomor pilihan\*\./);
   assert.doesNotMatch(t3, /Pilihan lain/);
-  assert.match(g.balasAI_('62852', '5', keb).teks, /6 Sambal: Sambal matah/);
+  assert.match(g.balasAI_('62852', '5', keb).teks, /6 Sambal matah/);
 });
 
 for (const ok of ['ok', 'OK', 'oke', 'Ok siap', 'ya', 'baik', 'terima kasih', 'makasih', '👍', 'sip', 'ok terima kasih pak', 'Siap, makasih 🙏']) {

@@ -206,7 +206,7 @@ for (const sama of ['"="', '“=”', "'='", ' = ']) {
 function ringkasanAkhir() { const s = sampaiPenerima(); s.r = balas(s.g, '='); return s; }
 test('ringkasan: 📅 📍 👤 bernomor lanjutan (menu 1–2 → 3, 4, 5); ajakan ubah di bawah total', () => {
   const { r } = ringkasanAkhir();
-  assert.match(r, /0 Qty 100 kotak\n-----------------------------------------\n1 Nasi: Nasi putih\n2 Lauk utama: Ayam bakar padang\n-----------------------------------------\n3 📅 Sabtu, 26 Desember 2026\n4 ⏰ Jam 11\.00\n5 📍 Pjb2\n6 👤 Penerima: Nefrizal · 62852/);
+  assert.match(r, /0 Qty 100 kotak\n-----------------------------------------\n1 Nasi putih\n2 Ayam bakar padang\n-----------------------------------------\n3 📅 Sabtu, 26 Desember 2026\n4 ⏰ Jam 11\.00\n5 📍 Pjb2\n6 👤 Penerima: Nefrizal · 62852/);
   assert.match(r, /💰 Total[^\n]*\n(?:[^\n]*\n)*?-----------------------------------------\n\*ketik\*\n5 untuk merubah alamat\n6 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\n\nketik \*OK\* jika pesanan sudah sesuai$/);
 });
 test('ketik nomor 📍 → tanya alamat → ringkasan baru (penerima tetap)', () => {
