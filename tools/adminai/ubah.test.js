@@ -54,10 +54,10 @@ test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebu
     '8 Buah: Jeruk',
     '9 Air mineral: Sanford 220',
     '10 Kemasan: Kotak warna 19x19',
-    '',
-    'ketik nomor untuk perubahan item tersebut',
+    '11 📅 Kamis, 24 Desember 2026 · jam 11:00',
+    '12 📍 Pjb2',
   ].join('\n')), t);
-  assert.match(t, /📅 Kamis, 24 Desember 2026/);
+  assert.match(t, /\n\nketik nomor untuk perubahan item tersebut\n/);
 });
 
 function setelahCatat(o) {
@@ -107,7 +107,7 @@ test('item tanpa daftar pilihan → diminta mengetik pengganti; teks berikutnya 
 
 test('nomor item di luar daftar → pesan jelas, tetap tanpa AI', () => {
   const { g } = setelahCatat();
-  assert.match(g.balasAI_('62852', '15', keb).teks, /Nomor 15 tidak ada.*1.10/);
+  assert.match(g.balasAI_('62852', '15', keb).teks, /Nomor 15 tidak ada.*1.12/);
 });
 
 test('pesan bukan angka > 2 menit setelah ringkasan → ke AI dan mode ubah berakhir', () => {

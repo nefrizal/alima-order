@@ -201,3 +201,29 @@ for (const sama of ['"="', '“=”', "'='", ' = ']) {
     assert.match(balas(g, sama), /👤 Penerima: Nefrizal · 62852/);
   });
 }
+
+// Ringkasan akhir: 📅 📍 👤 bernomor lanjutan setelah menu & bisa diubah dengan nomornya
+function ringkasanAkhir() { const s = sampaiPenerima(); s.r = balas(s.g, '='); return s; }
+test('ringkasan: 📅 📍 👤 bernomor lanjutan (menu 1–2 → 3, 4, 5); ajakan ubah di bawah total', () => {
+  const { r } = ringkasanAkhir();
+  assert.match(r, /2 Lauk utama: Ayam bakar padang\n3 📅 Sabtu, 26 Desember 2026 · jam 11:00\n4 📍 Pjb2\n5 👤 Penerima: Nefrizal · 62852/);
+  assert.match(r, /💰 Total[^\n]*\n(?:[^\n]*\n)*?\nketik nomor untuk perubahan item tersebut/);
+});
+test('ketik nomor 📍 → tanya alamat → ringkasan baru (penerima tetap)', () => {
+  const { g } = ringkasanAkhir();
+  assert.match(balas(g, '4'), /alamat/i);
+  const r = balas(g, 'Tiban Indah Blok C');
+  assert.match(r, /4 📍 Tiban Indah Blok C\n5 👤 Penerima: Nefrizal · 62852/);
+});
+test('ketik nomor 📅 → tanya tanggal lalu jam → ringkasan baru', () => {
+  const { g } = ringkasanAkhir();
+  assert.match(balas(g, '3'), /tanggal/i);
+  assert.match(balas(g, 'besok'), /[Jj]am berapa/);
+  assert.match(balas(g, '13'), /3 📅 Kamis, 24 Desember 2026 · jam 13:00\n4 📍 Pjb2/);
+});
+test('ketik nomor 👤 → tanya penerima → ringkasan baru', () => {
+  const { g, baris } = ringkasanAkhir();
+  assert.match(balas(g, '5'), /nama dan no HP penerima/);
+  assert.match(balas(g, 'Budi 08123456789'), /5 👤 Penerima: Budi · 08123456789/);
+  assert.match(String(baris[baris.length - 1][1]), /Penerima: Budi 08123456789/);
+});
