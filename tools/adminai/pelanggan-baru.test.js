@@ -23,7 +23,7 @@ test('pesan pertama dari nomor tak terdaftar → formulir data pelanggan', () =>
   const { g } = siapkan();
   const t = g.balasAI_('6281200', 'Halo', baru()).teks;
   assert.equal(t, 'Terima kasih telah menghubungi KSM Catering 🙏\nNo WA kakak belum ada dalam database kami.\n' +
-    'Mohon bantu kami mengenal kakak dengan mengisi data berikut:\n\nNama : \nSapaan (bapak/ibu/abang/kakak) : \nPerusahaan/institusi : \nNo WA : ');
+    'Mohon bantu kami mengenal kakak dengan mengisi data berikut:\n\nNama : \nSapaan (bapak/ibu/abang/kakak) : \nPerusahaan/institusi : ');
 });
 
 test('formulir terisi → disimpan ke tab Pelanggan, lalu sapaan + daftar jenis paket', () => {
@@ -41,11 +41,11 @@ test('formulir terisi → disimpan ke tab Pelanggan, lalu sapaan + daftar jenis 
   assert.equal(g.ambilUbahAI_('6281200').tahap, 'jenis'); // angka berikutnya = navigasi jenis paket
 });
 
-test('no WA diisi nomor lain → dipakai (format 62)', () => {
+test('no WA selalu nomor pengirim, walau customer menulis nomor lain', () => {
   const { g, disimpan } = siapkan();
   g.balasAI_('6281200', 'Halo', baru());
   g.balasAI_('6281200', 'Nama : Rina\nSapaan : ibu\nPerusahaan/institusi : -\nNo WA : 0813 1111 2222', baru());
-  assert.equal(disimpan[0].no_hp, '6281311112222');
+  assert.equal(disimpan[0].no_hp, '6281200');
   assert.equal(disimpan[0].gender, 'bu');
   assert.equal(disimpan[0].nama_instansi, '');
 });
