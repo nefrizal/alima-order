@@ -191,13 +191,14 @@ test('formulir: Qty di bawah minimum → info minimum; jumlah baru ≥ minimum �
   assert.equal(baris.length, 0);
   assert.match(g.balasAI_('62852', '25', kebL).teks, /0 Qty 25 kotak/);
 });
-test('formulir: Qty di bawah minimum lalu B → pesanan dibatalkan + daftar jenis paket', () => {
+test('formulir: Qty di bawah minimum lalu B → pesanan dibatalkan + terima kasih telah menghubungi KSM Catering', () => {
   const { g, baris } = denganMin(kebL);
   g.balasAI_('62852', 'Qty : 15\nTggl : 26 des\nJam : 13', kebL);
   const r = g.balasAI_('62852', 'b', kebL).teks;
-  assert.match(r, /^Baik, pesanan dibatalkan/);
-  assert.match(r, /1\. Nasi Kotak/);
+  assert.equal(r, 'Baik, pesanan dibatalkan.\nTerima kasih telah menghubungi KSM Catering 🙏');
   assert.equal(baris.length, 0);
+  g.balasAIGemini_ = () => { g.AI_RIWAYAT_ = []; return { teks: 'Halo Pak', info: '' }; };
+  assert.match(g.balasAI_('62852', 'halo', kebL).teks, /1\. Nasi Kotak/);   // sapa lagi → daftar paket muncul
 });
 test('ubah Qty dari ringkasan (0) ke bawah minimum → info minimum; B → draft ditandai Batal', () => {
   const { g, baris } = denganMin(kebL);
