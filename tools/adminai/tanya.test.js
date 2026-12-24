@@ -43,7 +43,8 @@ test('jumlah → hari/tanggal → jam → alamat → ringkasan & draft tercatat'
   assert.match(balas(g, '26 des'), /[Jj]am berapa/);
   const a = balas(g, 'jam 3 sore');
   assert.match(a, /alamat/i); assert.match(a, /1.*Pjb2/s);
-  const r = balas(g, '1');
+  assert.match(balas(g, '1'), /nama dan no HP penerima/);
+  const r = balas(g, '=');
   assert.match(r, /📦 Nasi Kotak Ayam — 100 kotak/);
   assert.match(r, /📅 Sabtu, 26 Desember 2026 · jam 15:00/);
   assert.match(r, /📍 Pjb2/);
@@ -61,7 +62,8 @@ test('jawaban tak terbaca → ditanya ulang dengan contoh', () => {
   balas(g, 'besok');
   assert.match(balas(g, 'pagi aja'), /contoh/i);
   balas(g, '11');
-  assert.match(balas(g, 'Jl. Sudirman No. 5, Batam Center'), /📍 Jl\. Sudirman No\. 5, Batam Center/);
+  balas(g, 'Jl. Sudirman No. 5, Batam Center');
+  assert.match(balas(g, '='), /📍 Jl\. Sudirman No\. 5, Batam Center/);
 });
 
 test('pertanyaan (ada "?") di tengah → dijawab AI, lalu alur berlanjut', () => {
@@ -75,7 +77,7 @@ test('pertanyaan (ada "?") di tengah → dijawab AI, lalu alur berlanjut', () =>
 
 test('setelah ringkasan: ok pertama → terima kasih + mohon tunggu konfirmasi; berikutnya (< 2 menit) → 🙏', () => {
   const { g } = siapkan();
-  balas(g, 'ok'); balas(g, '100'); balas(g, '26 des'); balas(g, '11'); balas(g, '1');
+  balas(g, 'ok'); balas(g, '100'); balas(g, '26 des'); balas(g, '11'); balas(g, '1'); balas(g, '=');
   const t = 'Terima kasih Pak Nefrizal, mohon tunggu konfirmasi dari tim kami 🙏';
   assert.equal(balas(g, 'ok'), t);
   assert.equal(balas(g, 'ok'), '🙏');        // berikutnya cukup 🙏
@@ -84,7 +86,7 @@ test('setelah ringkasan: ok pertama → terima kasih + mohon tunggu konfirmasi; 
 
 test('setelah ringkasan, nomor item tetap untuk ubah menu', () => {
   const { g } = siapkan();
-  balas(g, 'ok'); balas(g, '100'); balas(g, '26 des'); balas(g, '11'); balas(g, '1');
+  balas(g, 'ok'); balas(g, '100'); balas(g, '26 des'); balas(g, '11'); balas(g, '1'); balas(g, '=');
   assert.match(balas(g, '1'), /Nasi/);
 });
 
@@ -104,13 +106,15 @@ for (const luar of ['Jl. Pramuka No 3, Tanjung Pinang', 'tanjungpinang', 'Bintan
     const r = balas(g, luar);
     assert.match(r, /Mohon maaf.*Kota Batam/i);
     assert.equal(baris.length, 0);
-    assert.match(balas(g, 'Tiban Indah Blok C No 5'), /📍 Tiban Indah Blok C No 5/);   // tetap bisa kirim alamat Batam
+    balas(g, 'Tiban Indah Blok C No 5');
+    assert.match(balas(g, '='), /📍 Tiban Indah Blok C No 5/);   // tetap bisa kirim alamat Batam
   });
 }
 for (const dalam of ['Belakang Padang', 'Rempang Cate', 'Batu Aji, Batam', 'KDA']) {
   test('alamat Batam diterima: ' + dalam, () => {
     const { g } = sampaiAlamat(); balas(g, '11');
-    assert.match(balas(g, dalam), /📍/);
+    balas(g, dalam);
+    assert.match(balas(g, '='), /📍/);
   });
 }
 test('prompt AI: pengantaran hanya Kota Batam', () => {
@@ -129,7 +133,8 @@ function ringkasDengan(paketInfo, jumlah) {
   const s = siapkan();
   s.g.masterUntukBalasan_ = () => ({ paket: { 'nasi kotak': [Object.assign({ nama: 'nasi kotak ayam', harga_default: 27 }, paketInfo)] } });
   balas(s.g, 'ok'); balas(s.g, String(jumlah)); balas(s.g, '26 des'); balas(s.g, '11');
-  return balas(s.g, '1');
+  balas(s.g, '1');
+  return balas(s.g, '=');
 }
 test('ringkasan: "Total Rp. 2.700.000,-" + Delivery charge Rp. 0,- bila jumlah ≥ min gratis', () => {
   const r = ringkasDengan({ min_free_delivery: 50, delivery_charge: 60000 }, 100);
@@ -162,4 +167,25 @@ test('baris Total bayar gabungan (Total + charge) setelah baris charge', () => {
   assert.match(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60 }, 30), /💰 Total Rp\. 810\.000,-\n🚚 Delivery charge: Rp\. 60\.000,-\n💵 Total bayar: Rp\. 870\.000,-/);
   assert.match(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60 }, 100), /🚚 Delivery charge: Rp\. 0,-\n💵 Total bayar: Rp\. 2\.700\.000,-/);
   assert.doesNotMatch(ringkasDengan({}, 2), /Total bayar/);   // tanpa charge → tidak perlu
+});
+
+// Penerima (nama + no HP) setelah alamat; "=" = sama dengan pemesan
+function sampaiPenerima() { const s = siapkan(); balas(s.g, 'ok'); balas(s.g, '100'); balas(s.g, '26 des'); balas(s.g, '11'); balas(s.g, '1'); return s; }
+test('setelah alamat: tanya nama & no HP penerima, "=" → pemesan', () => {
+  const { g, baris } = sampaiPenerima();
+  const r = balas(g, '=');
+  assert.match(r, /👤 Penerima: Nefrizal · 62852/);
+  assert.match(String(baris[0][1]), /Penerima: Nefrizal 62852/);
+});
+test('penerima lain: "Budi Santoso 0812-3456-7890" → nama & no HP terbaca', () => {
+  const { g, baris } = sampaiPenerima();
+  assert.match(balas(g, 'Budi Santoso 0812-3456-7890'), /👤 Penerima: Budi Santoso · 081234567890/);
+  assert.match(String(baris[0][1]), /Penerima: Budi Santoso 081234567890/);
+});
+test('penerima tanpa no HP / tanpa nama → ditanya ulang', () => {
+  const { g, baris } = sampaiPenerima();
+  assert.match(balas(g, 'Budi'), /no HP/i);
+  assert.match(balas(g, '08123456789'), /nama/i);
+  assert.equal(baris.length, 0);
+  assert.match(balas(g, 'Budi 08123456789'), /👤 Penerima: Budi · 08123456789/);
 });
