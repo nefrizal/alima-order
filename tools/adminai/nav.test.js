@@ -105,15 +105,36 @@ test('susunan paket tetap: footer OK / 0 kembali; ketik 0 → kembali ke daftar 
   assert.match(g.balasAI_('62852', '2', keb).teks, /Paket : Nasi Kotak Ikan Fillet/);   // bisa pilih paket lain
 });
 
-test('alur lengkap: paket → formulir 1 → menu → OK → formulir 2 (Alamat/Penerima) → ringkasan', () => {
+test('alur lengkap: paket → formulir 1 → menu → OK → langsung ringkasan (tanpa formulir 2)', () => {
   const { g, baris } = siapkan();
   g.balasAI_('62852', 'Halo', keb); tanpaAI(g); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb);
   assert.match(g.balasAI_('62852', 'Qty : 100\nTanggal : 26 des\nJam : 11', keb).teks, /📦 Nasi Kotak Ayam/);
-  const f2 = g.balasAI_('62852', 'OK', keb).teks;
-  assert.match(f2, /^Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam\nAlamat : \nPenerima : /);
-  assert.doesNotMatch(f2, /Qty|Tanggal|Jam :/);
-  const r = g.balasAI_('62852', 'Alamat : Tiban Indah\nPenerima : =', keb).teks;
+  const r = g.balasAI_('62852', 'OK', keb).teks;
   assert.match(r, /0 Qty 100 kotak/);
-  assert.match(r, /📍 Tiban Indah/);
+  assert.doesNotMatch(r, /Mohon copy pesan ini/);
   assert.equal(baris.length, 1);
+});
+
+// Menu OK → langsung ringkasan; alamat & penerima = order sebelumnya (pelanggan baru: "-")
+function sampaiMenu(kebX) {
+  const s = siapkan();
+  s.g.balasAI_('62852', 'Halo', kebX); tanpaAI(s.g); s.g.balasAI_('62852', '1', kebX); s.g.balasAI_('62852', '1', kebX); s.g.balasAI_('62852', '1', kebX);
+  s.g.balasAI_('62852', 'Qty : 45\nTanggal : 26 des\nJam : 10', kebX);
+  return s;
+}
+test('menu OK (pelanggan lama) → langsung ringkasan, alamat & penerima dari order sebelumnya', () => {
+  const kebL = { sebutan: 'Bapak', nama: 'Nefrizal', alamatBiasa: 'Pjb2' };
+  const { g, baris } = sampaiMenu(kebL);
+  const r = g.balasAI_('62852', 'ok', kebL).teks;
+  assert.match(r, /0 Qty 45 kotak/);
+  assert.match(r, /6 📍 Pjb2\n7 👤 Penerima: Nefrizal · 62852/);
+  assert.match(r, /\nketik\n6 untuk merubah alamat\n7 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\nketik OK jika pesanan sudah sesuai\n/);
+  assert.equal(baris.length, 1);
+});
+test('menu OK (pelanggan baru) → alamat & penerima "-"; ketik nomornya untuk mengisi', () => {
+  const { g } = sampaiMenu(keb);
+  const r = g.balasAI_('62852', 'ok', keb).teks;
+  assert.match(r, /6 📍 -\n7 👤 Penerima: -/);
+  assert.match(g.balasAI_('62852', '6', keb).teks, /alamat/i);
+  assert.match(g.balasAI_('62852', 'Tiban Indah', keb).teks, /6 📍 Tiban Indah\n7 👤 Penerima: -/);
 });

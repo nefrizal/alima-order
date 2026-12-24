@@ -61,7 +61,7 @@ test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebu
     '12 ⏰ Jam 11.00',
     '13 📍 Pjb2',
   ].join('\n')), t);
-  assert.match(t, /\n\nketik nomor untuk perubahan yang diinginkan\.\nketik OK jika pesanan sudah sesuai\n/);
+  assert.match(t, /\n\nketik\n13 untuk merubah alamat\n14 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\nketik OK jika pesanan sudah sesuai\n/);
 });
 
 function setelahCatat(o) {
@@ -82,7 +82,7 @@ test('pilih nomor opsi → draft diperbarui, ringkasan baru dengan item yang dig
   const r = g.balasAI_('62852', '2', keb);
   assert.match(r.teks, /8 Buah: Semangka/);
   assert.match(r.teks, /6 Sambal: Sambal ijo/);       // item lain tetap
-  assert.match(r.teks, /ketik nomor untuk perubahan yang diinginkan/);
+  assert.match(r.teks, /angka lain, untuk merubah item yang diinginkan/);
   assert.equal(baris.length + ditulis.length, 2);       // tercatat lagi (perbarui / baris baru)
   assert.match(String((ditulis[0] || baris[1])[1]), /Buah → Semangka/);
 });
@@ -111,7 +111,7 @@ test('item tanpa daftar pilihan → diminta mengetik pengganti; teks berikutnya 
 
 test('nomor item di luar daftar → pesan jelas, tetap tanpa AI', () => {
   const { g } = setelahCatat();
-  assert.match(g.balasAI_('62852', '15', keb).teks, /Nomor 15 tidak ada.*1.13/);
+  assert.match(g.balasAI_('62852', '15', keb).teks, /Nomor 15 tidak ada.*1.14/);
 });
 
 test('pesan bukan angka > 2 menit setelah ringkasan → ke AI dan mode ubah berakhir', () => {
