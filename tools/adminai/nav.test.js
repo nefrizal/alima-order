@@ -46,43 +46,11 @@ test('jumlah lauk 1 → daftar paket 1 lauk (kode)', () => {
   assert.doesNotMatch(t, /Ayam\+ikan/i);
 });
 
-test('pilih paket → formulir 1 (Paket+harga/Qty/Tanggal/Jam) → susunan menu rekomendasi + ketik nomor / OK', () => {
-  const { g } = siapkan();
-  g.balasAI_('62852', 'Halo', keb); tanpaAI(g); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb);
-  assert.match(g.balasAI_('62852', '1', keb).teks, /^Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27\.000\nQty : \nTanggal : \nJam : $/);
-  const t = g.balasAI_('62852', '100\n26 des\n11', keb).teks;
-  assert.match(t, /Nasi Kotak Ayam/);
-  assert.match(t, /📦 Nasi Kotak Ayam\n1 Nasi: Nasi putih\n2 Lauk utama: Ayam bakar padang\n3 Sambal: Sambal terasi\n\nketik nomor untuk perubahan item tersebut, atau ketik \*OK\*/);
-});
-
-test('di susunan menu, ketik 2 (lauk utama) → pilihan lauk; pilih → menu diperbarui', () => {
-  const { g } = siapkan();
-  g.balasAI_('62852', 'Halo', keb); tanpaAI(g); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '100\n26 des\n11', keb);
-  assert.match(g.balasAI_('62852', '2', keb).teks, /Pilihan Lauk utama:\n\n1\. Ayam bakar padang ✅\n2\. Ayam goreng kalasan/);
-  assert.match(g.balasAI_('62852', '2', keb).teks, /2 Lauk utama: Ayam goreng kalasan/);
-});
-
-test('lauk rekomendasi tetap tercatat walau AI tidak menyebut lauk saat catat_order', () => {
-  const { g, baris } = siapkan();
-  g.balasAI_('62852', 'Halo', keb); tanpaAI(g); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '100\n26 des\n11', keb);
-  g.AI_RIWAYAT_ = null;
-  g.jalankanToolAI_('catat_order', { nama: 'N', produk: 'Nasi Kotak', paket: 'Nasi Kotak Ayam', lauk_utama: '', lauk_tambahan: '', sayur: '', sambal: '',
-    jumlah_kotak: 50, alamat: 'Pjb2', tgl_jam_antar: '2026-12-24 11:00', perkiraan_total: 0, catatan: '', lauk_utama_dikonfirmasi: false }, '62852', keb);
-  assert.equal(baris[0][0].lauk_utama, 'Ayam bakar padang');
-});
-
 test('nomor di luar daftar → pesan jelas, daftar tetap aktif (tanpa AI)', () => {
   const { g } = siapkan();
   g.balasAI_('62852', 'Halo', keb); tanpaAI(g);
   assert.match(g.balasAI_('62852', '9', keb).teks, /Nomor 9 tidak ada/);
   assert.match(g.balasAI_('62852', '1', keb).teks, /lauk utama/);
-});
-
-test('paket tanpa rincian (nampah) → formulir 1 → langsung formulir 2 (tanpa susunan menu)', () => {
-  const { g } = siapkan();
-  g.balasAI_('62852', 'Halo', keb); tanpaAI(g); g.balasAI_('62852', '2', keb);
-  assert.match(g.balasAI_('62852', '1', keb).teks, /Qty : /);
-  assert.match(g.balasAI_('62852', '5\n26 des\n11', keb).teks, /Alamat : \nPenerima : /);
 });
 
 test('teks biasa di tengah navigasi → tetap ke AI', () => {
@@ -93,48 +61,55 @@ test('teks biasa di tengah navigasi → tetap ke AI', () => {
   assert.equal(keAI, 1);
 });
 
-// Paket isi tetap (tumpeng/aqiqah): footer "OK ... 0 untuk kembali"; 0 → daftar paket sebelumnya
-test('susunan paket tetap: footer OK / 0 kembali; ketik 0 → kembali ke daftar paket', () => {
-  const { g } = siapkan();
-  g.slotDefault_ = () => [{ g: 'tumpeng a', p: '', v: 'Nasi Kuning 20 porsi', tetap: true }];
-  g.balasAI_('62852', 'Halo', keb); tanpaAI(g); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb);
-  const t = g.balasAI_('62852', '100\n26 des\n11', keb).teks;
-  assert.match(t, /1 Nasi Kuning 20 porsi\n\nketik \*OK\* bila sudah sesuai, \*0\* untuk kembali ke sebelumnya\./);
-  const k = g.balasAI_('62852', '0', keb).teks;
-  assert.match(k, /satu lauk utama — harga per kotak:\n\n1\. Nasi Kotak Ayam/);
-  assert.match(g.balasAI_('62852', '2', keb).teks, /Paket : Nasi Kotak Ikan Fillet/);   // bisa pilih paket lain
-});
-
-test('alur lengkap: paket → formulir 1 → menu → OK → langsung ringkasan (tanpa formulir 2)', () => {
-  const { g, baris } = siapkan();
-  g.balasAI_('62852', 'Halo', keb); tanpaAI(g); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb); g.balasAI_('62852', '1', keb);
-  assert.match(g.balasAI_('62852', 'Qty : 100\nTanggal : 26 des\nJam : 11', keb).teks, /📦 Nasi Kotak Ayam/);
-  const r = g.balasAI_('62852', 'OK', keb).teks;
-  assert.match(r, /0 Qty 100 kotak/);
-  assert.doesNotMatch(r, /Mohon copy pesan ini/);
-  assert.equal(baris.length, 1);
-});
-
-// Menu OK → langsung ringkasan; alamat & penerima = order sebelumnya (pelanggan baru: "-")
-function sampaiMenu(kebX) {
+// (pemilik, 24/12) paket → formulir 1 (Paket+harga / Qty / Tggl / Jam) → langsung ringkasan; semua perubahan di ringkasan
+const kebL = { sebutan: 'Bapak', nama: 'Nefrizal', alamatBiasa: 'Pjb2' };
+function sampaiForm1(k) {
   const s = siapkan();
-  s.g.balasAI_('62852', 'Halo', kebX); tanpaAI(s.g); s.g.balasAI_('62852', '1', kebX); s.g.balasAI_('62852', '1', kebX); s.g.balasAI_('62852', '1', kebX);
-  s.g.balasAI_('62852', 'Qty : 45\nTanggal : 26 des\nJam : 10', kebX);
+  s.g.balasAI_('62852', 'Halo', k); tanpaAI(s.g); s.g.balasAI_('62852', '1', k); s.g.balasAI_('62852', '1', k);
+  s.form1 = s.g.balasAI_('62852', '1', k).teks;
   return s;
 }
-test('menu OK (pelanggan lama) → langsung ringkasan, alamat & penerima dari order sebelumnya', () => {
-  const kebL = { sebutan: 'Bapak', nama: 'Nefrizal', alamatBiasa: 'Pjb2' };
-  const { g, baris } = sampaiMenu(kebL);
-  const r = g.balasAI_('62852', 'ok', kebL).teks;
-  assert.match(r, /0 Qty 45 kotak/);
-  assert.match(r, /6 📍 Pjb2\n7 👤 Penerima: Nefrizal · 62852/);
-  assert.match(r, /\nketik\n6 untuk merubah alamat\n7 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\nketik OK jika pesanan sudah sesuai\n/);
-  assert.equal(baris.length, 1);
+
+test('pilih paket → formulir 1: Paket + harga / Qty / Tggl / Jam', () => {
+  const { form1 } = sampaiForm1(kebL);
+  assert.match(form1, /^Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27\.000\nQty : \nTggl : \nJam : $/);
 });
-test('menu OK (pelanggan baru) → alamat & penerima "-"; ketik nomornya untuk mengisi', () => {
-  const { g } = sampaiMenu(keb);
-  const r = g.balasAI_('62852', 'ok', keb).teks;
-  assert.match(r, /6 📍 -\n7 👤 Penerima: -/);
+
+test('formulir 1 diisi (disalin, label Tggl) → langsung ringkasan, tanpa susunan menu terpisah', () => {
+  const { g, baris } = sampaiForm1(kebL);
+  const r = g.balasAI_('62852', 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27.000\nQty : 25\nTggl : 26 des\nJam : 11', kebL).teks;
+  assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\n\n📦 Nasi Kotak Ayam\n0 Qty 25 kotak\n\n1 Nasi: Nasi putih\n2 Lauk utama: Ayam bakar padang\n3 Sambal: Sambal terasi\n\n4 📅 Sabtu, 26 Desember 2026\n5 ⏰ Jam 11\.00\n6 📍 Pjb2\n7 👤 Penerima: Nefrizal · 62852/);
+  assert.match(r, /\nketik\n6 untuk merubah alamat\n7 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\nketik OK jika pesanan sudah sesuai\n/);
+  assert.doesNotMatch(r, /susunan menu/);
+  assert.equal(baris.length, 1);
+  assert.equal(baris[0][0].lauk_utama, 'Ayam bakar padang');   // lauk rekomendasi ikut tercatat
+});
+
+test('pelanggan baru → alamat & penerima "-"; ketik nomornya untuk mengisi', () => {
+  const { g } = sampaiForm1(keb);
+  assert.match(g.balasAI_('62852', '25\n26 des\n11', keb).teks, /6 📍 -\n7 👤 Penerima: -/);
   assert.match(g.balasAI_('62852', '6', keb).teks, /alamat/i);
   assert.match(g.balasAI_('62852', 'Tiban Indah', keb).teks, /6 📍 Tiban Indah\n7 👤 Penerima: -/);
+});
+
+test('di ringkasan, ketik 2 (lauk utama) → pilihan lauk; pilih → ringkasan diperbarui', () => {
+  const { g, baris } = sampaiForm1(kebL);
+  g.balasAI_('62852', '25\n26 des\n11', kebL);
+  assert.match(g.balasAI_('62852', '2', kebL).teks, /Pilihan Lauk utama:\n\n1\. Ayam bakar padang ✅\n2\. Ayam goreng kalasan/);
+  assert.match(g.balasAI_('62852', '2', kebL).teks, /2 Lauk utama: Ayam goreng kalasan/);
+  assert.equal(baris[baris.length - 1][0].lauk_utama, 'Ayam goreng kalasan');
+});
+
+test('formulir 1 kurang → hanya sisa kolom formulir 1 yang diminta', () => {
+  const { g } = sampaiForm1(kebL);
+  const r = g.balasAI_('62852', 'Qty : 25', kebL).teks;
+  assert.match(r, /Tggl : \nJam : /);
+  assert.doesNotMatch(r, /Alamat|Penerima/);
+});
+
+test('paket tanpa rincian (nampah) → formulir 1 → langsung ringkasan', () => {
+  const { g } = siapkan();
+  g.balasAI_('62852', 'Halo', kebL); tanpaAI(g); g.balasAI_('62852', '2', kebL);
+  assert.match(g.balasAI_('62852', '1', kebL).teks, /Qty : /);
+  assert.match(g.balasAI_('62852', '5\n26 des\n11', kebL).teks, /0 Qty 5 nampah/);
 });
