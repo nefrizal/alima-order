@@ -189,3 +189,8 @@ test('penerima tanpa no HP / tanpa nama → ditanya ulang', () => {
   assert.equal(baris.length, 0);
   assert.match(balas(g, 'Budi 08123456789'), /👤 Penerima: Budi · 08123456789/);
 });
+
+test('kalimat pertanyaan penerima: Ketik tanda "=" bila penerima adalah pemesan sendiri.', () => {
+  const s = siapkan(); balas(s.g, 'ok'); balas(s.g, '100'); balas(s.g, '26 des'); balas(s.g, '11');
+  assert.match(balas(s.g, '1'), /Ketik tanda "=" bila penerima adalah pemesan sendiri\.$/);
+});
