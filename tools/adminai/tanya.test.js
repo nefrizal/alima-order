@@ -149,3 +149,11 @@ test('ringkasan: paket tanpa kolom charge (aqiqah) → tanpa baris charge', () =
   assert.match(r, /💰 Total Rp\. 54\.000,-/);
   assert.doesNotMatch(r, /charge/i);
 });
+
+test('nilai charge di sheet dalam ribuan (60 = Rp. 60.000,-; 200 = Rp. 200.000,-)', () => {
+  assert.match(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60 }, 30), /🚚 Delivery charge: Rp\. 60\.000,-/);
+  assert.match(ringkasDengan({ min_free_service: 50, service_charge: 200 }, 30), /🧾 Service charge: Rp\. 200\.000,-/);
+});
+test('Min. Qty ada tapi nilai charge kosong → tanpa baris charge', () => {
+  assert.doesNotMatch(ringkasDengan({ min_free_delivery: 75, delivery_charge: '' }, 10), /charge/i);
+});
