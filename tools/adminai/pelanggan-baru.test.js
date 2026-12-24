@@ -23,7 +23,7 @@ test('pesan pertama dari nomor tak terdaftar → formulir data pelanggan', () =>
   const { g } = siapkan();
   const t = g.balasAI_('6281200', 'Halo', baru()).teks;
   assert.equal(t, 'Terima kasih telah menghubungi KSM Catering 🙏\nNo WA kakak belum ada dalam database kami.\n' +
-    'Mohon bantu kami mengenal kakak dengan mengisi data berikut:\n\nNama : \nSapaan (bapak/ibu/abang/kakak) : \nPerusahaan/institusi : ');
+    'Mohon bantu kami mengenal kakak dengan men-copy dan mengisi data berikut:\n\nNama : \nSapaan (bapak/ibu/abang/kakak) : \nPerusahaan/institusi : ');
 });
 
 test('formulir terisi → disimpan ke tab Pelanggan, lalu sapaan + daftar jenis paket', () => {
