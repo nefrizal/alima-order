@@ -64,3 +64,13 @@ test('nomor sudah terdaftar (diPelanggan tidak false) → tidak ada formulir', (
   g.balasAIGemini_ = () => ({ teks: 'Halo Pak', info: '' });
   assert.doesNotMatch(g.balasAI_('6281200', 'Halo', { sebutan: 'Bapak', nama: 'X' }).teks, /database/);
 });
+
+test('nomor uji 085272739729 (sudah dikenal) → tetap dapat formulir, data tidak disimpan', () => {
+  const { g, disimpan } = siapkan();
+  const k = { sebutan: 'Bapak', nama: 'Nefrizal', diPelanggan: true };
+  assert.match(g.balasAI_('6285272739729', 'Halo', k).teks, /belum ada dalam database/);
+  const r = g.balasAI_('6285272739729', 'Nama : Coba\nSapaan : abang\nPerusahaan/institusi : -', k);
+  assert.equal(disimpan.length, 0);
+  assert.match(r.info, /UJI/);
+  assert.match(r.teks, /^Halo Abang Coba/);
+});
