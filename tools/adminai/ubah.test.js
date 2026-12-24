@@ -61,7 +61,7 @@ test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebu
     '12 ⏰ Jam 11.00',
     '13 📍 Pjb2',
   ].join('\n')), t);
-  assert.match(t, /\n\nketik\n13 untuk merubah alamat\n14 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\n\nketik OK jika pesanan sudah sesuai\n/);
+  assert.match(t, /\n\n\*ketik\*\n13 untuk merubah alamat\n14 untuk merubah nama dan wa penerima\nangka lain, untuk merubah item yang diinginkan\n\nketik \*OK\* jika pesanan sudah sesuai\n/);
 });
 
 function setelahCatat(o) {
