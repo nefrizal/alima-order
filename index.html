@@ -1790,7 +1790,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-25-piutang-urut-2';
+const FE_BUILD_ = '2026-12-25-laba-sembunyi-jul-sep';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -7019,6 +7019,7 @@ async function loadGrafikHarian(ambil){
 // Garis grid dipakai bersama; sumbu kiri = skala bulanan (kelipatan 25 jt), sumbu kanan = skala harian,
 // diatur supaya batang tertinggi bulanan & harian sama-sama mengisi tinggi grafik.
 let GF_HARI_ = null, SALES_SCROLL_SUDAH_ = false;
+const LABA_GARIS_SEMBUNYI_ = ['2026-07', '2026-08', '2026-09']; // bulan yg garis laba kotornya disembunyikan dulu (pemilik, 25/12)
 function renderSalesGabung_(){
   const el = document.getElementById('gf-harian-chart'); if(!el) return;
   const M = (GF_JUAL_ && gfBoleh_('gf_bulanan')) ? GF_JUAL_ : null;
@@ -7089,6 +7090,7 @@ function renderSalesGabung_(){
   if(adaM && gfBoleh_('gf_laba') && Array.isArray(GF_LABA_ROWS_) && GF_LABA_ROWS_.length){
     const titik = [];
     bulanList.forEach((b, bi) => {
+      if(LABA_GARIS_SEMBUNYI_.indexOf(b) >= 0) return; // (pemilik, 25/12) Jul–Sep 2026 disembunyikan dulu
       const i = GF_LABA_ROWS_.findIndex(r => r.b === b); if(i < 0) return;
       const r = GF_LABA_ROWS_[i], x = bi*mW + mW/2, y = barMaxH - (Math.max(0, Math.min(r.laba, topM))/topM)*barMaxH + 20;
       titik.push({x, y, r, i});
