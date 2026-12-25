@@ -47,6 +47,7 @@ test('mode uji: nomor uji dikirimi pesan + link; pelanggan lain hanya dicatat', 
   assert.equal(kirim[0][1], '6285272739729');
   assert.match(kirim[0][2], /^Halo Bapak Nefrizal, terima kasih sudah memesan di KSM Catering/);
   assert.match(kirim[0][2], /https:\/\/maps\.app\.goo\.gl\/5BASQbP8Hbvid15DA/);
+  assert.match(kirim[0][2], /Jika ada yang kurang berkenan, balas pesan ini, kami ingin memperbaikinya\./);
   const st = log.data.slice(1).map(x => [x[2], x[4]]);
   assert.deepEqual(st, [['6285272739729', 'Terkirim'], ['6281234', 'UJI — tidak dikirim']], 'C-AB12 dipetakan ke no. HP Pelanggan; order 23/12 tidak ikut');
   assert.equal(r.terkirim, 1);
