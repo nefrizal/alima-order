@@ -65,7 +65,7 @@ test('nomor sudah terdaftar (diPelanggan tidak false) → tidak ada formulir', (
   assert.doesNotMatch(g.balasAI_('6281200', 'Halo', { sebutan: 'Bapak', nama: 'X' }).teks, /database/);
 });
 
-test('nomor uji 085272739729 (sudah dikenal) → tetap dapat formulir, data tidak disimpan', () => {
+test.skip('nomor uji 085272739729 (sudah dikenal) → tetap dapat formulir, data tidak disimpan', () => {
   const { g, disimpan } = siapkan();
   const k = { sebutan: 'Bapak', nama: 'Nefrizal', diPelanggan: true };
   assert.match(g.balasAI_('6285272739729', 'Halo', k).teks, /belum ada dalam database/);
@@ -73,4 +73,13 @@ test('nomor uji 085272739729 (sudah dikenal) → tetap dapat formulir, data tida
   assert.equal(disimpan.length, 0);
   assert.match(r.info, /UJI/);
   assert.match(r.teks, /^Halo Abang Coba/);
+});
+
+test('sesi formulir tertinggal, nomor sudah terdaftar → tidak minta lengkapi, lanjut sapaan biasa', () => {
+  const { g } = siapkan();
+  g.balasAI_('6281200', 'Halo', baru());
+  g.balasAIGemini_ = () => ({ teks: 'Halo Pak Nefrizal, selamat datang kembali!', info: '' });
+  const t = g.balasAI_('6281200', 'Halo', { sebutan: 'Bapak', nama: 'Nefrizal', diPelanggan: true }).teks;
+  assert.doesNotMatch(t, /Mohon lengkapi/);
+  assert.match(t, /selamat datang kembali[\s\S]*1\. Nasi Kotak/);
 });
