@@ -21,7 +21,7 @@ function siapkan() {
 }
 const input = { produk: 'nasi kotak', paket: 'nasi kotak ayam', jumlah_kotak: 30, perkiraan_total: 810000, tgl_jam_antar: '2026-12-26 11:00',
   alamat: 'Nusa Indah', penerima_nama: 'budi', penerima_hp: '62811' };
-const keb = { sebutan: 'Bapak', nama: 'Nefrizal', customerId: '6281200' };
+const keb = { sebutan: 'Bapak', nama: 'Nefrizal', customerId: 'C-MQTA414E' };
 
 test('bukti transfer → kode 1, pesan ke grup KSM admin berisi total, DP 50% dan "OK 1"', () => {
   const { g, kirim, p } = siapkan();
@@ -49,6 +49,7 @@ test('OK 1 → order No 10501 di tab Orders, Order WA ditandai, pelanggan dikaba
   assert.equal(orders[0].tgl_kirim, '2026-12-26'); assert.equal(orders[0].jam_sampai, '11:00');
   assert.equal(orders[0].nasi, 'Nasi putih'); assert.equal(orders[0].lauk_utama, 'Ayam bakar'); assert.equal(orders[0].lain1, 'Kue 1: Bolu');
   assert.equal(orders[0].penerima, 'Budi');
+  assert.equal(orders[0].customer_id, '6281200');
   assert.deepEqual(Array.from(tandai[0][2][0]), ['Sudah diinput', '10501']);
   const pel = kirim[kirim.length - 1];
   assert.deepEqual([pel[0], pel[1]], ['TOK6282288175957', '6281200']);
