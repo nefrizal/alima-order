@@ -1792,7 +1792,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-25-daftar-belanja-tgl';
+const FE_BUILD_ = '2026-12-25-keterangan-lipat-semua';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4605,6 +4605,30 @@ function bukaPieBahan_(bulan, kategori, ki){
   document.getElementById('gf-pie-modal').classList.remove('hide');
 }
 
+// (pemilik, 25/12) Keterangan panjang di bawah grafik (Monitor & Analisis) dilipat → muncul saat "ℹ️ Keterangan" diklik.
+// Sasaran: <div> kecil abu-abu (font-size:10px; color:var(--inks)) berteks > 120 huruf. Peringatan ⚠️ tetap terlihat.
+function lipatKeteranganGrafik_(akar){
+  (akar || document).querySelectorAll('#panel-grafik div[style*="font-size:10px"], #panel-analisis div[style*="font-size:10px"]').forEach(el => {
+    if(el.dataset.lipat || el.closest('details') || !/var\(--inks\)/.test(el.getAttribute('style') || '')) return;
+    const t = (el.textContent || '').trim();
+    if(t.length <= 120 || /^⚠️/.test(t) || el.querySelector('input,select,textarea,button')) return;
+    el.dataset.lipat = '1';
+    const d = document.createElement('details');
+    d.style.cssText = 'font-size:10px;color:var(--inks);margin-top:4px;';
+    d.innerHTML = '<summary style="cursor:pointer;font-size:11px;color:var(--blu);">ℹ️ Keterangan</summary>';
+    el.parentNode.insertBefore(d, el); d.appendChild(el); el.style.marginTop = '4px';
+  });
+}
+(function(){
+  const pasang = () => {
+    lipatKeteranganGrafik_();
+    let antre = false;
+    const ob = new MutationObserver(() => { if(antre) return; antre = true; requestAnimationFrame(() => { antre = false; lipatKeteranganGrafik_(); }); });
+    ['panel-grafik','panel-analisis'].forEach(id => { const p = document.getElementById(id); if(p) ob.observe(p, {childList:true, subtree:true}); });
+  };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+})();
+
 // (pemilik, 25/12) Daftar belanja bahan baku per tanggal (default hari ini) — pengganti grafik Pengeluaran Bulanan & Harian
 function tglLokalStr_(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function geserBelanjaTgl_(n){
@@ -5156,7 +5180,7 @@ function renderHargaPorsi_(){
   const headJual = iAv < 0 ? '' : `<div style="font-size:11px;color:var(--inks);margin:-2px 0 6px;">Harga jual rata-rata ${formatBulanLabel_(D.bulan[iAv])}: <b style="color:var(--ink);">${rp(avg[iAv].v)}</b>/porsi${iA >= 0 && tt[iA].rp ? ` · operasional margin <b style="color:#0097A7;">${rp(avg[iAv].v - tt[iA].rp)}</b>/porsi · bahan ${Math.round(tt[iA].rp / avg[iAv].v * 100)}% dari harga jual` : ''}</div>`;
   const legenda = `<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;color:var(--inkm);margin-bottom:6px;">${adaAvg ? '<span style="white-space:nowrap;"><span style="display:inline-block;width:14px;height:2px;background:#1A1208;margin-right:3px;vertical-align:3px;"></span>Harga jual rata-rata</span>' : ''}${adaMg ? '<span style="white-space:nowrap;"><span style="display:inline-block;width:14px;border-top:2px dashed #5C4A35;margin-right:3px;vertical-align:3px;"></span>Rasio bahan (%, kanan)</span>' : ''}${SEG.slice().reverse().map(g => `<span style="white-space:nowrap;"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${g.w};margin-right:3px;vertical-align:-1px;"></span>${g.nama}</span>`).join('')}</div>`;
   el.innerHTML = head + headJual + legenda + `<div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:10px;box-shadow:var(--sh);"><svg width="100%" style="display:block;max-width:${W}px;margin:0 auto;" viewBox="0 0 ${W} ${H}">${svg}</svg></div>
-    <div style="font-size:10px;color:var(--inks);margin-top:4px;">Rp/porsi tiap komponen = belanja kategori bulan itu (sudah dibeli) ÷ jumlah porsi order yang memuat komponen itu (Bumbu ÷ porsi nasi; Nasi = kategori Karbo; Packaging ÷ porsi order yang kolom kemasan-nya terisi). Tinggi batang = total bahan per porsi. Garis hitam = harga jual rata-rata per porsi = omset (prasmanan + nasi kotak + tumpeng) ÷ qty-nya (sumbu kiri). Garis putus-putus = rasio bahan = total bahan per porsi ÷ harga jual rata-rata (sumbu kanan, %; makin kecil makin baik). * = bulan berjalan (belanja s.d. hari ini ÷ porsi order s.d. besok). Sentuh/tahan segmen = rincian; klik batang = tabel semua komponen. Batang hijau putus-putus 🎯 Target = target total bahan per porsi = Σ target Rp/porsi tiap komponen (dari kartu Per komponen); komponen yang belum punya target memakai angka aktual bulan berjalan. Angka di dalam batang Target (bagian atas) = selisih dalam juta Rupiah = (total bahan per porsi aktual − target) × total porsi prasmanan + nasi kotak + tumpeng bulan itu (merah = boros, hijau = hemat). Kotak hijau di atas batang Target = rasio bahan teori = target total bahan per porsi ÷ harga jual rata-rata (sumbu kanan).</div>`;
+    <details style="font-size:10px;color:var(--inks);margin-top:4px;"><summary style="cursor:pointer;font-size:11px;color:var(--blu);">ℹ️ Keterangan grafik</summary><div style="margin-top:4px;">Rp/porsi tiap komponen = belanja kategori bulan itu (sudah dibeli) ÷ jumlah porsi order yang memuat komponen itu (Bumbu ÷ porsi nasi; Nasi = kategori Karbo; Packaging ÷ porsi order yang kolom kemasan-nya terisi). Tinggi batang = total bahan per porsi. Garis hitam = harga jual rata-rata per porsi = omset (prasmanan + nasi kotak + tumpeng) ÷ qty-nya (sumbu kiri). Garis putus-putus = rasio bahan = total bahan per porsi ÷ harga jual rata-rata (sumbu kanan, %; makin kecil makin baik). * = bulan berjalan (belanja s.d. hari ini ÷ porsi order s.d. besok). Sentuh/tahan segmen = rincian; klik batang = tabel semua komponen. Batang hijau putus-putus 🎯 Target = target total bahan per porsi = Σ target Rp/porsi tiap komponen (dari kartu Per komponen); komponen yang belum punya target memakai angka aktual bulan berjalan. Angka di dalam batang Target (bagian atas) = selisih dalam juta Rupiah = (total bahan per porsi aktual − target) × total porsi prasmanan + nasi kotak + tumpeng bulan itu (merah = boros, hijau = hemat). Kotak hijau di atas batang Target = rasio bahan teori = target total bahan per porsi ÷ harga jual rata-rata (sumbu kanan).</div></details>`;
   renderHargaPorsiKomp_(D);
 }
 // ── Kartu per komponen (di bawah grafik bertumpuk): Lauk Utama dipisah ayam/ikan/daging/dendeng/telur,
