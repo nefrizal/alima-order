@@ -455,11 +455,16 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
     </div>
 
   <div class="gf-sec" data-gf="gf_peng gf_peng_harian">
-  <div class="stitle" style="margin-top:20px;">💸 Pengeluaran Bahan Baku: Bulanan (kiri) &amp; Harian 15 Hari Terakhir (kanan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
-  <div id="gf-peng-updated" style="font-size:11px;color:var(--inks);text-align:center;margin-bottom:2px;"></div>
-  <div id="gf-harian-snap-note" style="font-size:10px;color:var(--inks);text-align:center;margin-bottom:6px;"></div>
-  <div id="gf-peng-chart"><div class="empty"><div class="eico">💸</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
-  <div id="gf-peng-harian-chart" style="display:none;"></div>
+  <div class="stitle" style="margin-top:20px;">🧾 Daftar Belanja Bahan Baku per Tanggal <button class="gf-rf" title="Muat ulang daftar" onclick="muatBelanjaTgl_()">↻</button></div>
+  <div style="display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:8px;">
+    <button class="bico" onclick="geserBelanjaTgl_(-1)" title="Hari sebelumnya">‹</button>
+    <input type="date" id="bl-tgl" onchange="muatBelanjaTgl_()" style="padding:4px 6px;">
+    <button class="bico" onclick="geserBelanjaTgl_(1)" title="Hari berikutnya">›</button>
+    <button class="bico" onclick="geserBelanjaTgl_(0)">Hari ini</button>
+  </div>
+  <div id="bl-list"><div class="empty"><div class="eico">🧾</div><p>Memuat…</p></div></div>
+  <!-- (pemilik, 25/12) grafik Pengeluaran Bulanan & Harian diganti daftar belanja; elemen lama disembunyikan agar pemuat data bersama tetap jalan -->
+  <div style="display:none;"><div id="gf-peng-updated"></div><div id="gf-harian-snap-note"></div><div id="gf-peng-chart"></div><div id="gf-peng-harian-chart"></div></div>
   </div>
 
 </div>
@@ -1787,7 +1792,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-19-gram-porsi-standar';
+const FE_BUILD_ = '2026-12-25-daftar-belanja-tgl';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4600,6 +4605,41 @@ function bukaPieBahan_(bulan, kategori, ki){
   document.getElementById('gf-pie-modal').classList.remove('hide');
 }
 
+// (pemilik, 25/12) Daftar belanja bahan baku per tanggal (default hari ini) — pengganti grafik Pengeluaran Bulanan & Harian
+function tglLokalStr_(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function geserBelanjaTgl_(n){
+  const el = document.getElementById('bl-tgl'); if(!el) return;
+  let d = new Date();
+  if(n && el.value){ const p = el.value.split('-').map(Number); d = new Date(p[0], p[1]-1, p[2] + n); }
+  el.value = tglLokalStr_(d); muatBelanjaTgl_();
+}
+let BL_REQ_ = 0;
+async function muatBelanjaTgl_(){
+  const inp = document.getElementById('bl-tgl'), box = document.getElementById('bl-list'); if(!inp || !box) return;
+  if(!inp.value) inp.value = tglLokalStr_(new Date());
+  const tgl = inp.value, req = ++BL_REQ_;
+  box.innerHTML = '<div class="swrap"><div class="sp"></div>Memuat belanja ' + fd(tgl) + '…</div>';
+  try{
+    const j = await gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'getBelanjaHarian', tanggal:tgl, t:Date.now()}).toString());
+    if(req !== BL_REQ_) return; // tanggal sudah diganti lagi
+    if(!j.success) throw new Error(j.message);
+    GF_RINCI_ROWS_ = j.data;
+    box.innerHTML = tabelBelanjaHtml_(j);
+  }catch(e){ if(req === BL_REQ_) box.innerHTML = `<div class="empty"><div class="eico">⚠️</div><p>Gagal memuat: ${e.message}</p></div>`; }
+}
+function tabelBelanjaHtml_(j){
+  const rp = v => Math.round(v).toLocaleString('id-ID');
+  const th = 'style="text-align:left;padding:4px;border-bottom:1px solid var(--bdr);white-space:nowrap;"';
+  const thr = 'style="text-align:right;padding:4px;border-bottom:1px solid var(--bdr);white-space:nowrap;"';
+  const td = 'style="padding:4px;border-bottom:1px solid var(--bdr);"';
+  const tdr = 'style="padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;"';
+  return j.data.length ? `<div style="font-size:10px;color:var(--inks);margin-bottom:4px;">${j.data.length} item · klik nama bahan untuk merevisi data pembeliannya.</div><div style="overflow-x:auto;"><table style="width:100%;font-size:11px;border-collapse:collapse;">
+      <tr><th ${th}>Bahan</th><th ${th}>Kategori</th><th ${thr}>Qty</th><th ${th}>Satuan</th><th ${thr}>Harga Satuan</th><th ${thr}>Total</th></tr>
+      ${j.data.map((r,ri)=>`<tr><td ${td}><a href="#" onclick="revisiDariRincian_(${ri});return false;" title="Klik utk revisi data ini" style="color:var(--blu);text-decoration:underline;">${r.nama}</a></td><td ${td}>${r.kategori}</td><td ${tdr}>${Number(r.qty).toLocaleString('id-ID')}</td><td ${td}>${r.satuan}</td><td ${tdr}>${rp(r.harga_satuan)}</td><td ${tdr}>${rp(r.total)}</td></tr>`).join('')}
+      <tr style="font-weight:700;"><td ${td} colspan="5">Total (Rp)</td><td ${tdr}>${rp(j.total)}</td></tr>
+    </table></div>` : '<div class="empty"><div class="eico">📭</div><p>Tidak ada belanja tercatat di tanggal ini.</p></div>';
+}
+
 // Klik batang grafik Pengeluaran HARIAN → popup daftar detail belanja BPP tanggal itu
 // (dasar hitung sama dgn batang: sudah dicetak / Baca Nota, bukan Batal, bukan kategori non-BPP).
 async function bukaBelanjaHari_(tgl){
@@ -6497,6 +6537,7 @@ function bukaCfAging_(i){ const g = CF_GRUP_[i]; CF_REOPEN_ = () => bukaCfAging_
 function bukaCfPelanggan_(nama){ CF_REOPEN_ = () => bukaCfPelanggan_(nama); tampilCfModal_('🧾 Piutang — ' + nama, CF_PT_.filter(o=>(o.cust||'—')===nama).sort((a,b)=>a.tgl<b.tgl?-1:1)); }
 
 async function loadGrafikPengeluaran(paksa, ambil){
+  try{ const bt = document.getElementById('bl-tgl'); if(bt && (paksa || ambil || !bt.value)) muatBelanjaTgl_(); }catch(_){} // daftar belanja per tanggal (25/12)
   const chartEl = document.getElementById('gf-peng-chart');
   const updEl = document.getElementById('gf-peng-updated');
   const tampil = (j, lama) => {
