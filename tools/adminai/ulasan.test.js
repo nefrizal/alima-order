@@ -94,3 +94,12 @@ test('cobaSaja (diagnosa): tidak mengirim dan tidak menulis log', () => {
   assert.equal(log.data.length, 0);
   assert.equal(r.daftar[0].status, 'Akan dikirim');
 });
+
+test('kirim uji: hanya nomor uji yang boleh, isi pesan pakai nama dari Pelanggan', () => {
+  const { g, kirim } = siapkan({ pelanggan: [['6285272739729', '', 'Bp', 'nefrizal', '', '6285272739729']] });
+  assert.equal(g.ulasanKirimUji_('085272739729').status, 'Terkirim');
+  assert.match(kirim[0][2], /^Halo Bapak Nefrizal,/);
+  assert.equal(kirim[0][1], '6285272739729');
+  assert.match(g.ulasanKirimUji_('081299998888').status, /bukan nomor uji/);
+  assert.equal(kirim.length, 1);
+});
