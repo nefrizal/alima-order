@@ -112,3 +112,12 @@ test('lunas tapi data DP sudah tak ada (mis. sudah kirim bukti manual) → grup 
   assert.equal(orders.length, 0);
   assert.ok(kirim.some(k => k[1] === '1203@g.us' && /cek manual/i.test(k[2])));
 });
+
+test('gross_amount terkirim sebagai angka (394500) → tanda tangan tetap cocok dengan "394500.00"', () => {
+  const { g, p, orders } = siapkan();
+  g.dpSimpanMenunggu_('6281200', input, keb);
+  p['mt_DP-6281200-1'] = JSON.stringify({ hp: '6281200' });
+  const n = notif('DP-6281200-1', 'settlement'); n.gross_amount = 435000;
+  assert.equal(g.mtNotifikasi_(n).ok, true);
+  assert.equal(orders.length, 1);
+});
