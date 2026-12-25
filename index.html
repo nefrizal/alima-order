@@ -432,10 +432,8 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
     <div id="cf-chart"><div class="empty"><div class="eico">💰</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
   </div>
 
-  <div class="gf-sec" data-gf="gf_laba">
-  <div class="stitle" style="margin-top:20px;">💰 Laba Kotor: Omset − Fixcost − Variable Cost (per Bulan) <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['jual','beli'],this)">↻</button></div>
-  <div id="gf-laba-chart"><div class="empty"><div class="eico">💰</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
-  </div>
+  <!-- (pemilik, 25/12) grafik Laba Kotor dipindah jadi garis di grafik Sales: Bulanan; elemen lama disembunyikan -->
+  <div style="display:none;"><div id="gf-laba-chart"></div></div>
 
   <div class="gf-sec" data-gf="gf_keblauk">
   <div class="stitle" style="margin-top:20px;">🍗 Kebutuhan Lauk Utama 15 Hari ke Depan <button class="gf-rf" title="Refresh tabel ini" onclick="muatKebLauk_(true, this)">↻</button></div>
@@ -1792,7 +1790,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-25-keterangan-lipat-semua';
+const FE_BUILD_ = '2026-12-25-laba-garis-sales';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4206,6 +4204,7 @@ function loadGrafikSemua_(ambil){
   if(gfBoleh_('gf_harian')) loadGrafikHarian(GF_AMBIL_);
   // dua grafik teratas langsung; sisanya menunggu mendekati layar (rootMargin 400px)
   gfMuatGrup_('jual');
+  if(gfBoleh_('gf_laba') && gfBoleh_('gf_bulanan')) gfMuatGrup_('beli'); // garis laba kotor di grafik Sales: Bulanan (25/12)
   const peta = { gf_harian:'jual', gf_bulanan:'jual', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_porsi:'beli', gf_porsi_pct:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_hutang:'cash', gf_saldo:'cash', gf_aruskas:'cash', gf_pelanggan:'cash', gf_ulang:'cash', gf_keblauk:'lauk', gf_laukpilih:'lauk', gf_tambahpilih:'lauk', gf_sayurpilih:'lauk' };
   const grupSec = el => String(el.dataset.gf).split(' ').map(k => peta[k]).find(Boolean); // section boleh punya >1 kunci
   const secs = Array.from(document.querySelectorAll('#panel-grafik .gf-sec, #panel-analisis .gf-sec')).filter(el => grupSec(el) && String(el.dataset.gf).split(' ').some(gfBoleh_));
@@ -5523,6 +5522,9 @@ function bukaHargaPorsi_(idx){
         ${s.titik.map(t => `<tr><td style="${td}">${formatBulanLabel_(t.b)}${t.berjalan ? ' <span style="font-size:10px;color:var(--inks);">(berjalan)</span>' : ''}</td><td style="${th}">${rp(t.belanja)}</td><td style="${th}">${rp(t.porsi)}</td><td style="${th}font-weight:700;">${rp(t.rp)}</td></tr>`).join('')}</table>`;
 }
 function renderGrafikLaba_(){
+  // (pemilik, 25/12) laba kotor kini garis di grafik Sales: Bulanan → hitung baris lalu gambar ulang grafik Sales
+  if(GF_JUAL_ && GF_BELI_){ GF_LABA_ROWS_ = hitungLabaRows_() || []; try{ renderSalesGabung_(); }catch(_){} }
+  return;
   const el = document.getElementById('gf-laba-chart'); if(!el || !GF_JUAL_ || !GF_BELI_) return;
   const fix = GF_BELI_.fixcost || {ada:false, items:[], total:0};
   if(!fix.ada){ el.innerHTML = '<div class="empty"><div class="eico">💰</div><p>Tab "fixcost" belum terbaca. Pastikan nama tab <b>fixcost</b> (kolom Item & Nilai), lalu klik ↻.</p></div>'; return; }
@@ -7082,6 +7084,30 @@ function renderSalesGabung_(){
     barsM += `<text x="${x + mBar/2}" y="${barMaxH+38}" font-size="10" fill="#5C4A35" text-anchor="middle">${formatBulanLabel_(b)}</text>`;
     barsM += `</g>`;
   });
+  // (pemilik, 25/12) Garis LABA KOTOR per bulan (sumbu kiri yang sama). Hanya utk yang punya akses Laba Kotor.
+  let adaLaba = false;
+  if(adaM && gfBoleh_('gf_laba') && Array.isArray(GF_LABA_ROWS_) && GF_LABA_ROWS_.length){
+    const titik = [];
+    bulanList.forEach((b, bi) => {
+      const i = GF_LABA_ROWS_.findIndex(r => r.b === b); if(i < 0) return;
+      const r = GF_LABA_ROWS_[i], x = bi*mW + mW/2, y = barMaxH - (Math.max(0, Math.min(r.laba, topM))/topM)*barMaxH + 20;
+      titik.push({x, y, r, i});
+    });
+    if(titik.length){
+      adaLaba = true;
+      const HIJ = '#0E7C3A', MER = '#C0392B';
+      barsM += `<polyline points="${titik.map(t => t.x + ',' + t.y).join(' ')}" fill="none" stroke="${HIJ}" stroke-width="2" style="pointer-events:none;"/>`;
+      titik.forEach(t => {
+        const neg = t.r.laba < 0, w = neg ? MER : HIJ, txt = (neg ? '-' : '') + formatRupiahSingkat_(Math.abs(t.r.laba));
+        barsM += `<g style="cursor:pointer;" onclick="event.stopPropagation();bukaLabaBulan_(${t.i})"><title>Laba kotor ${formatBulanLabel_(t.r.b)}${t.r.berjalan ? ' (s.d. hari ini)' : ''}: ${txt} — klik untuk rincian</title><circle cx="${t.x}" cy="${t.y}" r="9" fill="transparent"/><circle cx="${t.x}" cy="${t.y}" r="4" fill="#fff" stroke="${w}" stroke-width="2"/></g>`;
+        const ly = (t.y + 14 > barMaxH + 16) ? t.y - 8 : t.y + 14; // dekat garis dasar → label di atas titik (tidak menimpa nama bulan)
+        const lbl = `<text x="${t.x}" y="${ly}" font-size="9" font-weight="700" fill="${w}" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3"`;
+        barsM += (t.r.berjalan && t.r.laba > 0)
+          ? `${lbl} text-decoration="underline" style="cursor:pointer;" onclick="event.stopPropagation();bukaHutangLaba_(${t.i})"><title>Klik: hutang bahan baku yang tercukupi laba bulan ini</title>${txt}</text>`
+          : `${lbl} style="pointer-events:none;">${txt}</text>`;
+      });
+    }
+  }
   const todayStr = Utilities_formatTodayId_();
   hariList.forEach((h, hi) => {
     const x = hi*hW + (hW - hBar)/2; let st = 0;
@@ -7123,7 +7149,8 @@ function renderSalesGabung_(){
     </div>
     ${infoHtml || '<div id="gf-sales-info" style="display:none;margin-top:8px;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:10px 12px;font-size:12px;color:var(--inkm);"></div>'}
     <div style="font-size:10px;color:var(--inks);margin-top:6px;">Kiri = penjualan per bulan (sumbu Y kiri, kelipatan 25 jt). Kanan = penjualan 15 hari ke depan (sumbu Y kanan, skalanya sendiri) — garis grid dipakai bersama sehingga tinggi batang bulanan dan harian sebanding. Geser masing-masing bagian untuk melihat bulan lain / hari berikutnya.</div>
-    <div style="display:flex;flex-wrap:wrap;margin-top:8px;padding:0 4px;">${legend}</div>`;
+    <div style="display:flex;flex-wrap:wrap;margin-top:8px;padding:0 4px;">${legend}${adaLaba ? `<div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--inkm);margin:3px 10px 3px 0;"><span style="width:14px;height:0;border-top:2px solid #0E7C3A;display:inline-block;flex-shrink:0;"></span>Laba kotor (klik titik = rincian)</div>` : ''}</div>
+    ${adaLaba ? `<div style="font-size:10px;color:var(--inks);margin-top:4px;">Garis hijau = laba kotor per bulan = Omset − Fixcost (tab fixcost, termasuk BBM) − Variable cost (bahan baku, gaji, dll.), memakai sumbu Rupiah kiri. Titik merah di dasar = laba negatif. Bulan berjalan dihitung s.d. hari ini; klik angka bulan berjalan = hutang bahan baku yang tercukupi laba.</div>` : ''}`;
   SALES_LEBAR_ = el.clientWidth;
   const pm = document.getElementById('gf-sales-pm'), ph = document.getElementById('gf-sales-ph');
   if(SALES_SCROLL_SUDAH_){ if(pm) pm.scrollLeft = slM; if(ph) ph.scrollLeft = slH; }
