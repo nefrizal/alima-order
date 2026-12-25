@@ -129,3 +129,12 @@ test('mode Sandbox → pesan DP memberi label MODE TES; production → tanpa lab
   assert.doesNotMatch(g.teksMintaDPAI_(input, 'https://pay/x'), /MODE TES/);
   assert.doesNotMatch(g.teksMintaDPAI_(input), /MODE TES/, 'tanpa link tidak ada label');
 });
+
+test('ada MIDTRANS_SIGNATURE_KEY → notifikasi diverifikasi dengan Signature Secret Key, bukan Server Key', () => {
+  const { g, p, orders } = siapkan({ MIDTRANS_SIGNATURE_KEY: 'sig-secret-abc' });
+  g.dpSimpanMenunggu_('6281200', input, keb);
+  p['mt_DP-6281200-1'] = JSON.stringify({ hp: '6281200' });
+  assert.equal(g.mtNotifikasi_(notif('DP-6281200-1', 'settlement')).ok, false, 'tanda tangan dgn server key ditolak');
+  assert.equal(g.mtNotifikasi_(notif('DP-6281200-1', 'settlement', 'sig-secret-abc')).ok, true);
+  assert.equal(orders.length, 1);
+});
