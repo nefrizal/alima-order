@@ -417,6 +417,11 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-chart" style="display:none;"></div>
   </div>
 
+  <div class="gf-sec" data-gf="gf_piutang">
+    <div class="stitle" style="margin-top:20px;">🧾 Piutang: Umur &amp; Pelanggan <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button></div>
+    <div id="cf-piutang"></div>
+    </div>
+
   <div class="gf-sec" data-gf="gf_hutang">
     <div class="stitle" style="margin-top:20px;">📊 Hutang, Piutang, Kas &amp; Perkiraan Laba Kotor <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash','beli'],this)">↻</button> <span style="font-weight:400;font-size:10px;color:var(--inks);">· klik batang = rincian hutang supplier &amp; piutang</span></div>
     <div id="cf-hutang"></div>
@@ -446,11 +451,6 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   </div>
   <!-- akses tab terpisah: % belanja per komponen (bulan berjalan; klik batang = pop up grafik per komponen) — diisi renderHargaPorsiKomp_ -->
   <div class="gf-sec" data-gf="gf_porsi_pct"><div id="gf-porsi-pct"></div></div>
-
-  <div class="gf-sec" data-gf="gf_piutang">
-    <div class="stitle" style="margin-top:20px;">🧾 Piutang: Umur &amp; Pelanggan <button class="gf-rf" title="Refresh grafik ini" onclick="refreshGf_(['cash'],this)">↻</button></div>
-    <div id="cf-piutang"></div>
-    </div>
 
   <div class="gf-sec" data-gf="gf_peng gf_peng_harian">
   <div class="stitle" style="margin-top:20px;">🧾 Daftar Belanja Bahan Baku per Tanggal <button class="gf-rf" title="Muat ulang daftar" onclick="muatBelanjaTgl_()">↻</button></div>
@@ -1790,7 +1790,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-25-laba-garis-sales';
+const FE_BUILD_ = '2026-12-25-piutang-urut-2';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
