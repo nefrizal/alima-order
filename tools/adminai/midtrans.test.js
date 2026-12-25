@@ -7,6 +7,7 @@ function siapkan(props) {
   const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js', 'DpBackend.js');
   const p = Object.assign({ MIDTRANS_SERVER_KEY: 'SB-Mid-server-xyz' }, props || {}), kirim = [], orders = [], fetches = [];
   g.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k in p ? p[k] : null), setProperty: (k, v) => { p[k] = v; }, deleteProperty: k => { delete p[k]; } }) };
+  g.dpData_ = () => g.PropertiesService.getScriptProperties();
   g.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
   g.Utilities = Object.assign({}, g.Utilities, {
     DigestAlgorithm: { SHA_512: 'sha512' },

@@ -6,6 +6,7 @@ function siapkan() {
   const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js', 'DpBackend.js');
   const p = {}, kirim = [], orders = [], tandai = [];
   g.PropertiesService = { getScriptProperties: () => ({ getProperty: k => (k in p ? p[k] : null), setProperty: (k, v) => { p[k] = v; }, deleteProperty: k => { delete p[k]; } }) };
+  g.dpData_ = () => g.PropertiesService.getScriptProperties();
   g.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
   g.normalizePhone = s => { let x = String(s || '').replace(/\D/g, ''); if (x.startsWith('0')) x = '62' + x.slice(1); return x; };
   g.cariGrupWa_ = () => ({ id: '1203@g.us', t: 'TOKG' });
