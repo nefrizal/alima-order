@@ -121,3 +121,11 @@ test('gross_amount terkirim sebagai angka (394500) → tanda tangan tetap cocok 
   assert.equal(g.mtNotifikasi_(n).ok, true);
   assert.equal(orders.length, 1);
 });
+
+test('mode Sandbox → pesan DP memberi label MODE TES; production → tanpa label', () => {
+  const { g, p } = siapkan();
+  assert.match(g.teksMintaDPAI_(input, 'https://pay/x'), /MODE TES - jangan dibayar dengan uang asli/);
+  p.MIDTRANS_PRODUKSI = 'true';
+  assert.doesNotMatch(g.teksMintaDPAI_(input, 'https://pay/x'), /MODE TES/);
+  assert.doesNotMatch(g.teksMintaDPAI_(input), /MODE TES/, 'tanpa link tidak ada label');
+});
