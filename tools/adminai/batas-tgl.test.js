@@ -61,6 +61,17 @@ test('nasi kotak jam 07.00 besok: minimal 12 jam → batas 19.00 hari ini', () =
   assert.equal(g.cekBatasWaktuPesan_('2026-12-27', '07:00', 'Nasi Kotak', WIB('2026-12-26T18:59:00')), null);
   assert.match(g.cekBatasWaktuPesan_('2026-12-27', '07:00', 'Nasi Kotak', WIB('2026-12-26T20:00:00')), /melewati batas/);
 });
+test('jam dari kolom J tab Paket (angka) dipakai: 12 → boleh 22.00; 24 → tidak', () => {
+  const g = siapkan();
+  assert.equal(g.cekBatasWaktuPesan_('2026-12-27', '11:00', 12, WIB('2026-12-26T22:00:00')), null);
+  assert.match(g.cekBatasWaktuPesan_('2026-12-27', '11:00', 24, WIB('2026-12-26T22:00:00')), /minimal 24 jam/);
+});
+test('batasJamPaketAI_: ambil batas_jam paket; kosong → nama produk', () => {
+  const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js');
+  g.infoPaketAI_ = (pr, pk) => (pk === 'nasi lemak ayam (box)' ? { batas_jam: 12 } : { batas_jam: '' });
+  assert.equal(g.batasJamPaketAI_({ produk: 'Sarapan', paket: 'nasi lemak ayam (box)' }), 12);
+  assert.equal(g.batasJamPaketAI_({ produk: 'nasi kotak', paket: 'lain' }), 'nasi kotak');
+});
 test('selain nasi kotak: minimal 24 jam', () => {
   const g = siapkan();
   assert.match(g.cekBatasWaktuPesan_('2026-12-27', '11:00', 'Snack Kotak', WIB('2026-12-26T12:00:00')), /melewati batas/);
