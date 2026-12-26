@@ -45,6 +45,47 @@ test('formulir: Tggl lewat 1 bulan → ditolak dengan pesan custom, tanggal tida
   assert.ok(!simpan || !simpan.tgl);
 });
 
+// ── Batas waktu pemesanan: jam 23.00 H-1, dan minimal 12 jam (nasi kotak) / 24 jam (lainnya) sebelum jam antar ──
+const WIB = s => new Date(s + '+07:00');
+test('pesan hari ini untuk hari ini → lewat batas', () => {
+  const g = siapkan();
+  assert.match(g.cekBatasWaktuPesan_('2026-12-26', '11:00', 'Nasi Kotak', WIB('2026-12-26T21:52:00')), /melewati batas/);
+});
+test('nasi kotak: besok jam 11 dipesan 22.59 → boleh; 23.01 → lewat', () => {
+  const g = siapkan();
+  assert.equal(g.cekBatasWaktuPesan_('2026-12-27', '11:00', 'Nasi Kotak', WIB('2026-12-26T22:59:00')), null);
+  assert.match(g.cekBatasWaktuPesan_('2026-12-27', '11:00', 'Nasi Kotak', WIB('2026-12-26T23:01:00')), /melewati batas/);
+});
+test('nasi kotak jam 07.00 besok: minimal 12 jam → batas 19.00 hari ini', () => {
+  const g = siapkan();
+  assert.equal(g.cekBatasWaktuPesan_('2026-12-27', '07:00', 'Nasi Kotak', WIB('2026-12-26T18:59:00')), null);
+  assert.match(g.cekBatasWaktuPesan_('2026-12-27', '07:00', 'Nasi Kotak', WIB('2026-12-26T20:00:00')), /melewati batas/);
+});
+test('selain nasi kotak: minimal 24 jam', () => {
+  const g = siapkan();
+  assert.match(g.cekBatasWaktuPesan_('2026-12-27', '11:00', 'Snack Kotak', WIB('2026-12-26T12:00:00')), /melewati batas/);
+  assert.equal(g.cekBatasWaktuPesan_('2026-12-27', '11:00', 'Snack Kotak', WIB('2026-12-26T10:59:00')), null);
+  assert.match(g.cekBatasWaktuPesan_('2026-12-27', '11:00', 'Snack Kotak', WIB('2026-12-26T11:01:00')), /24 jam/);
+});
+
+test('formulir: Tggl hari ini jam 11 dikirim malam → ditolak, tgl & jam dikosongkan', () => {
+  const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js');
+  g.Utilities = { formatDate: d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
+  g.parseTgl_ = () => new Date(2026, 11, 26);
+  g.parseJam_ = () => '11:00';
+  g.tglMelebihiBatas_ = () => false;
+  g.cekBatasWaktuPesan_ = (t, j, p) => (t === '2026-12-26' ? 'LEWAT BATAS ' + p : null);
+  let simpan = null;
+  g.simpanUbahAI_ = (p, s) => { simpan = s; };
+  g.minOrderAI_ = () => 0;
+  g.infoPaketAI_ = () => null;
+  g.kapitalKata_ = s => s;
+  const r = g.prosesFormAI_('628111', { fase: 1, input: { produk: 'Nasi Kotak', paket: 'x' } }, 'Qty : 50\nTggl : 26\nJam : 11', { nama: 'X' });
+  assert.match(r.teks, /LEWAT BATAS Nasi Kotak/);
+  assert.match(r.teks, /Tggl : /);
+  assert.match(r.teks, /Jam : /);
+});
+
 test('pesan custom menyebut batas tanggal dan nomor admin pesanan custom', () => {
   const t = siapkan().teksPesananCustom_(HARI_INI);
   assert.match(t, /25 Jan 2027/);
