@@ -97,6 +97,53 @@ test('formulir: Tggl hari ini jam 11 dikirim malam → ditolak, tgl & jam dikoso
   assert.match(r.teks, /Jam : /);
 });
 
+// ── Waktu antar paling cepat (untuk formulir) ──
+test('paling cepat: 24 jam, pesan 26/12 21.52 → 27/12 20.00 lewat jam operasional → 28/12 07.00', () => {
+  const w = siapkan().waktuPalingCepat_(24, WIB('2026-12-26T21:52:00'));
+  assert.deepEqual([w.tgl, w.jam], ['2026-12-28', '07:00']);
+});
+test('paling cepat: 12 jam, pesan 26/12 21.52 → 27/12 10.00 (dibulatkan ke 30 menit)', () => {
+  const w = siapkan().waktuPalingCepat_(12, WIB('2026-12-26T21:52:00'));
+  assert.deepEqual([w.tgl, w.jam], ['2026-12-27', '10:00']);
+});
+test('paling cepat: lewat 23.00 → besok tidak bisa lagi', () => {
+  const w = siapkan().waktuPalingCepat_(12, WIB('2026-12-26T23:10:00'));
+  assert.deepEqual([w.tgl, w.jam], ['2026-12-28', '07:00']);
+});
+test('paling cepat: pesan pagi 24 jam → besok di jam yang sama', () => {
+  const w = siapkan().waktuPalingCepat_(24, WIB('2026-12-26T08:10:00'));
+  assert.deepEqual([w.tgl, w.jam], ['2026-12-27', '08:30']);
+});
+
+function siapForm() {
+  const g = muatGas('AdminAiBackend.js', 'AdminAiGemini.js');
+  g.Utilities = { formatDate: d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
+  g.KK_BULAN = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'];
+  g.infoPaketAI_ = () => ({ harga_default: 23000, min_order: 50, batas_jam: 24 });
+  g.waktuPalingCepat_ = jm => (jm === 24 ? { tgl: '2026-12-28', jam: '11:00' } : null);
+  g.kapitalKata_ = s => s.replace(/(^|\s)\S/g, c => c.toUpperCase());
+  g.rupiahAI_ = n => 'Rp' + n.toLocaleString('id-ID');
+  return g;
+}
+test('formulir 1: Qty (min. N pax) / Tggl (paling cepat …) / Jam (paling cepat …)', () => {
+  const t = siapForm().teksFormAI_({ fase: 1, input: { produk: 'sarapan', paket: 'nasi lemak lengkap (hidang)' } }, {}, '');
+  assert.equal(t, 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Lemak Lengkap (hidang) — Rp23.000\nQty (min. 50 pax) : \nTggl (paling cepat 28 des 26) : \nJam (paling cepat 11.00) : ');
+});
+test('formulir 1 disalin beserta keterangan kurung → angka di kurung tidak terbaca sebagai isi', () => {
+  const g = siapForm();
+  let simpan = null;
+  g.simpanUbahAI_ = (p, s) => { simpan = s; };
+  g.parseTgl_ = v => (/30 des/.test(v) ? new Date(2026, 11, 30) : null);
+  g.parseJam_ = v => (/12/.test(v) ? '12:00' : '');
+  g.tglMelebihiBatas_ = () => false;
+  g.cekBatasWaktuPesan_ = () => null;
+  const r = g.prosesFormAI_('628111', { fase: 1, input: { produk: 'sarapan', paket: 'x' } },
+    'Qty (min. 50 pax) : 60\nTggl (paling cepat 28 des 26) : 30 des\nJam (paling cepat 11.00) : ', { nama: 'X' });
+  assert.equal(simpan.jumlah, 60);
+  assert.equal(simpan.tgl, '2026-12-30');
+  assert.match(r.teks, /\nJam \(paling cepat 11\.00\) : $/);
+});
+
 test('pesan custom menyebut batas tanggal dan nomor admin pesanan custom', () => {
   const t = siapkan().teksPesananCustom_(HARI_INI);
   assert.match(t, /25 Jan 2027/);
