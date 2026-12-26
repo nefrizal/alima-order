@@ -1790,7 +1790,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-26-komen-layanan';
+const FE_BUILD_ = '2026-12-26-survey-gmaps';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -7742,25 +7742,25 @@ function serahJarakM_(a, b){
   return 2 * R * Math.asin(Math.sqrt(q));
 }
 function serahBerlaku_(o){ return !!o && !/prasmanan/i.test(String(o.paket||'') + ' ' + String(o.produk||'')); }
-// ══ KOMEN LAYANAN & SURVEY GOOGLE MAPS (detail order): buka WA ke PEMESAN dengan pesan siap kirim ══
-const OD_GMAPS_URL_ = 'https://maps.app.goo.gl/5BASQbP8Hbvid15DA';
+// ══ SURVEY GOOGLE MAPS (detail order): buka WA ke PEMESAN dengan pesan siap kirim ══
+const OD_GMAPS_URL_ = 'https://g.page/r/CTYO9hdv_CxuEBM/review';
 function odPemesan_(o){
   if(!CUSTOMERS.length){ const c = cGet('alima_custs'); if(c) CUSTOMERS = c; }
   const id = String(o.customer_id||'').trim(), d = s => String(s||'').replace(/\D/g,'').replace(/^62/,'0');
   const c = CUSTOMERS.find(x => String(x.id||'').trim() === id) || (d(id).length >= 8 ? CUSTOMERS.find(x => d(x.no_hp) === d(id)) : null) || null;
   const hp = c && d(c.no_hp).length >= 8 ? c.no_hp : (d(id).length >= 8 ? id : '');
   const SAPA = {'bu':'Ibu', 'bp.':'Bapak', 'bp':'Bapak', 'kak':'Kakak', 'mba':'Mbak'};
-  return { hp, sapa: (c && SAPA[String(c.gender||'').trim().toLowerCase()]) || 'Bapak/Ibu' };
+  const kap = s => String(s||'').trim().toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
+  return { hp, sapa: (c && SAPA[String(c.gender||'').trim().toLowerCase()]) || 'Bapak/Ibu', nama: c ? kap(c.nama) : '' };
 }
-function odUlasanTeks_(jenis, sapa){
-  if(jenis === 'komen') return `Terima kasih telah mempercayakan layanan katering kepada kami. Mohon masukan ${sapa} apakah masakan dan layanan kami sudah sesuai dengan harapan ${sapa}? Terima kasih atas masukan ${sapa}.`;
-  return `Terima kasih atas masukan ${sapa} 🙏 Boleh minta waktu 1 menit untuk memberi ulasan dan bintang untuk KSM Catering di Google Maps? Ulasan ${sapa} sangat membantu kami:\n${OD_GMAPS_URL_}\n\nTerima kasih banyak!`;
+function odUlasanTeks_(p){
+  const sapa = p.sapa, halo = [sapa, p.nama].filter(Boolean).join(' ');
+  return `Halo ${halo}, terima kasih telah memesan di KSM Katering\n\nSemoga hidangan dan layanan kami berkenan. Mohon kesediaan ${sapa.toLowerCase()} untuk memberi ulasan dan bintang di Google Maps.\n\n${OD_GMAPS_URL_}\n\nJika ada yang kurang berkenan, mohon sampaikan kepada kami dengan membalas pesan ini. Kami akan memperbaiki\n\nTerima kasih banyak`;
 }
 function odUlasanTombol_(o){
   const p = odPemesan_(o); if(!p.hp) return '';
-  const url = j => `https://wa.me/${normalizeWA(String(p.hp))}?text=${encodeURIComponent(odUlasanTeks_(j, p.sapa))}`;
   const st = 'display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;color:#fff;font-size:11px;font-weight:600;text-decoration:none;';
-  return ` <a href="${url('komen')}" target="_blank" rel="noopener" style="${st}background:#25D366;" title="WA ke pemesan: minta masukan layanan">💬 Komen layanan</a> <a href="${url('gmaps')}" target="_blank" rel="noopener" style="${st}background:#4285F4;" title="WA ke pemesan: link ulasan Google Maps KSM">⭐ Kirim survey Google Maps</a>`;
+  return ` <a href="https://wa.me/${normalizeWA(String(p.hp))}?text=${encodeURIComponent(odUlasanTeks_(p))}" target="_blank" rel="noopener" style="${st}background:#4285F4;" title="WA ke pemesan: link ulasan Google Maps KSM">⭐ Kirim survey Google Maps</a>`;
 }
 function serahTombol_(o){
   if(!serahBerlaku_(o)) return '';
