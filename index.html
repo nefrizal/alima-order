@@ -1790,7 +1790,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-27-koordinat-kosong';
+const FE_BUILD_ = '2026-12-27-foto-setting';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -7657,7 +7657,7 @@ function antarTombolReset_(jenis, setelah){
 }
 function antarReset_(jenis){
   const o = OD_TERAKHIR_; if(!o) return;
-  const no = String(o.no_order), nm = jenis === 'wa' ? '🚚 WA pesan driver' : '📷 Foto serah terima';
+  const no = String(o.no_order), nm = jenis === 'wa' ? '🚚 WA pesan driver' : '📷 ' + serahNama_(o);
   if(!confirm('Aktifkan lagi tombol ' + nm + ' untuk order ' + no + '?\nDriver bisa mengirim ulang. Catatan lama tetap tersimpan di sheet (ditandai "Dibuka ulang").')) return;
   const t = document.getElementById('antar-reset-' + jenis); if(t){ t.disabled = true; t.textContent = '⏳'; }
   gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'resetStatusAntar', no, jenis}).toString() + '&t=' + Date.now()).then(j => {
@@ -7741,7 +7741,16 @@ function serahJarakM_(a, b){
   const q = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng/2)**2;
   return 2 * R * Math.asin(Math.sqrt(q));
 }
-function serahBerlaku_(o){ return !!o && !/prasmanan/i.test(String(o.paket||'') + ' ' + String(o.produk||'')); }
+// Event prasmanan / coffee break / pondokan / aqiqah → "Foto setting"; produk lain → "Foto serah terima" (alur sama, pemilik 27/12)
+const SERAH_PRODUK_SETTING_ = /prasmanan|coffee\s*break|pondokan|aqiqah/i;
+function serahProduk_(o){
+  const pk = String(o && o.paket || '').trim().toLowerCase().replace(/\s+/g,' ');
+  const pr = Object.keys(PAKET_DATA || {}).find(k => (PAKET_DATA[k] || []).some(x => String(x.nama||'').trim().toLowerCase().replace(/\s+/g,' ') === pk));
+  return (pr || '') + ' ' + String(o && o.produk || '') + ' ' + pk;
+}
+function serahSetting_(o){ return !!o && SERAH_PRODUK_SETTING_.test(serahProduk_(o)); }
+function serahNama_(o){ return serahSetting_(o || OD_TERAKHIR_) ? 'Foto setting' : 'Foto serah terima'; }
+function serahBerlaku_(o){ return !!o; }
 // ══ SURVEY GOOGLE MAPS (detail order): buka WA ke PEMESAN dengan pesan siap kirim ══
 const OD_GMAPS_URL_ = 'https://g.page/r/CTYO9hdv_CxuEBM/review';
 function odPemesan_(o){
@@ -7764,7 +7773,7 @@ function odUlasanTombol_(o){
 }
 function serahTombol_(o){
   if(!serahBerlaku_(o)) return '';
-  return ` <button type="button" id="serah-btn" onclick="serahKlik_()" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;border:none;background:#B0A89E;color:#fff;font-size:11px;font-weight:600;cursor:pointer;">📷 Foto serah terima</button><input type="file" id="serah-file" accept="image/*" capture="environment" style="display:none" onchange="serahFoto_(this)"><div id="serah-hasil"></div>`;
+  return ` <button type="button" id="serah-btn" onclick="serahKlik_()" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;border:none;background:#B0A89E;color:#fff;font-size:11px;font-weight:600;cursor:pointer;">📷 ${serahNama_(o)}</button><input type="file" id="serah-file" accept="image/*" capture="environment" style="display:none" onchange="serahFoto_(this)"><div id="serah-hasil"></div>`;
 }
 function serahMulai_(o, otomatis){
   serahHenti_();
@@ -7793,10 +7802,10 @@ function serahAktif_(){
 }
 function serahTampil_(){
   const b = document.getElementById('serah-btn'); if(!b || !SERAH_) return;
-  if(SERAH_.selesai){ b.textContent = '✓ Foto serah terima terkirim ' + antarJam_(SERAH_.selesai.waktu); b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.disabled = true; antarTombolReset_('foto', b); return; }
+  if(SERAH_.selesai){ b.textContent = '✓ ' + serahNama_() + ' terkirim ' + antarJam_(SERAH_.selesai.waktu); b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.disabled = true; antarTombolReset_('foto', b); return; }
   b.disabled = false; b.style.cursor = 'pointer';
   const ok = serahAktif_(), km = m => m >= 1000 ? (m/1000).toLocaleString('id-ID', {maximumFractionDigits:1}) + ' km' : Math.round(m) + ' m';
-  let t = '📷 Foto serah terima';
+  let t = '📷 ' + serahNama_();
   if(!SERAH_.tujuan) t += '';
   else if(ok) t += ' ✓ di lokasi';
   else if(SERAH_.err) t += ' · ' + SERAH_.err + ' (ketuk ulang)';
@@ -7807,7 +7816,7 @@ function serahTampil_(){
 }
 function serahKlik_(){
   if(!SERAH_) return;
-  if(SERAH_.selesai){ toast('📷 Foto serah terima sudah dikirim ' + antarJam_(SERAH_.selesai.waktu) + '.', 'err'); return; }
+  if(SERAH_.selesai){ toast('📷 ' + serahNama_() + ' sudah dikirim ' + antarJam_(SERAH_.selesai.waktu) + '.', 'err'); return; }
   if(serahAktif_()){ const f = document.getElementById('serah-file'); if(f){ f.value = ''; f.click(); } return; } // langsung buka kamera
   if(!SERAH_.pantau || SERAH_.err){ serahPantau_(); serahTampil_(); return; }
   toast(SERAH_.jarak === null ? 'Sedang mencari lokasi GPS…' : 'Belum sampai di lokasi serah terima (±' + Math.round(SERAH_.jarak) + ' m lagi). Tombol aktif dalam ' + SERAH_RADIUS_ + ' m.', 'err');
@@ -7873,7 +7882,7 @@ async function serahFoto_(input){
     if(box) box.innerHTML = '';
     SJ_ = { foto, file: f, waktu, pos, nos, gab, o, hal: [], edit: null, wilayahP: serahWilayah_(pos) }; // wilayah dicari sambil driver scan surat jalan
     sjTahap2_();
-  }catch(e){ if(box) box.innerHTML = ''; toast('Foto serah terima gagal: ' + e.message, 'err'); }
+  }catch(e){ if(box) box.innerHTML = ''; toast(serahNama_() + ' gagal: ' + e.message, 'err'); }
 }
 // "Kel. X, Kec. Y" dari koordinat (server → Google Maps); gagal/lebih 8 dtk → null (cap tanpa wilayah)
 function serahWilayah_(pos){
@@ -7911,7 +7920,7 @@ function sjTahap2_(){
       <div style="position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;border-radius:6px;padding:0 5px;">hal ${i+1}</div>
       <button type="button" onclick="SJ_.hal.splice(${i},1);sjTahap2_()" style="position:absolute;top:2px;right:2px;border:none;border-radius:50%;width:22px;height:22px;background:#C0392B;color:#fff;font-size:12px;cursor:pointer;">✕</button></div>`).join('');
   sjModal_(sjJudul_(2, '📄 Scan surat jalan') + `
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:11px;color:var(--inks);"><img src="${SJ_.foto}" style="height:48px;border-radius:6px;border:1px solid var(--bdr);">✅ Foto serah terima siap</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:11px;color:var(--inks);"><img src="${SJ_.foto}" style="height:48px;border-radius:6px;border:1px solid var(--bdr);">✅ ${serahNama_()} siap</div>
     ${hal ? `<div style="margin-bottom:8px;">${hal}</div>` : '<div style="font-size:12px;color:var(--inkm);margin-bottom:10px;">Foto surat jalan dengan kamera, lalu geser 4 titik ke sudut kertas. Hasilnya diluruskan & dipertajam seperti hasil scanner, lalu dijadikan PDF.</div>'}
     <input type="file" id="sj-file" accept="image/*" capture="environment" style="display:none" onchange="sjMuatHal_(this)">
     <button type="button" onclick="document.getElementById('sj-file').value='';document.getElementById('sj-file').click()" style="${SJ_BTN_}width:100%;background:#1565C0;color:#fff;margin-bottom:8px;">📷 ${SJ_.hal.length ? 'Scan halaman berikutnya' : 'Scan surat jalan'}</button>
@@ -8120,7 +8129,7 @@ function sjTahap3_(){
   if(SJ_.nama === undefined){ SJ_.nama = o.nama_penerima || ''; SJ_.hp = o.no_hp_penerima || ''; }
   const inp = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--bdr);border-radius:8px;font-size:14px;margin:4px 0 10px;';
   sjModal_(sjJudul_(3, '👤 Data penerima') + `
-    <div style="font-size:11px;color:var(--inks);margin-bottom:10px;">✅ Foto serah terima · ${SJ_.hal.length ? '✅ Surat jalan ' + SJ_.hal.length + ' halaman (PDF)' : '— tanpa surat jalan'}</div>
+    <div style="font-size:11px;color:var(--inks);margin-bottom:10px;">✅ ${serahNama_()} · ${SJ_.hal.length ? '✅ Surat jalan ' + SJ_.hal.length + ' halaman (PDF)' : '— tanpa surat jalan'}</div>
     <label style="font-size:12px;font-weight:700;">Nama penerima</label>
     <input id="sj-nama" type="text" value="${esc(SJ_.nama)}" oninput="SJ_.nama=this.value" style="${inp}">
     <label style="font-size:12px;font-weight:700;">No WA penerima</label>
