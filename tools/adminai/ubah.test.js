@@ -61,7 +61,7 @@ test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebu
     '12 ⏰ Jam 11.00',
     '13 📍 Pjb2',
   ].join('\n')), t);
-  assert.match(t, /\n-----------------------------------------\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai$/);
+  assert.match(t, /\n-----------------------------------------\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal$/);
 });
 
 function setelahCatat(o) {
@@ -152,6 +152,17 @@ for (const ok of ['ok', 'OK', 'oke', 'Ok siap', 'ya', 'baik', 'terima kasih', 'm
     assert.equal(baris.length + ditulis.length, 1);    // tidak dicatat ulang
   });
 }
+
+test('ringkasan → "B" = pesanan dibatalkan (draft ditandai Batal); setelah OK, "B" tidak membatalkan', () => {
+  const { g } = setelahCatat();
+  let batal = 0; g.batalkanDraftAI_ = () => { batal++; };
+  assert.match(g.balasAI_('62852', 'B', keb).teks, /^Baik, pesanan dibatalkan\./);
+  assert.equal(batal, 1);
+  const s2 = setelahCatat(); let b2 = 0; s2.g.batalkanDraftAI_ = () => { b2++; };
+  s2.g.balasAI_('62852', 'ok', keb);
+  s2.g.balasAI_('62852', 'b', keb);
+  assert.equal(b2, 0);
+});
 
 test('setelah terima kasih, customer masih bisa ketik nomor untuk ubah item', () => {
   const { g } = setelahCatat();
