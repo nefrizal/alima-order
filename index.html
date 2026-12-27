@@ -1790,7 +1790,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-26-survey-gmaps';
+const FE_BUILD_ = '2026-12-27-koordinat-kosong';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -8156,7 +8156,7 @@ async function sjKirim_(){
     if(!j.success) throw new Error(j.message || 'ditolak server');
     const g = j.wa_grup || {}, wp = j.wa_penerima || {}, e = s => String(s || '').replace(/</g,'&lt;');
     nos.forEach(n => ANTAR_.foto[String(n)] = { waktu: j.waktu || new Date().toISOString(), link: j.link, sj: j.link_sj || '', penerima: nama });
-    if(j.koordinat) nos.forEach(n => { const x = allOrders.find(z => String(z.no_order) === String(n)); if(x) x.koordinat = j.koordinat; }); // koordinat order diperbarui dari lokasi serah terima
+    if(j.koordinat) nos.forEach(n => { const x = allOrders.find(z => String(z.no_order) === String(n)); if(x && !String(x.koordinat||'').trim()) x.koordinat = j.koordinat; }); // koordinat serah terima hanya mengisi yang belum ada
     if(SERAH_ && String(SERAH_.o.no_order) === String(o.no_order)){ SERAH_.selesai = ANTAR_.foto[String(o.no_order)]; serahHenti_(); serahTampil_(); }
     const box = document.getElementById('serah-hasil');
     if(box) box.innerHTML = `<div style="font-size:11px;margin-top:6px;line-height:1.6;">✅ Serah terima tersimpan (${nos.join(', ')}) · diterima <b>${e(nama)}</b><br>
