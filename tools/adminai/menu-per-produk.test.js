@@ -1,0 +1,68 @@
+// Format baru tab Menu (pemilik, 27/12): kolom per jenis paket (judul = Produk di tab Paket, mis. "nasi kotak",
+// "prasmanan", "snack kotak", "tumpeng 20 porsi"). y1 = rekomendasi / default, y2 = pilihan, kosong = tidak tersedia.
+const test = require('node:test'), assert = require('node:assert/strict');
+const muatGas = require('../resep/muat-gas');
+
+const H = ['Group', 'Item', 'Bahan Dasar', 'Harga', 'Bidang', 'Petugas', 'Harga Jual', 'gramasi', 'nasi kotak', 'prasmanan', 'snack kotak', 'tumpeng 20 porsi', 'tumpeng 30 porsi'];
+const r = (g, it, b, nk, pr, sk, t20, t30) => [g, it, b, '', '', '', '', '', nk || '', pr || '', sk || '', t20 || '', t30 || ''];
+const SHEET = [H,
+  r('nasi', 'nasi putih', '', 'y1', 'y1'),
+  r('nasi', 'nasi kuning', '', '', '', '', 'y1', 'y1'),
+  r('nasi', 'nasi lemak', '', 'y2', 'y1'),
+  r('lauk utama', 'ayam bakar padang', 'ayam', 'y1', 'y2', '', 'y1', 'y1'),
+  r('lauk utama', 'ayam goreng kremes', 'ayam', 'y2', 'y1'),
+  r('lauk utama', 'ayam kalasan', 'ayam', ''),
+  r('lauk utama', 'udang goreng tepung', 'udang', '', '', '', '', 'y1'),
+  r('sambal', 'sambal terasi', '', 'y1', 'y1'),
+  r('sambal', 'sambal ijo', '', 'y2', ''),
+  r('packaging', 'kotak warna 19x19', '', 'y1', ''),
+  r('packaging', 'nampah', '', '', '', '', 'y1', 'y1'),
+  r('snack', 'bolu gulung', '', '', '', 'y1'),
+  r('snack', 'lemper', '', '', '', 'y1'),
+  r('snack', 'risoles', '', '', '', ''),
+];
+function siapkan() {
+  const g = muatGas('KataKunciBackend.js');
+  g.CacheService = { getScriptCache: () => ({ get: () => null, put: () => {} }) };
+  g.sheetTabMenuGramasi_ = () => ({ getDataRange: () => ({ getValues: () => SHEET }) });
+  g.frekuensiOrders_ = () => ({});
+  return g;
+}
+const isi = (g, pr, pk) => Array.from(g.slotDefault_(pr, pk), x => (x.label || x.g) + ':' + x.v + (x.tetap ? ' [tetap]' : ''));
+const nama = x => Array.from(x.list, y => y.n);
+
+test('nasi kotak: default = y1 kolom "nasi kotak"; grup tanpa y1 di kolom itu tidak ikut', () => {
+  assert.deepEqual(isi(siapkan(), 'nasi kotak', 'nasi kotak ayam'),
+    ['nasi:nasi putih', 'lauk utama:ayam bakar padang', 'sambal:sambal terasi', 'packaging:kotak warna 19x19']);
+});
+
+test('prasmanan memakai kolomnya sendiri (lauk default beda, tanpa kotak)', () => {
+  assert.deepEqual(isi(siapkan(), 'prasmanan', 'prasmanan ayam'),
+    ['nasi:nasi putih', 'lauk utama:ayam goreng kremes', 'sambal:sambal terasi']);
+});
+
+test('pilihan bertahap per jenis paket: tahap 1 = y1+y2 kolom itu, tahap 2 = semua', () => {
+  const g = siapkan();
+  const k = g.kolomMenu_('nasi kotak', 'nasi kotak ayam');
+  assert.equal(k, 'nasi kotak');
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '', k }, 1)), ['sambal terasi', 'sambal ijo']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam', k }, 1)), ['ayam bakar padang', 'ayam goreng kremes']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam', k: 'prasmanan' }, 1)), ['ayam goreng kremes', 'ayam bakar padang']);
+  assert.equal(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam', k }, 2).list.length, 3);
+});
+
+test('tumpeng "tumpeng B (30 porsi)" → kolom "tumpeng 30 porsi": semua y1 jadi isi tetap', () => {
+  const g = siapkan();
+  assert.equal(g.kolomMenu_('tumpeng', 'tumpeng B (30 porsi)'), 'tumpeng 30 porsi');
+  assert.deepEqual(isi(g, 'tumpeng', 'tumpeng B (30 porsi)'),
+    ['nasi:Nasi kuning [tetap]', 'lauk utama:Ayam bakar padang [tetap]', 'lauk utama:Udang goreng tepung [tetap]', 'packaging:Nampah [tetap]']);
+  assert.equal(isi(g, 'tumpeng', 'tumpeng A (20 porsi)').length, 3);
+});
+
+test('snack kotak: kue hanya dari y1 kolom "snack kotak"', () => {
+  assert.deepEqual(isi(siapkan(), 'snack kotak', 'kotak 2 kue + sanford 220'), ['Kue 1:bolu gulung', 'Kue 2:lemper', 'Air minum:Sanford 220']);
+});
+
+test('jenis paket tanpa kolom → kolomMenu_ kosong (perilaku lama)', () => {
+  assert.equal(siapkan().kolomMenu_('aqiqah', 'aqiqah kotak'), '');
+});
