@@ -63,6 +63,12 @@ test('snack kotak: kue hanya dari y1 kolom "snack kotak"', () => {
   assert.deepEqual(isi(siapkan(), 'snack kotak', 'kotak 2 kue + sanford 220'), ['Kue 1:bolu gulung', 'Kue 2:lemper', 'Air minum:Sanford 220']);
 });
 
+test('lauk per protein: tak ada y1/y2 protein itu di kolom jenis paket → tidak ditambahkan lauk asal-asalan', () => {
+  // kolom nasi kotak: udang tidak bertanda → "nasi kotak udang" tidak dapat lauk udang/ayam dari luar kolom
+  const g = siapkan();
+  assert.ok(!Array.from(g.slotDefault_('nasi kotak', 'nasi kotak udang'), x => x.g).includes('lauk utama'));
+});
+
 test('jenis paket tanpa kolom → kolomMenu_ kosong (perilaku lama)', () => {
   assert.equal(siapkan().kolomMenu_('aqiqah', 'aqiqah kotak'), '');
 });
