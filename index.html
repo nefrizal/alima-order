@@ -1791,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-28-foto-setting-multi';
+const FE_BUILD_ = '2026-12-28-survey-sekali';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -3802,7 +3802,7 @@ async function loadOrders(){
   if(w) w.innerHTML='<div class="swrap"><div class="sp"></div>Memuat…</div>';
   try{
     const j=await gasFetch(APP.GAS_URL+'?action=getOrders&t='+Date.now());
-    if(j.success){allOrders=j.data||[];renderJadwal();toast(allOrders.length+' order dimuat.','ok');}
+    if(j.success){allOrders=j.data||[];SURVEY_HP_=null;renderJadwal();toast(allOrders.length+' order dimuat.','ok');}
     else throw new Error(j.message);
   }catch(e){if(w) w.innerHTML=`<div class="empty"><div class="eico">⚠️</div><p>Gagal: ${e.message}</p></div>`;}
 }
@@ -3842,8 +3842,13 @@ function jwSurveyTampil_(){
   if(!(CURRENT_USER && ['admin','sales','finance'].includes(String(CURRENT_USER.role||'').toLowerCase()))){ box.innerHTML = ''; return; } // order lalu hanya admin, sales, finance
   const now = Date.now(), batas = new Date(now - 7 * 864e5 + 7 * 3600e3).toISOString().slice(0, 10);
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const list = allOrders.filter(o => o.status !== 'Batal' && String(o.tanggal_kirim||'').slice(0,10) >= batas && odSurveyWaktuOk_(o, now) && odPemesan_(o).hp)
-    .sort((a, b) => (String(b.tanggal_kirim) + (b.jam_sampai||'')).localeCompare(String(a.tanggal_kirim) + (a.jam_sampai||'')));
+  if(SURVEY_HP_ === null){ surveyMuat_().then(() => { if(SURVEY_HP_ !== null) jwSurveyTampil_(); }); return; }
+  // 1 customer 1x: yang sudah disurvey tidak tampil; customer dgn beberapa order → 1 baris (order terbaru)
+  const satu = {};
+  allOrders.filter(o => o.status !== 'Batal' && String(o.tanggal_kirim||'').slice(0,10) >= batas && odSurveyWaktuOk_(o, now))
+    .sort((a, b) => (String(b.tanggal_kirim) + (b.jam_sampai||'')).localeCompare(String(a.tanggal_kirim) + (a.jam_sampai||'')))
+    .forEach(o => { const hp = odPemesan_(o).hp; if(!hp || surveySudah_(hp)) return; const k = normalizeWA(String(hp)); if(!satu[k]) satu[k] = o; });
+  const list = Object.values(satu);
   if(!list.length){ box.innerHTML = ''; return; }
   box.innerHTML = `<details open style="margin:0 0 12px;border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;background:var(--card);">
     <summary style="cursor:pointer;font-weight:700;font-size:13px;">⭐ Survey Google Maps — 7 hari terakhir (${list.length})</summary>
@@ -7794,11 +7799,26 @@ function odSurveyWaktuOk_(o, sekarang){
   const antar = new Date(tgl + 'T' + jam + ':00+07:00').getTime();
   return (sekarang || Date.now()) >= antar + 3600e3;
 }
+// 1 customer cukup 1x survey (aturan Google: 1 ulasan per akun) — nomor yang sudah disurvey dari tab Ulasan_Log (pemilik, 28/12)
+let SURVEY_HP_ = null; // Set nomor 62… yang sudah disurvey; null = belum dimuat
+function surveyMuat_(){
+  if(!(CURRENT_USER && ['admin','sales','finance'].includes(String(CURRENT_USER.role||'').toLowerCase()))) return Promise.resolve();
+  return gasFetch(APP.GAS_URL + '?action=getSurveyTerkirim&t=' + Date.now())
+    .then(j => { if(j && j.success) SURVEY_HP_ = new Set(j.hp || []); }).catch(() => {});
+}
+function surveySudah_(hp){ return !!(SURVEY_HP_ && SURVEY_HP_.has(normalizeWA(String(hp||'')))); }
+function surveyCatat_(no, hp, nama){
+  const n = normalizeWA(String(hp||'')); (SURVEY_HP_ = SURVEY_HP_ || new Set()).add(n);
+  gasFetch(APP.GAS_URL + '?' + new URLSearchParams({action:'catatSurvey', no_order: no, hp: n, nama: nama || ''}).toString() + '&t=' + Date.now()).catch(() => {});
+  setTimeout(() => { jwSurveyTampil_(); const b = document.querySelectorAll('[data-survey-hp="' + n + '"]'); b.forEach(x => { x.outerHTML = ' <span style="font-size:11px;color:var(--grn);">✓ Survey terkirim</span>'; }); }, 300);
+}
 function odUlasanTombol_(o){
   if(!odSurveyWaktuOk_(o)) return '';
   const p = odPemesan_(o); if(!p.hp) return '';
+  if(surveySudah_(p.hp)) return ' <span style="font-size:11px;color:var(--grn);" title="1 customer cukup 1x survey Google Maps">✓ Sudah disurvey</span>';
   const st = 'display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;color:#fff;font-size:11px;font-weight:600;text-decoration:none;';
-  return ` <a href="https://wa.me/${normalizeWA(String(p.hp))}?text=${encodeURIComponent(odUlasanTeks_(p))}" target="_blank" rel="noopener" style="${st}background:#4285F4;" title="WA ke pemesan: link ulasan Google Maps KSM">⭐ Kirim survey Google Maps</a>`;
+  const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return ` <a data-survey-hp="${normalizeWA(String(p.hp))}" href="https://wa.me/${normalizeWA(String(p.hp))}?text=${encodeURIComponent(odUlasanTeks_(p))}" target="_blank" rel="noopener" onclick="surveyCatat_('${e(o.no_order)}','${e(p.hp)}','${e(p.nama)}')" style="${st}background:#4285F4;" title="WA ke pemesan: link ulasan Google Maps KSM">⭐ Kirim survey Google Maps</a>`;
 }
 function serahTombol_(o){
   if(!serahBerlaku_(o)) return '';
