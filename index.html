@@ -392,6 +392,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div class="lbar">
     <button class="bico" onclick="loadOrders().then(renderJadwal)" style="flex:1;">↻ Refresh Jadwal</button>
   </div>
+  <div id="jw-survey"></div>
   <div id="jw"><div class="empty"><div class="eico">📅</div><p>Klik Refresh untuk memuat jadwal.</p></div></div>
 </div>
 
@@ -1790,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-27-foto-setting';
+const FE_BUILD_ = '2026-12-28-survey-1jam';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -3835,8 +3836,27 @@ function jwGabungBuka_(){
   if(luar.length) toast('Tidak bisa digabung (penerima/alamat/tanggal/jam beda): ' + luar.map(x => x.no_order).join(', '), 'err');
   openOrderDetail(utama.no_order);
 }
+// ══ Tab Jadwal: daftar order 7 hari terakhir yang tombol survey Google Maps-nya sudah aktif (pemilik, 28/12) ══
+function jwSurveyTampil_(){
+  const box = document.getElementById('jw-survey'); if(!box) return;
+  if(!(CURRENT_USER && isFullAccessRole(CURRENT_USER.role))){ box.innerHTML = ''; return; }
+  const now = Date.now(), batas = new Date(now - 7 * 864e5 + 7 * 3600e3).toISOString().slice(0, 10);
+  const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const list = allOrders.filter(o => o.status !== 'Batal' && String(o.tanggal_kirim||'').slice(0,10) >= batas && odSurveyWaktuOk_(o, now) && odPemesan_(o).hp)
+    .sort((a, b) => (String(b.tanggal_kirim) + (b.jam_sampai||'')).localeCompare(String(a.tanggal_kirim) + (a.jam_sampai||'')));
+  if(!list.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `<details open style="margin:0 0 12px;border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;background:var(--card);">
+    <summary style="cursor:pointer;font-weight:700;font-size:13px;">⭐ Survey Google Maps — 7 hari terakhir (${list.length})</summary>
+    <div style="font-size:10.5px;color:var(--inks);margin:4px 0 6px;">Order yang sudah lewat 1 jam dari jam delivery. Ketuk nomor order untuk membuka detail.</div>
+    ${list.map(o => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px dashed var(--bdr);font-size:12px;">
+      <span style="color:var(--inks);min-width:84px;">${fd(String(o.tanggal_kirim).slice(0,10))}</span>
+      <a href="#" onclick="openOrderDetail('${e(o.no_order)}');return false;" style="font-weight:600;">${e(o.no_order)}</a>
+      <span style="flex:1;min-width:120px;">${e(o.nama_penerima || o.customer_id || '')}</span>${odUlasanTombol_(o)}</div>`).join('')}
+  </details>`;
+}
 function renderJadwal(){
   setTimeout(jwGabungBar_, 0);
+  setTimeout(jwSurveyTampil_, 0);
   const w = document.getElementById('jw');
   try{
     const now = new Date();
@@ -7766,7 +7786,16 @@ function odUlasanTeks_(p){
   const sapa = p.sapa, halo = [sapa, p.nama].filter(Boolean).join(' ');
   return `Halo ${halo}, terima kasih telah memesan di KSM Katering\n\nSemoga hidangan dan layanan kami berkenan. Mohon kesediaan ${sapa.toLowerCase()} untuk memberi ulasan dan bintang di Google Maps.\n\n${OD_GMAPS_URL_}\n\nJika ada yang kurang berkenan, mohon sampaikan kepada kami dengan membalas pesan ini. Kami akan memperbaiki\n\nTerima kasih banyak`;
 }
+// Tombol survey baru muncul 1 jam setelah jam delivery (tanggal kirim + jam sampai, WIB) (pemilik, 28/12)
+function odSurveyWaktuOk_(o, sekarang){
+  const tgl = String(o && o.tanggal_kirim || '').slice(0, 10); if(!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) return false;
+  const m = String(o.jam_sampai || '').match(/(\d{1,2})\s*[.:]\s*(\d{2})/) || String(o.jam_sampai || '').match(/^\s*(\d{1,2})\s*$/);
+  const jam = m ? String(m[1]).padStart(2,'0') + ':' + (m[2] || '00') : '23:59';
+  const antar = new Date(tgl + 'T' + jam + ':00+07:00').getTime();
+  return (sekarang || Date.now()) >= antar + 3600e3;
+}
 function odUlasanTombol_(o){
+  if(!odSurveyWaktuOk_(o)) return '';
   const p = odPemesan_(o); if(!p.hp) return '';
   const st = 'display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;color:#fff;font-size:11px;font-weight:600;text-decoration:none;';
   return ` <a href="https://wa.me/${normalizeWA(String(p.hp))}?text=${encodeURIComponent(odUlasanTeks_(p))}" target="_blank" rel="noopener" style="${st}background:#4285F4;" title="WA ke pemesan: link ulasan Google Maps KSM">⭐ Kirim survey Google Maps</a>`;
