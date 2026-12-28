@@ -1791,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-28-survey-1jam';
+const FE_BUILD_ = '2026-12-28-foto-setting-grup';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -7831,10 +7831,10 @@ function serahAktif_(){
 }
 function serahTampil_(){
   const b = document.getElementById('serah-btn'); if(!b || !SERAH_) return;
-  if(SERAH_.selesai){ b.textContent = '✓ ' + serahNama_() + ' terkirim ' + antarJam_(SERAH_.selesai.waktu); b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.disabled = true; antarTombolReset_('foto', b); return; }
+  if(SERAH_.selesai && !serahSetting_(SERAH_.o)){ b.textContent = '✓ ' + serahNama_() + ' terkirim ' + antarJam_(SERAH_.selesai.waktu); b.style.background = '#9E9E9E'; b.style.cursor = 'default'; b.disabled = true; antarTombolReset_('foto', b); return; }
   b.disabled = false; b.style.cursor = 'pointer';
   const ok = serahAktif_(), km = m => m >= 1000 ? (m/1000).toLocaleString('id-ID', {maximumFractionDigits:1}) + ' km' : Math.round(m) + ' m';
-  let t = '📷 ' + serahNama_();
+  let t = '📷 ' + serahNama_() + (SERAH_.selesai ? ' lagi (terakhir ' + antarJam_(SERAH_.selesai.waktu) + ')' : '');
   if(!SERAH_.tujuan) t += '';
   else if(ok) t += ' ✓ di lokasi';
   else if(SERAH_.err) t += ' · ' + SERAH_.err + ' (ketuk ulang)';
@@ -7845,7 +7845,7 @@ function serahTampil_(){
 }
 function serahKlik_(){
   if(!SERAH_) return;
-  if(SERAH_.selesai){ toast('📷 ' + serahNama_() + ' sudah dikirim ' + antarJam_(SERAH_.selesai.waktu) + '.', 'err'); return; }
+  if(SERAH_.selesai && !serahSetting_(SERAH_.o)){ toast('📷 ' + serahNama_() + ' sudah dikirim ' + antarJam_(SERAH_.selesai.waktu) + '.', 'err'); return; }
   if(serahAktif_()){ const f = document.getElementById('serah-file'); if(f){ f.value = ''; f.click(); } return; } // langsung buka kamera
   if(!SERAH_.pantau || SERAH_.err){ serahPantau_(); serahTampil_(); return; }
   toast(SERAH_.jarak === null ? 'Sedang mencari lokasi GPS…' : 'Belum sampai di lokasi serah terima (±' + Math.round(SERAH_.jarak) + ' m lagi). Tombol aktif dalam ' + SERAH_RADIUS_ + ' m.', 'err');
@@ -8186,7 +8186,7 @@ async function sjKirim_(){
     const pos = SJ_.pos, o = SJ_.o, nos = SJ_.nos;
     const res = await fetch(APP.GAS_URL, {method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'},
       body: JSON.stringify({action:'fotoSerahTerima', id_token: ID_TOKEN, no_orders: nos.join(','), image_base64: fotoAkhir.split(',')[1], pdf_base64: pdf,
-        penerima_nama: nama, penerima_hp: hp,
+        penerima_nama: nama, penerima_hp: hp, jenis: serahSetting_(o) ? 'setting' : '',
         lat: pos ? pos.latitude : '', lng: pos ? pos.longitude : '', akurasi: pos ? pos.accuracy : '', caption: serahCaption_(o, SJ_.gab, pos)})});
     const text = await res.text();
     if(text.trim().startsWith('<')) throw new Error('server mengembalikan HTML');
