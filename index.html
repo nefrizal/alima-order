@@ -1791,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-28-foto-setting-grup';
+const FE_BUILD_ = '2026-12-28-foto-setting-multi';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -7868,7 +7868,7 @@ function serahCap_(file, pos, nos, ekstra, waktu, bawah){
       const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
       const now = waktu || new Date(), tz = {timeZone:'Asia/Jakarta'};
       const baris = [
-        'SERAH TERIMA · No. Order ' + nos.join(', '),
+        (serahSetting_(OD_TERAKHIR_) ? 'SETTING' : 'SERAH TERIMA') + ' · No. Order ' + nos.join(', '),
         ...(ekstra || []),
         now.toLocaleDateString('id-ID', Object.assign({weekday:'long', day:'numeric', month:'long', year:'numeric'}, tz)) + ' · ' + now.toLocaleTimeString('id-ID', Object.assign({hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false}, tz)).replace(/\./g, ':') + ' WIB',
         pos ? 'Koordinat: ' + pos.latitude.toFixed(6) + ', ' + pos.longitude.toFixed(6) + (pos.accuracy ? ' (±' + Math.round(pos.accuracy) + ' m)' : '') : 'Koordinat: tidak terdeteksi',
@@ -7888,9 +7888,10 @@ function serahCap_(file, pos, nos, ekstra, waktu, bawah){
 // Teks yang menyertai foto di grup WA "KSM Delivery"
 function serahCaption_(o, gab, pos){
   const semua = [o].concat(gab || []), tz = {timeZone:'Asia/Jakarta'}, now = new Date();
-  const b = ['📸 *Serah terima* — No. Order ' + semua.map(x => x.no_order).join(', ')];
+  const st = serahSetting_(o);
+  const b = ['📸 *' + (st ? 'Foto setting' : 'Serah terima') + '* — No. Order ' + semua.map(x => x.no_order).join(', ')];
   semua.forEach(x => b.push('📦 ' + (x.paket || '—') + ' — ' + (x.qty || 0) + ' pax' + (semua.length > 1 ? ' (' + x.no_order + ')' : '')));
-  if(o.nama_penerima) b.push('👤 Penerima: ' + o.nama_penerima);
+  if(o.nama_penerima) b.push('👤 ' + (st ? 'Customer' : 'Penerima') + ': ' + o.nama_penerima);
   if(o.alamat_pengiriman) b.push('📍 ' + o.alamat_pengiriman);
   b.push('🕐 ' + now.toLocaleDateString('id-ID', Object.assign({weekday:'long', day:'numeric', month:'long', year:'numeric'}, tz)) + ' · ' + now.toLocaleTimeString('id-ID', Object.assign({hour:'2-digit', minute:'2-digit', hour12:false}, tz)).replace(/\./g, ':') + ' WIB');
   if(pos) b.push('🗺️ https://maps.google.com/?q=' + pos.latitude.toFixed(6) + ',' + pos.longitude.toFixed(6));
@@ -7932,7 +7933,7 @@ function sjModal_(isi){
   m.style.display = 'flex';
 }
 function sjTutup_(tanya){
-  if(tanya && !confirm('Batalkan serah terima? Foto & scan yang belum dikirim akan dibuang.')) return;
+  if(tanya && !confirm('Batalkan ' + (SJ_ && serahSetting_(SJ_.o) ? 'foto setting' : 'serah terima') + '? Foto & scan yang belum dikirim akan dibuang.')) return;
   const m = document.getElementById('sj-modal'); if(m){ m.style.display = 'none'; m.innerHTML = ''; }
   if(tanya) SJ_ = null;
 }
@@ -7948,8 +7949,19 @@ function sjTahap2_(){
   const hal = SJ_.hal.map((d, i) => `<div style="position:relative;display:inline-block;margin:0 6px 6px 0;"><img src="${d}" style="height:110px;border:1px solid var(--bdr);border-radius:6px;background:#fff;">
       <div style="position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;border-radius:6px;padding:0 5px;">hal ${i+1}</div>
       <button type="button" onclick="SJ_.hal.splice(${i},1);sjTahap2_()" style="position:absolute;top:2px;right:2px;border:none;border-radius:50%;width:22px;height:22px;background:#C0392B;color:#fff;font-size:12px;cursor:pointer;">✕</button></div>`).join('');
+  // Foto setting: boleh 1–3 foto dalam sekali kirim (pemilik, 28/12)
+  const setting = serahSetting_(SJ_.o), tambah = SJ_.tambah || (SJ_.tambah = []), jmlFoto = 1 + tambah.length;
+  const fotoSetting = setting ? `<div style="margin-bottom:10px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <img src="${SJ_.foto}" style="height:64px;border-radius:6px;border:1px solid var(--bdr);">
+        ${tambah.map((t, i) => `<span style="position:relative;display:inline-block;"><img src="${t.foto}" style="height:64px;border-radius:6px;border:1px solid var(--bdr);"><button type="button" onclick="SJ_.tambah.splice(${i},1);sjTahap2_()" style="position:absolute;top:-6px;right:-6px;border:none;border-radius:50%;width:20px;height:20px;background:#C0392B;color:#fff;font-size:11px;cursor:pointer;">✕</button></span>`).join('')}
+      </div>
+      <div style="font-size:11px;color:var(--inks);margin:4px 0;">✅ ${jmlFoto} foto setting siap (maks 3)</div>
+      ${jmlFoto < 3 ? `<input type="file" id="sj-foto-tambah" accept="image/*" capture="environment" style="display:none" onchange="sjTambahFoto_(this)">
+      <button type="button" onclick="document.getElementById('sj-foto-tambah').value='';document.getElementById('sj-foto-tambah').click()" style="${SJ_BTN_}width:100%;background:#6A1B9A;color:#fff;">📷 Tambah foto setting (${jmlFoto}/3)</button>` : ''}
+    </div>` : `<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:11px;color:var(--inks);"><img src="${SJ_.foto}" style="height:48px;border-radius:6px;border:1px solid var(--bdr);">✅ ${serahNama_()} siap</div>`;
   sjModal_(sjJudul_(2, '📄 Scan surat jalan') + `
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:11px;color:var(--inks);"><img src="${SJ_.foto}" style="height:48px;border-radius:6px;border:1px solid var(--bdr);">✅ ${serahNama_()} siap</div>
+    ${fotoSetting}
     ${hal ? `<div style="margin-bottom:8px;">${hal}</div>` : '<div style="font-size:12px;color:var(--inkm);margin-bottom:10px;">Foto surat jalan dengan kamera, lalu geser 4 titik ke sudut kertas. Hasilnya diluruskan & dipertajam seperti hasil scanner, lalu dijadikan PDF.</div>'}
     <input type="file" id="sj-file" accept="image/*" capture="environment" style="display:none" onchange="sjMuatHal_(this)">
     <button type="button" onclick="document.getElementById('sj-file').value='';document.getElementById('sj-file').click()" style="${SJ_BTN_}width:100%;background:#1565C0;color:#fff;margin-bottom:8px;">📷 ${SJ_.hal.length ? 'Scan halaman berikutnya' : 'Scan surat jalan'}</button>
@@ -7958,6 +7970,14 @@ function sjTahap2_(){
         ? `<button type="button" onclick="sjTahap3_()" style="${SJ_BTN_}flex:1;background:#1B7A4A;color:#fff;">Lanjut → (${SJ_.hal.length} hal)</button>`
         : `<button type="button" onclick="sjTahap3_()" style="${SJ_BTN_}flex:1;background:#EDE3D8;color:var(--inkm);">Lewati (tanpa surat jalan) →</button>`}
     </div>`);
+}
+async function sjTambahFoto_(input){
+  const f = input.files && input.files[0]; if(!f || !SJ_) return;
+  try{
+    const waktu = new Date(), foto = await serahCap_(f, SJ_.pos, SJ_.nos, null, waktu);
+    (SJ_.tambah = SJ_.tambah || []).push({ file: f, waktu, foto });
+    sjTahap2_();
+  }catch(e){ toast('Foto tambahan gagal: ' + e.message, 'err'); }
 }
 // Deteksi otomatis 4 sudut kertas: kertas = area putih/terang & tidak berwarna (nilai kanal RGB terkecil tinggi).
 // Gambar diperkecil (maks 360 px) → blur → ambang Otsu → komponen terang terbesar → convex hull → segi empat
@@ -8157,36 +8177,41 @@ function sjTahap3_(){
   const o = SJ_.o, esc = s => String(s || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   if(SJ_.nama === undefined){ SJ_.nama = o.nama_penerima || ''; SJ_.hp = o.no_hp_penerima || ''; }
   const inp = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--bdr);border-radius:8px;font-size:14px;margin:4px 0 10px;';
-  sjModal_(sjJudul_(3, '👤 Data penerima') + `
-    <div style="font-size:11px;color:var(--inks);margin-bottom:10px;">✅ ${serahNama_()} · ${SJ_.hal.length ? '✅ Surat jalan ' + SJ_.hal.length + ' halaman (PDF)' : '— tanpa surat jalan'}</div>
-    <label style="font-size:12px;font-weight:700;">Nama penerima</label>
+  const st = serahSetting_(o), siapa = st ? 'customer' : 'penerima', jml = 1 + (SJ_.tambah || []).length;
+  sjModal_(sjJudul_(3, '👤 Data ' + siapa) + `
+    <div style="font-size:11px;color:var(--inks);margin-bottom:10px;">✅ ${serahNama_()}${st && jml > 1 ? ' (' + jml + ' foto)' : ''} · ${SJ_.hal.length ? '✅ Surat jalan ' + SJ_.hal.length + ' halaman (PDF)' : '— tanpa surat jalan'}</div>
+    <label style="font-size:12px;font-weight:700;">Nama ${siapa}</label>
     <input id="sj-nama" type="text" value="${esc(SJ_.nama)}" oninput="SJ_.nama=this.value" style="${inp}">
-    <label style="font-size:12px;font-weight:700;">No WA penerima</label>
+    <label style="font-size:12px;font-weight:700;">No WA ${siapa}</label>
     <input id="sj-hp" type="tel" inputmode="tel" value="${esc(SJ_.hp)}" oninput="SJ_.hp=this.value" style="${inp}">
-    <div style="font-size:10.5px;color:var(--inks);margin:-4px 0 12px;">Terisi sesuai Detail Order — ubah bila yang menerima orang lain. Penerima akan dikirimi WA berisi link foto serah terima${SJ_.hal.length ? ' & surat jalan' : ''}.</div>
+    <div style="font-size:10.5px;color:var(--inks);margin:-4px 0 12px;">Terisi sesuai Detail Order — ubah bila orangnya berbeda. ${st ? 'Customer' : 'Penerima'} akan dikirimi WA berisi link ${st ? 'foto setting' : 'foto serah terima'}${SJ_.hal.length ? ' & surat jalan' : ''}.</div>
     <div id="sj-status" style="font-size:12px;margin-bottom:8px;"></div>
     <div style="display:flex;gap:8px;">
       <button type="button" onclick="sjTahap2_()" style="${SJ_BTN_}background:#EDE3D8;color:var(--inkm);">← Kembali</button>
-      <button type="button" id="sj-kirim" onclick="sjKirim_()" style="${SJ_BTN_}flex:1;background:#1B7A4A;color:#fff;">📤 Kirim serah terima</button>
+      <button type="button" id="sj-kirim" onclick="sjKirim_()" style="${SJ_BTN_}flex:1;background:#1B7A4A;color:#fff;">📤 Kirim ${st ? 'foto setting' : 'serah terima'}</button>
     </div>`);
 }
 async function sjKirim_(){
   if(!SJ_) return;
   const nama = String(SJ_.nama || '').trim(), hp = String(SJ_.hp || '').trim();
-  if(!nama){ toast('Nama penerima wajib diisi.', 'err'); return; }
+  const setting = serahSetting_(SJ_.o), siapa = setting ? 'Customer' : 'Penerima';
+  if(!nama){ toast('Nama ' + siapa.toLowerCase() + ' wajib diisi.', 'err'); return; }
   const b = document.getElementById('sj-kirim'), st = document.getElementById('sj-status');
   const sibuk = t => { if(b){ b.disabled = true; b.textContent = t; } };
   try{
     sibuk('⏳ Menyusun foto & PDF…');
     const wil = SJ_.wilayahP ? await SJ_.wilayahP : null;
-    const fotoAkhir = SJ_.file ? await serahCap_(SJ_.file, SJ_.pos, SJ_.nos, ['Penerima: ' + nama + (hp ? ' · WA ' + hp : '')], SJ_.waktu, wil ? [wil] : []) : SJ_.foto;
+    const ekstra = [siapa + ': ' + nama + (hp ? ' · WA ' + hp : '')];
+    const fotoAkhir = SJ_.file ? await serahCap_(SJ_.file, SJ_.pos, SJ_.nos, ekstra, SJ_.waktu, wil ? [wil] : []) : SJ_.foto;
+    const fotoTambah = [];
+    if(setting) for(const t of (SJ_.tambah || [])) fotoTambah.push((await serahCap_(t.file, SJ_.pos, SJ_.nos, ekstra, t.waktu, wil ? [wil] : [])).split(',')[1]);
     const pdf = SJ_.hal.length ? await sjPdf_(SJ_.hal) : '';
     sibuk('⏳ Mengunggah…');
     if(typeof pastikanTokenSegar_ === 'function') await pastikanTokenSegar_();
     const pos = SJ_.pos, o = SJ_.o, nos = SJ_.nos;
     const res = await fetch(APP.GAS_URL, {method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'},
       body: JSON.stringify({action:'fotoSerahTerima', id_token: ID_TOKEN, no_orders: nos.join(','), image_base64: fotoAkhir.split(',')[1], pdf_base64: pdf,
-        penerima_nama: nama, penerima_hp: hp, jenis: serahSetting_(o) ? 'setting' : '',
+        penerima_nama: nama, penerima_hp: hp, jenis: setting ? 'setting' : '', images_tambahan: fotoTambah,
         lat: pos ? pos.latitude : '', lng: pos ? pos.longitude : '', akurasi: pos ? pos.accuracy : '', caption: serahCaption_(o, SJ_.gab, pos)})});
     const text = await res.text();
     if(text.trim().startsWith('<')) throw new Error('server mengembalikan HTML');
@@ -8197,17 +8222,17 @@ async function sjKirim_(){
     if(j.koordinat) nos.forEach(n => { const x = allOrders.find(z => String(z.no_order) === String(n)); if(x && !String(x.koordinat||'').trim()) x.koordinat = j.koordinat; }); // koordinat serah terima hanya mengisi yang belum ada
     if(SERAH_ && String(SERAH_.o.no_order) === String(o.no_order)){ SERAH_.selesai = ANTAR_.foto[String(o.no_order)]; serahHenti_(); serahTampil_(); }
     const box = document.getElementById('serah-hasil');
-    if(box) box.innerHTML = `<div style="font-size:11px;margin-top:6px;line-height:1.6;">✅ Serah terima tersimpan (${nos.join(', ')}) · diterima <b>${e(nama)}</b><br>
-      <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📷 foto</a>${j.link_sj ? ` · <a href="${j.link_sj}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📄 surat jalan</a>` : ''}<br>
+    if(box) box.innerHTML = `<div style="font-size:11px;margin-top:6px;line-height:1.6;">✅ ${setting ? 'Foto setting' : 'Serah terima'} tersimpan (${nos.join(', ')}) · ${setting ? 'customer' : 'diterima'} <b>${e(nama)}</b><br>
+      <a href="${j.link}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📷 foto</a>${(j.link_tambahan || []).map((u, i) => ` · <a href="${u}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📷 foto ${i + 2}</a>`).join('')}${j.link_sj ? ` · <a href="${j.link_sj}" target="_blank" rel="noopener" style="color:var(--blu);text-decoration:underline;">📄 surat jalan</a>` : ''}<br>
       ${g.ok ? '✅ Terkirim ke ' + e(g.tujuan || 'WA') : '⚠️ Grup WA: ' + e(g.alasan || 'gagal')}<br>
-      ${wp.ok ? '✅ WA ke penerima terkirim' : '⚠️ WA ke penerima: ' + e(wp.alasan || 'gagal')}<br>
+      ${wp.ok ? '✅ WA ke ' + siapa.toLowerCase() + ' terkirim' : '⚠️ WA ke ' + siapa.toLowerCase() + ': ' + e(wp.alasan || 'gagal')}<br>
       ${j.koordinat ? '📍 Koordinat order diperbarui: ' + e(j.koordinat) : '📍 Koordinat order tidak diubah (GPS kurang akurat / tidak terdeteksi)'}</div>`;
     sjTutup_(false); SJ_ = null;
-    toast('Serah terima tersimpan ✓' + (wp.ok ? ' · WA penerima terkirim' : ''), g.ok && wp.ok ? 'ok' : 'err');
+    toast((setting ? 'Foto setting' : 'Serah terima') + ' tersimpan ✓' + (wp.ok ? ' · WA ' + siapa.toLowerCase() + ' terkirim' : ''), g.ok && (wp.ok || setting) ? 'ok' : 'err');
   }catch(err){
     if(st) st.innerHTML = '<span style="color:#C0392B;">❌ Gagal: ' + String(err.message).replace(/</g,'&lt;') + ' — ketuk Kirim untuk mengulang.</span>';
-    if(b){ b.disabled = false; b.textContent = '📤 Kirim serah terima'; }
-    toast('Serah terima gagal: ' + err.message, 'err');
+    if(b){ b.disabled = false; b.textContent = '📤 Kirim ' + (setting ? 'foto setting' : 'serah terima'); }
+    toast((setting ? 'Foto setting' : 'Serah terima') + ' gagal: ' + err.message, 'err');
   }
 }
 let OD_TERAKHIR_ = null;
