@@ -3839,7 +3839,7 @@ function jwGabungBuka_(){
 // ══ Tab Jadwal: daftar order 7 hari terakhir yang tombol survey Google Maps-nya sudah aktif (pemilik, 28/12) ══
 function jwSurveyTampil_(){
   const box = document.getElementById('jw-survey'); if(!box) return;
-  if(!(CURRENT_USER && isFullAccessRole(CURRENT_USER.role))){ box.innerHTML = ''; return; }
+  if(!(CURRENT_USER && ['admin','sales','finance'].includes(String(CURRENT_USER.role||'').toLowerCase()))){ box.innerHTML = ''; return; } // order lalu hanya admin, sales, finance
   const now = Date.now(), batas = new Date(now - 7 * 864e5 + 7 * 3600e3).toISOString().slice(0, 10);
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const list = allOrders.filter(o => o.status !== 'Batal' && String(o.tanggal_kirim||'').slice(0,10) >= batas && odSurveyWaktuOk_(o, now) && odPemesan_(o).hp)
