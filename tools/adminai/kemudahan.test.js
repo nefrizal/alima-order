@@ -66,3 +66,34 @@ test('isian bebas sebagian ("50 kotak besok") → sisa yang kurang (Jam) ditanya
   assert.equal(r.teks, 'KURANG jam');
   assert.equal(ambil().jumlah, 50);
 });
+
+// (3) Voice note di langkah formulir 1 (pemilik, 29/12)
+function siapSuara(media) {
+  const { g, ambil } = siapForm();
+  g.ambilUbahAI_ = () => ST();
+  g.aiSedangDiserahkan_ = () => false;
+  g.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 200, getBlob: () => ({ getBytes: () => [1, 2, 3] }) }) };
+  g.Utilities.base64Encode = () => 'QUJD';
+  let kirimGemini = null;
+  g.panggilGemini_ = body => { kirimGemini = body; return { ok: true, data: { candidates: [{ content: { parts: [{ text: 'Lima puluh kotak besok jam 11.' }] } }] } }; };
+  const keb = { media: media };
+  return { g, ambil, keb, gemini: () => kirimGemini };
+}
+test('voice note TANPA link (paket Fonnte sekarang) di formulir → petunjuk ketik / mikrofon keyboard / ADMIN', () => {
+  const { g, keb } = siapSuara({ url: '', ext: '' });
+  const r = g.balasAI_('62811', 'non-text message', keb);
+  assert.match(r.teks, /pesan suara belum bisa kami dengar/);
+  assert.match(r.teks, /50 kotak besok jam 11/);
+  assert.match(r.teks, /ADMIN/);
+});
+test('voice note DENGAN link audio → ditranskrip Gemini lalu mengisi Qty, tanggal, jam', () => {
+  const { g, ambil, keb, gemini } = siapSuara({ url: 'https://x/a.ogg', ext: 'ogg' });
+  const r = g.balasAI_('62811', 'non-text message', keb);
+  assert.equal(r.teks, '🎤 _"Lima puluh kotak besok jam 11."_\n\nRINGKASAN');
+  assert.equal(gemini().contents[0].parts[0].inline_data.mime_type, 'audio/ogg');
+  const s = ambil(); assert.equal(s.jumlah, 50); assert.equal(s.tgl, '2026-12-30'); assert.equal(s.jam, '11:00');
+});
+test('bebasFormAI_ membaca angka kata dari transkrip ("lima puluh kotak")', () => {
+  const b = siapkan().g.bebasFormAI_('lima puluh kotak besok jam sebelas');
+  assert.equal(b.jumlah, '50'); assert.equal(b.tgl, 'besok'); assert.equal(b.jam, '11');
+});
