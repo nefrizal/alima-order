@@ -44,3 +44,14 @@ test('nomor pilihan salah → minta ulang', () => {
   g.prosesNavAI_('62811', { tahap: 'paket', produk: 'pondokan', daftar: ['aneka pondokan'] }, '1', {});
   assert.match(g.prosesNavAI_('62811', simpan.st, '5', {}).teks, /tidak ada di daftar pilihan/);
 });
+
+// Paket custom (pemilik, 29/12): pilihan terakhir daftar jenis paket → arahkan ke admin pesanan custom
+test('daftar jenis paket diakhiri "Paket custom"; dipilih → nomor admin pesanan custom', () => {
+  const { g } = siapkan();
+  g.daftarProduk_ = () => ['nasi kotak', 'prasmanan'];
+  assert.match(g.daftarJenisPaketAI_(), /1\. nasi kotak\n2\. prasmanan\n3\. Paket custom\n\nKetik/i);
+  let hapus = 0; g.hapusUbahAI_ = () => { hapus++; };
+  const r = g.prosesNavAI_('62811', { tahap: 'jenis' }, '3', {});
+  assert.match(r.teks, /paket custom[\s\S]*\+62 822-8817-5957[\s\S]*wa\.me\/6282288175957/);
+  assert.equal(hapus, 1);
+});
