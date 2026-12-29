@@ -451,7 +451,7 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <div id="gf-porsi-chart"><div class="empty"><div class="eico">🍽️</div><p>Klik Refresh Grafik untuk memuat.</p></div></div>
   </div>
   <!-- akses tab terpisah: % belanja per komponen (bulan berjalan; klik batang = pop up grafik per komponen) — diisi renderHargaPorsiKomp_ -->
-  <div class="gf-sec" data-gf="gf_porsi_pct"><div id="gf-porsi-pct"></div></div>
+  <div class="gf-sec" data-gf="gf_porsi_pct gf_porsi_pct_lauk"><div id="gf-porsi-pct"></div></div>
 
   <div class="gf-sec" data-gf="gf_peng gf_peng_harian">
   <div class="stitle" style="margin-top:20px;">🧾 Daftar Belanja Bahan Baku per Tanggal <button class="gf-rf" title="Muat ulang daftar" onclick="muatBelanjaTgl_()">↻</button></div>
@@ -1791,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-28-survey-sekali';
+const FE_BUILD_ = '2026-12-29-komponen-lauk-akses';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4208,7 +4208,7 @@ let GF_OBS_ = null;
 function gfMuatGrup_(grup){
   if(GF_SUDAH_[grup]) return; GF_SUDAH_[grup] = true;
   const g = gfBoleh_, a = GF_AMBIL_;
-  const gP = ['gf_porsi','gf_porsi_pct'].some(g); // 2 grafik harga per porsi (akses terpisah, data sama)
+  const gP = ['gf_porsi','gf_porsi_pct','gf_porsi_pct_lauk'].some(g); // 2 grafik harga per porsi (akses terpisah, data sama)
   if(grup === 'jual'){ if(g('gf_bulanan') || g('gf_laba') || g('gf_peng') || gP) loadGrafik(false, a); }
   else if(grup === 'beli'){
     // rasio BPP/non-BPP/sisa butuh data penjualan & pembelian sekaligus
@@ -4230,7 +4230,7 @@ function loadGrafikSemua_(ambil){
   // dua grafik teratas langsung; sisanya menunggu mendekati layar (rootMargin 400px)
   gfMuatGrup_('jual');
   if(gfBoleh_('gf_laba') && gfBoleh_('gf_bulanan')) gfMuatGrup_('beli'); // garis laba kotor di grafik Sales: Bulanan (25/12)
-  const peta = { gf_harian:'jual', gf_bulanan:'jual', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_porsi:'beli', gf_porsi_pct:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_hutang:'cash', gf_saldo:'cash', gf_aruskas:'cash', gf_pelanggan:'cash', gf_ulang:'cash', gf_keblauk:'lauk', gf_laukpilih:'lauk', gf_tambahpilih:'lauk', gf_sayurpilih:'lauk' };
+  const peta = { gf_harian:'jual', gf_bulanan:'jual', gf_laba:'beli', gf_peng:'beli', gf_peng_harian:'beli', gf_porsi:'beli', gf_porsi_pct:'beli', gf_porsi_pct_lauk:'beli', gf_posisi:'cash', gf_piutang:'cash', gf_hutang:'cash', gf_saldo:'cash', gf_aruskas:'cash', gf_pelanggan:'cash', gf_ulang:'cash', gf_keblauk:'lauk', gf_laukpilih:'lauk', gf_tambahpilih:'lauk', gf_sayurpilih:'lauk' };
   const grupSec = el => String(el.dataset.gf).split(' ').map(k => peta[k]).find(Boolean); // section boleh punya >1 kunci
   const secs = Array.from(document.querySelectorAll('#panel-grafik .gf-sec, #panel-analisis .gf-sec')).filter(el => grupSec(el) && String(el.dataset.gf).split(' ').some(gfBoleh_));
   if(!('IntersectionObserver' in window)){ secs.forEach(el => gfMuatGrup_(grupSec(el))); return; }
@@ -5344,13 +5344,32 @@ function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
     const bl = t ? t.belanja || 0 : 0;
     const tg = idx >= 0 ? TARGET_PORSI_[targetPorsiKunci_(daftar[idx])] : null;
     return { nama, idx, bl, rpp: t ? t.rp : null, tg: tg > 0 ? tg : null, pct: bl / totBl[i] * 100 };
-  }).sort((x, y) => y.pct - x.pct);
-  const n = data.length, W = 360, step = W / n, bw = Math.max(8, step - 4), H = 120, top = 14, maks = Math.max(1, ...data.map(d => d.pct));
+  });
+  // 2 kelompok (pemilik, 29/12): LAUK UTAMA (kiri) | komponen lain (kanan), masing-masing urut terbesar → terkecil
+  const LAUK_ = ['Ayam','Total daging','Telur','Ikan fillet','Ikan ekor','Udang','Sotong','Lauk utama lain'];
+  // Kelompok lauk utama hanya untuk role pembelian, finance, support & admin (pemilik, 29/12)
+  // Akses Tab terpisah per kelompok: gf_porsi_pct_lauk (lauk utama) & gf_porsi_pct (komponen lain) (pemilik, 29/12)
+  const boleh = k => (typeof gfBoleh_ === 'function' ? gfBoleh_(k) : true);
+  const lihatLauk = boleh('gf_porsi_pct_lauk'), lihatLain = boleh('gf_porsi_pct');
+  const kel = [lihatLauk ? data.filter(d => LAUK_.includes(d.nama)) : [], lihatLain ? data.filter(d => !LAUK_.includes(d.nama)) : []].map(a => a.sort((x, y) => y.pct - x.pct));
+  if(!kel[0].length && !kel[1].length) return '';
+  const JEDA_ = kel[0].length && kel[1].length ? 1 : 0; // 1 slot kosong pemisah antarkelompok
+  const n = kel[0].length + kel[1].length + JEDA_, W = 360, step = W / n, bw = Math.max(8, step - 4), H = 120, top = 22, maks = Math.max(1, ...data.map(d => d.pct));
+  const slot = []; kel[0].forEach(d => slot.push(d)); if(JEDA_) slot.push(null); kel[1].forEach(d => slot.push(d));
   const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   // Rp/porsi dalam RIBU (mis. 8,5 = Rp 8.500) agar muat di atas/bawah batang yang sempit
   const rb = v => (v / 1000).toLocaleString('id-ID', { maximumFractionDigits: v < 10000 ? 1 : 0 });
-  let svg = `<line x1="0" y1="${top + H}" x2="${W}" y2="${top + H}" stroke="#EDE3D8"/>`;
-  data.forEach((d, k) => {
+  let svg = `<line x1="0" y1="${top + H}" x2="${kel[0].length * step}" y2="${top + H}" stroke="#EDE3D8"/><line x1="${(kel[0].length + JEDA_) * step}" y1="${top + H}" x2="${W}" y2="${top + H}" stroke="#EDE3D8"/>`;
+  // judul kelompok + total % kelompok
+  const jml = a => a.reduce((t, d) => t + d.pct, 0);
+  [[0, kel[0].length, 'Lauk utama', jml(kel[0])], [kel[0].length + JEDA_, kel[1].length, 'Komponen lain', jml(kel[1])]].forEach(([mulai, cnt, judul, p]) => {
+    if(!cnt) return;
+    const x0 = mulai * step, x1 = (mulai + cnt) * step;
+    svg += `<text x="${(x0 + x1) / 2}" y="-1" font-size="8.5" font-weight="700" fill="#5C4A3A" text-anchor="middle">${judul} · ${fPct(p)}</text>`
+      + `<line x1="${x0 + 2}" y1="3" x2="${x1 - 2}" y2="3" stroke="#B5AAA0" stroke-width="1"/>`;
+  });
+  slot.forEach((d, k) => {
+    if(!d) return;
     const x = k * step + (step - bw) / 2, cx = x + bw / 2, hh = d.pct > 0 ? Math.max(2, d.pct / maks * H) : 0, y = top + H - hh;
     const tip = esc(`${d.nama} · ${formatBulanLabel_(b)} (s.d. hari ini) · belanja ${rp(d.bl)} = ${fPct(d.pct)} dari total belanja komponen ${rp(totBl[i])}${d.rpp !== null ? ' · aktual ' + rp(d.rpp) + '/porsi' : ''}${d.tg ? ' · target ' + rp(d.tg) + '/porsi' : ''}`);
     const klik = d.idx >= 0 ? ` style="cursor:pointer;" onclick="bukaPorsiKartu_(${d.idx})"` : '';
@@ -5363,9 +5382,14 @@ function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
     // target: di DALAM batang bagian atas (putih); batang terlalu pendek → di atas angka aktual (hijau)
     if(d.tg) svg += hh >= 13 ? `<text x="${cx}" y="${y + 9}" font-size="7" font-weight="700" fill="#fff" text-anchor="middle">${rb(d.tg)}</text>`
       : `<text x="${cx}" y="${y - (d.rpp !== null ? 11 : 3)}" font-size="7" font-weight="700" fill="#1B7A4A" text-anchor="middle">${rb(d.tg)}</text>`;
+    // Lauk utama: selisih aktual − target (Rp/porsi, ribu) ditulis vertikal di dalam batang (pemilik, 29/12)
+    if(LAUK_.includes(d.nama) && d.tg && d.rpp !== null && hh >= 26) {
+      const sel = d.rpp - d.tg, t = (sel > 0 ? '+' : sel < 0 ? '−' : '±') + rb(Math.abs(sel));
+      svg += `<text transform="translate(${cx + 2.5},${top + H - 3}) rotate(-90)" font-size="7.5" font-weight="700" fill="#fff" text-anchor="start">${t}</text>`;
+    }
     svg += `<text transform="translate(${cx + 2.5},${top + H + 5}) rotate(-90)" font-size="8.5" fill="#5C4A3A" text-anchor="end">${esc(d.nama)}</text></g>`;
   });
-  return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · tinggi batang = porsi belanja (Pareto: terbesar → terkecil) · angka di atas batang = Rp/porsi aktual (merah = di atas target), angka putih di dalam batang = target; dalam ribu Rp (8,5 = Rp 8.500) · batang <b style="color:#C0392B">merah</b> = aktual &gt; 20% di atas target, <b style="color:#2a78d6">biru</b> = masih dalam batas, <b style="color:#9C8F84">abu-abu</b> = belum ada target</span></div>
+  return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · 2 kelompok (akses tab terpisah): lauk utama (kiri; angka vertikal di batang = selisih aktual − target Rp/porsi) &amp; komponen lain (kanan), masing-masing urut terbesar → terkecil · tinggi batang = porsi belanja · angka di atas batang = Rp/porsi aktual (merah = di atas target), angka putih di dalam batang = target; dalam ribu Rp (8,5 = Rp 8.500) · batang <b style="color:#C0392B">merah</b> = aktual &gt; 20% di atas target, <b style="color:#2a78d6">biru</b> = masih dalam batas, <b style="color:#9C8F84">abu-abu</b> = belum ada target</span></div>
     <svg width="100%" viewBox="-4 -8 ${W + 8} ${top + H + 92}" style="display:block;margin-top:4px;">${svg}</svg>
     <div style="font-size:10px;color:var(--inks);">% = belanja komponen ÷ total belanja semua komponen bulan ini (${rp(totBl[i])}; termasuk sambal lain yang tidak ditampilkan di sini). Sentuh batang = rincian; klik = grafik per bulan komponen itu.</div>`;
 }
