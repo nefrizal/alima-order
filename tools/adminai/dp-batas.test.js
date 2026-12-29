@@ -35,3 +35,25 @@ test('dpBatasDp_ = waktu pesan DP + DP_BATAS_MENIT_', () => {
   const { g } = siapDp(0);
   assert.equal(g.dpBatasDp_(1000), 1000 + 2 * 60000); // DP_BATAS_MENIT_ = 2 (uji)
 });
+
+// Waktu habis tanpa bukti → WA otomatis ke pelanggan (trigger tiap menit)
+test('cekDpKadaluarsa: lewat batas → WA "waktu … habis", draft Batal, data dihapus; belum lewat → dibiarkan', () => {
+  const { g, data, batal } = siapDp(3);
+  data.dp_hp_62822 = JSON.stringify({ input: {}, nama: 'budi', sebutan: 'Bapak', t: Date.now() });
+  data.dp_5 = JSON.stringify({ hp: '62833' });
+  const kirim = [];
+  g.dpData_ = (() => { const f = g.dpData_; return () => Object.assign(f(), { getProperties: () => Object.assign({}, data) }); })();
+  g.tokenAlima_ = () => 'TOK';
+  g.kirimFonnteDenganToken_ = (t, pl) => { kirim.push(pl); return { status: true }; };
+  g.sebutanPercakapan_ = s => (s === 'Ibu' ? 'Bu' : s === 'Bapak' ? 'Pak' : 'Kak');
+  g.kapitalKata_ = s => String(s).replace(/(^|\s)\S/g, c => c.toUpperCase());
+  g.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) };
+  const r = g.cekDpKadaluarsa();
+  assert.equal(kirim.length, 1);
+  assert.equal(kirim[0].target, '62811');
+  assert.match(kirim[0].message, /^Mohon maaf, waktu Bu Sari habis, silakan ulangi order dari awal\.\nJika sudah transfer namun bukti belum sempat dikirim, silakan hubungi admin kami \(ketik \*ADMIN\*\)\. Terima kasih 🙏$/);
+  assert.deepEqual(batal, ['62811']);
+  assert.equal(data.dp_hp_62811, undefined);
+  assert.ok(data.dp_hp_62822);
+  assert.equal(r.kadaluarsa, 1);
+});
