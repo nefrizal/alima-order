@@ -48,7 +48,7 @@ test('pilihan bertahap per jenis paket: tahap 1 = y1+y2 kolom itu, tahap 2 = sem
   assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '', k }, 1)), ['sambal terasi', 'sambal ijo']);
   assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam', k }, 1)), ['ayam bakar padang', 'ayam goreng kremes']);
   assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam', k: 'prasmanan' }, 1)), ['ayam goreng kremes', 'ayam bakar padang']);
-  assert.equal(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam', k }, 2).list.length, 3);
+  assert.equal(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam', k }, 2).list.length, 2); // tanpa 'pilihan lain' (pemilik 29/12)
 });
 
 test('tumpeng "tumpeng B (30 porsi)" → kolom "tumpeng 30 porsi": semua y1 jadi isi tetap', () => {

@@ -34,22 +34,22 @@ test('slotDefault_: tiap grup 1 default = y1 pertama; lauk utama = y1 pertama pe
   assert.deepEqual(lihat, ['nasi:Nasi putih', 'lauk utama:Ayam bakar padang', 'lauk utama:Ikan fillet asam manis', 'sambal:Sambal terasi', 'buah:Jeruk']);
 });
 
-test('opsiBertahap_ tampilan pertama = y1 + y2 (y1 di atas), ada pilihan lain', () => {
+test('opsiBertahap_ = y1 + y2 saja (y1 di atas), tanpa pilihan lain (pemilik 29/12)', () => {
   const r = siapkan().opsiBertahap_({ g: 'sambal', p: '' }, 1);
   assert.deepEqual(nama(r), ['Sambal terasi', 'Sambal ijo', 'Sambal merah']);
-  assert.equal(r.tahap, 1); assert.equal(r.adaLagi, true);
+  assert.equal(r.tahap, 1); assert.equal(r.adaLagi, false);
 });
 
-test('opsiBertahap_ "0" (tahap 2) = semua (urut y1, y2, lalu urutan sheet)', () => {
+test('opsiBertahap_ tahap 2 tidak lagi menampilkan item tanpa tanda', () => {
   const r = siapkan().opsiBertahap_({ g: 'sambal', p: '' }, 2);
-  assert.deepEqual(nama(r), ['Sambal terasi', 'Sambal ijo', 'Sambal merah', 'Sambal matah']);
+  assert.deepEqual(nama(r), ['Sambal terasi', 'Sambal ijo', 'Sambal merah']);
   assert.equal(r.adaLagi, false);
 });
 
 test('opsiBertahap_ lauk utama difilter per protein', () => {
   const g = siapkan();
   assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 1)), ['Ayam bakar padang', 'Ayam goreng kalasan', 'Ayam rendang']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 2)), ['Ayam bakar padang', 'Ayam goreng kalasan', 'Ayam rendang', 'Ayam kremes']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 2)), ['Ayam bakar padang', 'Ayam goreng kalasan', 'Ayam rendang']);
 });
 
 test('opsiBertahap_: grup tanpa y1/y2 → langsung semua', () => {
@@ -92,7 +92,7 @@ test('hanya kolom H "3 besar": y1 = tahap 1 & y1 pertama = default paket; kolom 
   assert.deepEqual(Array.from(g.slotDefault_('nasi kotak', 'nasi kotak ayam'), x => x.g + ':' + x.v),
     ['lauk utama:Ayam goreng kalasan', 'sambal:Sambal ijo']);       // packaging hanya "ya" di J → bukan default
   assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 1)), ['Sambal ijo', 'Sambal merah']);
-  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 2)), ['Sambal ijo', 'Sambal merah', 'Sambal terasi', 'Sambal matah']);
+  assert.deepEqual(nama(g.opsiBertahap_({ g: 'sambal', p: '' }, 2)), ['Sambal ijo', 'Sambal merah']);
   assert.deepEqual(nama(g.opsiBertahap_({ g: 'lauk utama', p: 'ayam' }, 1)), ['Ayam goreng kalasan', 'Ayam rendang']);
 });
 
