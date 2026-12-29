@@ -90,6 +90,49 @@ test('Jumlah kue dari kolom untuk paket snack', () => {
   assert.deepEqual(isi(g, 'snack kotak', 'Snack Rapat'), ['Kue 1:bolu gulung', 'Kue 2:lemper']);
 });
 
+// ── Tab penghubung "PaketMenu" (pemilik, 29/12): 1 paket bisa banyak pilihan isi, 1 template dipakai banyak paket ──
+function siapPM(pm) {
+  const g = siapkan();
+  g.masterUntukBalasan_ = () => ({ paket: { sarapan: [{ nama: 'Sarapan (box)' }], pondokan: [{ nama: 'aneka pondokan' }] }, menu: {}, paket_menu: pm });
+  return g;
+}
+const PM = [
+  { paket: 'Sarapan (box)', pilihan: 'Nasi kotak', template: 'nasi kotak', lauk: 'ayam' },
+  { paket: 'Sarapan (box)', pilihan: 'Prasmanan', template: 'prasmanan', lauk: 'ayam', harga: 10 },
+  { paket: 'aneka pondokan', pilihan: 'Prasmanan', template: 'prasmanan', lauk: 'ayam' },
+];
+test('pilihanPaket_: daftar pilihan isi suatu paket', () => {
+  assert.deepEqual(Array.from(siapPM(PM).pilihanPaket_('sarapan (box)'), x => x.pilihan), ['Nasi kotak', 'Prasmanan']);
+  assert.equal(siapPM(PM).pilihanPaket_('nasi kotak ayam').length, 0);
+});
+test('slotDefault_ memakai template pilihan yang dipilih', () => {
+  const g = siapPM(PM);
+  assert.equal(g.kolomMenu_('sarapan', 'Sarapan (box)', 'Prasmanan'), 'prasmanan');
+  assert.equal(g.kolomMenu_('sarapan', 'Sarapan (box)', 'Nasi kotak'), 'nasi kotak');
+  assert.ok(Array.from(g.slotDefault_('sarapan', 'Sarapan (box)', 'Nasi kotak'), x => x.v).includes('kotak warna 19x19'));
+  assert.ok(!Array.from(g.slotDefault_('sarapan', 'Sarapan (box)', 'Prasmanan'), x => x.v).includes('kotak warna 19x19'));
+});
+test('template yang sama dipakai paket lain (pondokan)', () => {
+  assert.equal(siapPM(PM).kolomMenu_('pondokan', 'aneka pondokan', ''), 'prasmanan');
+});
+test('pilihan kosong & paket banyak pilihan → pilihan pertama', () => {
+  assert.equal(siapPM(PM).kolomMenu_('sarapan', 'Sarapan (box)', ''), 'nasi kotak');
+});
+
+// Kolom milik paket itu sendiri (judul = nama paket, pemilik 29/12) = isi lengkap: SEMUA y1 masuk (boleh >1 per grup, minuman ikut)
+test('kolom per paket: semua y1 jadi isi, lauk diberi protein masing-masing', () => {
+  const g = muatGas('KataKunciBackend.js');
+  const S = [['Group', 'Item', 'Bahan Dasar', 'gramasi', 'Prasmanan VIP'],
+    ['lauk utama', 'ayam bakar padang', 'ayam', '', 'y1'], ['lauk utama', 'udang goreng nestum', 'udang', '', 'y1'], ['lauk utama', 'udang balado', 'udang', '', 'y2'],
+    ['sayur', 'sop mutiara', '', '', 'y1'], ['sayur', 'tumis kailan', '', '', 'y1'], ['minuman', 'jus mangga', '', '', 'y1'], ['nasi', 'nasi putih', '', '', '']];
+  g.CacheService = { getScriptCache: () => ({ get: () => null, put: () => {} }) };
+  g.sheetTabMenuGramasi_ = () => ({ getDataRange: () => ({ getValues: () => S }) });
+  g.frekuensiOrders_ = () => ({});
+  g.masterUntukBalasan_ = () => ({ paket: {}, menu: {}, paket_menu: [] });
+  const s = Array.from(g.slotDefault_('prasmanan', 'Prasmanan VIP'), x => x.g + ':' + x.v + (x.p ? '(' + x.p + ')' : ''));
+  assert.deepEqual(s, ['lauk utama:ayam bakar padang(ayam)', 'lauk utama:udang goreng nestum(udang)', 'sayur:sop mutiara', 'sayur:tumis kailan', 'minuman:jus mangga']);
+});
+
 test('jenis paket tanpa kolom → kolomMenu_ kosong (perilaku lama)', () => {
   assert.equal(siapkan().kolomMenu_('aqiqah', 'aqiqah kotak'), '');
 });
