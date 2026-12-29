@@ -61,7 +61,7 @@ test('ringkasan: item bernomor 1..10 + "ketik nomor untuk perubahan item tersebu
     '12 ⏰ Jam 11.00',
     '13 📍 Pjb2',
   ].join('\n')), t);
-  assert.match(t, /\n-----------------------------------------\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
+  assert.match(t, /\n-----------------------------------------\nmohon di cek dengan seksama setiap baris\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
 });
 
 function setelahCatat(o) {

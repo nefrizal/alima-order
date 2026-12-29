@@ -39,7 +39,7 @@ test('OK di susunan menu → formulir 1 (Paket + harga / Qty / Tggl / Jam), alam
   assert.match(balas(g, 'OK'), /^Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27\.000\nQty : \nTggl : \nJam : \n\n_Atau ketik saja, mis\.: 50 kotak besok jam 11_\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
   const r = balas(g, 'Qty : 100\nTggl : 26 des\nJam : 11');
   assert.match(r, /0 Qty 100 kotak/);
-  assert.match(r, /📍 Pjb2 \(= order sebelumnya\)/);
+  assert.match(r, /📍 Pjb2/);
 });
 
 test('jumlah → hari/tanggal → jam → alamat → ringkasan & draft tercatat', () => {
@@ -211,7 +211,7 @@ function ringkasanAkhir() { const s = sampaiPenerima(); s.r = balas(s.g, '='); r
 test('ringkasan: 📅 📍 👤 bernomor lanjutan (menu 1–2 → 3, 4, 5); ajakan ubah di bawah total', () => {
   const { r } = ringkasanAkhir();
   assert.match(r, /0 Qty 100 kotak\n-----------------------------------------\n1 Nasi putih\n2 Ayam bakar padang\n-----------------------------------------\n3 📅 Sabtu, 26 Desember 2026\n4 ⏰ Jam 11\.00\n5 📍 Pjb2\n6 👤 Penerima: Nefrizal · 62852/);
-  assert.match(r, /💰 Total[^\n]*\n(?:[^\n]*\n)*?-----------------------------------------\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
+  assert.match(r, /💰 Total[^\n]*\n(?:[^\n]*\n)*?-----------------------------------------\nmohon di cek dengan seksama setiap baris\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
 });
 test('ketik nomor 📍 → tanya alamat → ringkasan baru (penerima tetap)', () => {
   const { g } = ringkasanAkhir();

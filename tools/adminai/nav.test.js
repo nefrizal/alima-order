@@ -78,8 +78,8 @@ test('pilih paket → formulir 1: Paket + harga / Qty / Tggl / Jam', () => {
 test('formulir 1 diisi (disalin, label Tggl) → langsung ringkasan, tanpa susunan menu terpisah', () => {
   const { g, baris } = sampaiForm1(kebL);
   const r = g.balasAI_('62852', 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27.000\nQty : 25\nTggl : 26 des\nJam : 11', kebL).teks;
-  assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\n\nPaket Nasi Kotak Ayam\n0 Qty 25 kotak\n-----------------------------------------\n1 Nasi putih\n2 Ayam bakar padang\n3 Sambal terasi\n-----------------------------------------\n4 📅 Sabtu, 26 Desember 2026\n5 ⏰ Jam 11\.00\n6 📍 Pjb2 \(= order sebelumnya\)\n7 👤 Penerima: Nefrizal · 62852 \(= order sebelumnya\)/);
-  assert.match(r, /\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
+  assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\n\nPaket Nasi Kotak Ayam\n0 Qty 25 kotak\n-----------------------------------------\n1 Nasi putih\n2 Ayam bakar padang\n3 Sambal terasi\n-----------------------------------------\n4 📅 Sabtu, 26 Desember 2026\n5 ⏰ Jam 11\.00\n6 📍 Pjb2\n7 👤 Penerima: Nefrizal · 62852/);
+  assert.match(r, /\nmohon di cek dengan seksama setiap baris\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
   assert.doesNotMatch(r, /susunan menu/);
   assert.equal(baris.length, 1);
   assert.equal(baris[0][0].lauk_utama, 'Ayam bakar padang');   // lauk rekomendasi ikut tercatat
@@ -119,7 +119,7 @@ test('alamat diubah lewat nomornya → tanda (order sebelumnya) hilang untuk ala
   g.balasAI_('62852', '25\n26 des\n11', kebL);
   g.balasAI_('62852', '6', kebL);
   const r = g.balasAI_('62852', 'Tiban Indah', kebL).teks;
-  assert.match(r, /6 📍 Tiban Indah\n7 👤 Penerima: Nefrizal · 62852 \(= order sebelumnya\)/);
+  assert.match(r, /6 📍 Tiban Indah\n7 👤 Penerima: Nefrizal · 62852/);
 });
 
 // (pemilik, 24/12) Qty di bawah batas gratis → konfirmasi charge sebelum ringkasan: ok lanjut, b kembali isi formulir
@@ -162,8 +162,9 @@ test('format ringkasan: "Paket …", garis pemisah antarbagian, petunjuk "angka 
   assert.ok(r.includes([
     'Paket Nasi Kotak Ayam', '0 Qty 50 kotak', G,
     '1 Nasi putih', '2 Ayam bakar padang', '3 Sambal terasi', G,
-    '4 📅 Sabtu, 26 Desember 2026', '5 ⏰ Jam 11.00', '6 📍 Pjb2 (= order sebelumnya)', '7 👤 Penerima: Nefrizal · 62852 (= order sebelumnya)', G,
+    '4 📅 Sabtu, 26 Desember 2026', '5 ⏰ Jam 11.00', '6 📍 Pjb2', '7 👤 Penerima: Nefrizal · 62852', G,
     '💰 Total Rp. 1.350.000,-', G,
+    'mohon di cek dengan seksama setiap baris',
     '*ketik* angka di kiri baris untuk merubah baris tersebut', '',
     'ketik *OK* jika pesanan sudah sesuai, ketik *B* jika batal',
   ].join('\n')), r);
