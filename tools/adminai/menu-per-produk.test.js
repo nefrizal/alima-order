@@ -69,6 +69,27 @@ test('lauk per protein: tak ada y1/y2 protein itu di kolom jenis paket → tidak
   assert.ok(!Array.from(g.slotDefault_('nasi kotak', 'nasi kotak udang'), x => x.g).includes('lauk utama'));
 });
 
+// ── Kolom baru tab Paket (pemilik, 29/12): Template Menu, Lauk utama, Jumlah kue ──
+function siapPaket(paket) {
+  const g = siapkan();
+  g.masterUntukBalasan_ = () => ({ paket: paket, menu: {} });
+  return g;
+}
+test('Template Menu: paket bernama bebas memakai kolom template yang ditulis', () => {
+  const g = siapPaket({ sarapan: [{ nama: 'Nasi Lemak Ayam (box)', template: 'prasmanan', lauk: 'ayam' }] });
+  assert.equal(g.kolomMenu_('sarapan', 'Nasi Lemak Ayam (box)'), 'prasmanan');
+  assert.deepEqual(isi(g, 'sarapan', 'Nasi Lemak Ayam (box)'), ['nasi:nasi putih', 'lauk utama:ayam goreng kremes', 'sambal:sambal terasi']);
+});
+test('Lauk utama dari kolom, bukan dari nama paket', () => {
+  const g = siapPaket({ 'nasi kotak': [{ nama: 'Paket Hemat Spesial', template: 'nasi kotak', lauk: 'ayam, udang' }] });
+  const s = Array.from(g.slotDefault_('nasi kotak', 'Paket Hemat Spesial'), x => x.g + ':' + x.p);
+  assert.deepEqual(s.filter(x => x.startsWith('lauk')), ['lauk utama:ayam']); // udang tak bertanda di kolom nasi kotak → tidak ada
+});
+test('Jumlah kue dari kolom untuk paket snack', () => {
+  const g = siapPaket({ 'snack kotak': [{ nama: 'Snack Rapat', template: 'snack kotak', jumlah_kue: 2 }] });
+  assert.deepEqual(isi(g, 'snack kotak', 'Snack Rapat'), ['Kue 1:bolu gulung', 'Kue 2:lemper']);
+});
+
 test('jenis paket tanpa kolom → kolomMenu_ kosong (perilaku lama)', () => {
   assert.equal(siapkan().kolomMenu_('aqiqah', 'aqiqah kotak'), '');
 });
