@@ -127,7 +127,7 @@ function siapForm() {
 }
 test('formulir 1: Qty (min. N pax) / Tggl (paling cepat …) / Jam (paling cepat …)', () => {
   const t = siapForm().teksFormAI_({ fase: 1, input: { produk: 'sarapan', paket: 'nasi lemak lengkap (hidang)' } }, {}, '');
-  assert.equal(t, 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Lemak Lengkap (hidang) — Rp23.000\nQty (min. 50 pax) : \nTggl (paling cepat 28 des 26) : \nJam (paling cepat 11.00) : ');
+  assert.equal(t, 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Lemak Lengkap (hidang) — Rp23.000\nQty (min. 50 pax) : \nTggl (paling cepat 28 des 26) : \nJam (paling cepat 11.00) : \n\n_Atau ketik saja, mis.: 50 kotak besok jam 11_\n\n_Ketik *ADMIN* untuk dibantu langsung oleh admin._');
 });
 test('formulir 1 disalin beserta keterangan kurung → angka di kurung tidak terbaca sebagai isi', () => {
   const g = siapForm();
@@ -141,13 +141,13 @@ test('formulir 1 disalin beserta keterangan kurung → angka di kurung tidak ter
     'Qty (min. 50 pax) : 60\nTggl (paling cepat 28 des 26) : 30 des\nJam (paling cepat 11.00) : ', { nama: 'X' });
   assert.equal(simpan.jumlah, 60);
   assert.equal(simpan.tgl, '2026-12-30');
-  assert.match(r.teks, /\nJam \(paling cepat 11\.00\) : $/);
+  assert.match(r.teks, /\nJam \(paling cepat 11\.00\) : \n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
 });
 
-test('pesan custom menyebut batas tanggal dan nomor admin pesanan custom', () => {
+test('pesan custom menyebut batas tanggal dan ajakan ketik ADMIN (bukan nomor bot)', () => {
   const t = siapkan().teksPesananCustom_(HARI_INI);
   assert.match(t, /25 Jan 2027/);
-  assert.match(t, /\+62 822-8817-5957/);
-  assert.match(t, /wa\.me\/6282288175957/);
+  assert.match(t, /Ketik \*ADMIN\*/);
+  assert.doesNotMatch(t, /822-8817-5957/);
   assert.match(t, /pesanan custom/i);
 });

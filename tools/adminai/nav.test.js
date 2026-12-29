@@ -72,14 +72,14 @@ function sampaiForm1(k) {
 
 test('pilih paket → formulir 1: Paket + harga / Qty / Tggl / Jam', () => {
   const { form1 } = sampaiForm1(kebL);
-  assert.match(form1, /^Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27\.000\nQty : \nTggl : \nJam : $/);
+  assert.match(form1, /^Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27\.000\nQty : \nTggl : \nJam : \n\n_Atau ketik saja, mis\.: 50 kotak besok jam 11_\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
 });
 
 test('formulir 1 diisi (disalin, label Tggl) → langsung ringkasan, tanpa susunan menu terpisah', () => {
   const { g, baris } = sampaiForm1(kebL);
   const r = g.balasAI_('62852', 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27.000\nQty : 25\nTggl : 26 des\nJam : 11', kebL).teks;
   assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\n\nPaket Nasi Kotak Ayam\n0 Qty 25 kotak\n-----------------------------------------\n1 Nasi putih\n2 Ayam bakar padang\n3 Sambal terasi\n-----------------------------------------\n4 📅 Sabtu, 26 Desember 2026\n5 ⏰ Jam 11\.00\n6 📍 Pjb2 \(= order sebelumnya\)\n7 👤 Penerima: Nefrizal · 62852 \(= order sebelumnya\)/);
-  assert.match(r, /\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal$/);
+  assert.match(r, /\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
   assert.doesNotMatch(r, /susunan menu/);
   assert.equal(baris.length, 1);
   assert.equal(baris[0][0].lauk_utama, 'Ayam bakar padang');   // lauk rekomendasi ikut tercatat

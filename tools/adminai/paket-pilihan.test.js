@@ -50,8 +50,11 @@ test('daftar jenis paket diakhiri "Paket custom"; dipilih → nomor admin pesana
   const { g } = siapkan();
   g.daftarProduk_ = () => ['nasi kotak', 'prasmanan'];
   assert.match(g.daftarJenisPaketAI_(), /1\. nasi kotak\n2\. prasmanan\n3\. Paket custom\n\nKetik/i);
-  let hapus = 0; g.hapusUbahAI_ = () => { hapus++; };
+  let hapus = 0, alarm = 0, serah = null; g.hapusUbahAI_ = () => { hapus++; };
+  g.kirimPeringatanAdmin_ = (p, k, alasan) => { alarm++; return ''; };
+  g.sapaNama_ = () => 'Pak Budi';
+  g.PropertiesService = { getScriptProperties: () => ({ setProperty: (k, v) => { serah = k; } }) };
   const r = g.prosesNavAI_('62811', { tahap: 'jenis' }, '3', {});
-  assert.match(r.teks, /paket custom[\s\S]*\+62 822-8817-5957[\s\S]*wa\.me\/6282288175957/);
-  assert.equal(hapus, 1);
+  assert.match(r.teks, /untuk \*paket custom\*, admin kami akan segera membalas di chat ini/);
+  assert.equal(hapus, 1); assert.equal(alarm, 1); assert.equal(serah, 'ai_serah_62811');
 });
