@@ -1791,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-30-menu-custom';
+const FE_BUILD_ = '2026-12-30-porsi-rinci-belanja';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -5438,13 +5438,20 @@ function bukaHargaPorsiKomp_(idx){
     <div style="font-size:10px;color:var(--inks);margin-top:6px;">% belanja = belanja komponen ÷ total belanja semua komponen bulan itu. Klik bulan = rincian belanja (tanggal, nama bahan, qty, harga satuan, jumlah).</div>`;
 }
 // Rincian belanja 1 komponen × 1 bulan (dari server): tanggal, nama bahan (supplier · No), qty, harga satuan, jumlah
-function bukaBelanjaPorsi_(idx, b){
-  const s = HARGA_PORSI_KOMP_[idx]; if(!s) return;
+function bukaBelanjaPorsi_(idx, b){ const s = HARGA_PORSI_KOMP_[idx]; if(s) belanjaPorsiRinci_(s, b, `bukaHargaPorsiKomp_(${idx})`); }
+// Popup Total bahan per porsi: klik komponen → rincian belanja bulan berjalan (pemilik, 30/12)
+function bukaBelanjaTotalPorsi_(i){
+  if(!HARGA_PORSI_) return; const s = HARGA_PORSI_.D.seri[i]; if(!s) return;
+  const D = HARGA_PORSI_.D, b = D.bulan.indexOf(D.bulanIni) >= 0 ? D.bulanIni : D.bulan[D.bulan.length - 1];
+  belanjaPorsiRinci_(s, b, 'bukaHargaPorsi_(0)');
+}
+// Rincian belanja 1 seri (kartu komponen / baris tabel Total) × 1 bulan; kembaliJs = onclick tombol ← kembali
+function belanjaPorsiRinci_(s, b, kembaliJs){
   const esc = v => String(v || '').replace(/&/g,'&amp;').replace(/</g,'&lt;'), n = v => (Math.round(v*100)/100).toLocaleString('id-ID');
   const t = s.titik.find(x => x.b === b), judul = '🧾 Belanja ' + s.nama + ' — ' + formatBulanLabel_(b) + (t && t.berjalan ? ' (s.d. hari ini)' : '');
   CF_SUMBER_ = '<b>PermintaanBahan</b> (baris sudah dibeli: Sudah Dicetak = Ya / Baca Nota, bukan Batal)';
   tampilCfModal_(judul, []);
-  const body = document.getElementById('cf-modal-body'), kembali = `<button type="button" onclick="bukaHargaPorsiKomp_(${idx})" style="border:1px solid var(--bdr);background:var(--card);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer;margin-bottom:8px;">← kembali</button>`;
+  const body = document.getElementById('cf-modal-body'), kembali = `<button type="button" onclick="${kembaliJs}" style="border:1px solid var(--bdr);background:var(--card);border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer;margin-bottom:8px;">← kembali</button>`;
   body.innerHTML = kembali + '<div style="font-size:12px;color:var(--inks);">⏳ Memuat rincian belanja…</div>';
   // kartu gabungan (sub = "a,b,c"): ambil tiap sub lalu digabung
   const ambil = q => gasFetch(APP.GAS_URL + '?' + new URLSearchParams(Object.assign({ action: 'getBelanjaPorsiRinci', bulan: b }, q)).toString() + '&t=' + Date.now());
@@ -5595,9 +5602,9 @@ function bukaHargaPorsi_(idx){
   const th = 'padding:4px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;', td = 'padding:4px;border-bottom:1px solid var(--bdr);';
   document.getElementById('cf-modal-body').innerHTML = s.total
     ? `<table style="width:100%;font-size:11.5px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Komponen</th>${HARGA_PORSI_.D.bulan.map(b => `<th style="${th}">${formatBulanLabel_(b).slice(0,3)}</th>`).join('')}</tr>
-        ${HARGA_PORSI_.D.seri.map(x => `<tr><td style="${td}">${x.nama}</td>${x.titik.map(t => `<td style="${th}">${rp(t.rp)}${t.berjalan ? porsiPanah_(x.nama, t.b, t.rp) : ''}</td>`).join('')}</tr>`).join('')}
+        ${HARGA_PORSI_.D.seri.map((x, xi) => `<tr style="cursor:pointer;" onclick="bukaBelanjaTotalPorsi_(${xi})" title="Klik = detail belanja ${x.nama} bulan berjalan"><td style="${td}"><span style="color:var(--blu);text-decoration:underline;">${x.nama}</span></td>${x.titik.map(t => `<td style="${th}">${rp(t.rp)}${t.berjalan ? porsiPanah_(x.nama, t.b, t.rp) : ''}</td>`).join('')}</tr>`).join('')}
         <tr style="font-weight:700;"><td style="${td}">Total</td>${s.titik.map(t => `<td style="${th}">${rp(t.rp)}${t.berjalan ? porsiPanah_('Total', t.b, t.rp) : ''}</td>`).join('')}</tr></table>
-        <div style="font-size:10px;color:var(--inks);margin-top:6px;">Rupiah per porsi. Total = jumlah Rp/porsi semua komponen. Kolom bulan berjalan: <span style="color:#C0392B;font-weight:700;">▲</span> naik / <span style="color:#1B7A4A;font-weight:700;">▼</span> turun dibanding data sebelum refresh terakhir (sentuh panah = nilai sebelumnya).</div>`
+        <div style="font-size:10px;color:var(--inks);margin-top:6px;">Rupiah per porsi. Total = jumlah Rp/porsi semua komponen. Klik nama komponen = detail belanja bulan berjalan. Kolom bulan berjalan: <span style="color:#C0392B;font-weight:700;">▲</span> naik / <span style="color:#1B7A4A;font-weight:700;">▼</span> turun dibanding data sebelum refresh terakhir (sentuh panah = nilai sebelumnya).</div>`
     : `<table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="color:var(--inks);"><th style="${td}text-align:left;">Bulan</th><th style="${th}">Belanja ${s.kat}</th><th style="${th}">Porsi ${s.kol}</th><th style="${th}">Rp/porsi</th></tr>
         ${s.titik.map(t => `<tr><td style="${td}">${formatBulanLabel_(t.b)}${t.berjalan ? ' <span style="font-size:10px;color:var(--inks);">(berjalan)</span>' : ''}</td><td style="${th}">${rp(t.belanja)}</td><td style="${th}">${rp(t.porsi)}</td><td style="${th}font-weight:700;">${rp(t.rp)}</td></tr>`).join('')}</table>`;
 }
