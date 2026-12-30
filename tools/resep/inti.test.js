@@ -111,3 +111,10 @@ test('nama tab Menu dicocokkan tanpa isi kurung; beda ukuran porsi diberi catata
   assert.deepEqual([...rows.map(r => r.menuTab)].sort(), ['Sate Ayam (1 porsi 10 tusuk)', 'Sate Ayam (1 porsi =3 tusuk)']);
   assert.ok(rows.every(r => /ukuran porsi/i.test(r.catatan)));
 });
+
+test('alias "-" = bahan diabaikan (tidak masuk usulan, tidak menahan menu)', () => {
+  const data = { bumbu: {}, menu: [{ nama: ['Ayam serundeng'], bahan: [{ bahan: 'kuah', qty: 1, satuan: 'l' }, { bahan: 'ayam', qty: 1, satuan: 'kg' }], bumbu: [] }] };
+  const rows = g.susunUsulan_(data, cfgDasar({ alias: { kuah: '-' } })).filter(r => r.menuTab === 'Ayam serundeng');
+  assert.deepEqual([...rows.map(r => r.bahan)], ['ayam']);
+  assert.equal(rows[0].status, 'SIAP');
+});

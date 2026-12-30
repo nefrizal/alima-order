@@ -37,7 +37,7 @@ test('formulir terisi → disimpan ke tab Pelanggan, lalu sapaan + daftar jenis 
   assert.equal(disimpan[0].nama_instansi, 'PT ABC');
   assert.equal(disimpan[0].no_hp, '6281200');
   assert.equal(disimpan[0].id, '6281200');
-  assert.match(t, /^Halo Pak Nefrizal, selamat malam! Ada yang bisa kami bantu untuk pesanan katering hari ini\? 😊\n\nSilakan pilih jenis paket KSM Catering:\n\n1\. Nasi Kotak\n2\. Prasmanan/);
+  assert.match(t, /^Halo Pak Nefrizal, selamat malam! Vika di sini, Virtual Asisten KSM Katering\. Ada yang bisa kami bantu untuk pesanan katering hari ini\? 😊\n\n🎁 Pesan lewat Vika sampai pembayaran selesai, \*hemat Rp500\/pax\* untuk Nasi Kotak, Prasmanan, Coffee Break & Aqiqah\.\n\nSilakan pilih jenis paket KSM Catering:\n\n1\. Nasi Kotak\n2\. Prasmanan/);
   assert.equal(g.ambilUbahAI_('6281200').tahap, 'jenis'); // angka berikutnya = navigasi jenis paket
 });
 
@@ -81,5 +81,5 @@ test('sesi formulir tertinggal, nomor sudah terdaftar → tidak minta lengkapi, 
   g.balasAIGemini_ = () => ({ teks: 'Halo Pak Nefrizal, selamat datang kembali!', info: '' });
   const t = g.balasAI_('6281200', 'Halo', { sebutan: 'Bapak', nama: 'Nefrizal', diPelanggan: true }).teks;
   assert.doesNotMatch(t, /Mohon lengkapi/);
-  assert.match(t, /selamat datang kembali[\s\S]*1\. Nasi Kotak/);
+  assert.match(t, /^Halo Pak Nefrizal[^\n]*Vika di sini[\s\S]*1\. Nasi Kotak/);
 });

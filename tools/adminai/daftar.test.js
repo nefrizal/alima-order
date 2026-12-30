@@ -88,7 +88,7 @@ test('balasAI_: sapaan AI + daftar susunan kode; baris bernomor buatan AI dibuan
     g.jalankanToolAI_('tampilkan_daftar', { produk: '' }, hp, k);
     return { teks: 'Halo Pak Nefrizal, silakan pilih jenis paketnya 😊\n1. Nasi Kotak\n2. Prasmanan', info: '' };
   };
-  const r = g.balasAI_('62852', 'halo', {});
+  const r = g.balasAI_('62852', 'mau pesan', {});
   assert.match(r.teks, /^Halo Pak Nefrizal, silakan pilih jenis paketnya 😊\n\n/);
   assert.equal((r.teks.match(/Nasi Kotak/g) || []).length, 1);
   assert.match(r.teks, /3\. Custom/);
@@ -97,7 +97,7 @@ test('balasAI_: sapaan AI + daftar susunan kode; baris bernomor buatan AI dibuan
 test('balasAI_: AI tanpa teks / gagal setelah daftar → daftar tetap terkirim', () => {
   const g = siapkan();
   g.balasAIGemini_ = (hp, pesan, k) => { g.jalankanToolAI_('tampilkan_daftar', { produk: '' }, hp, k); return { teks: '', info: 'Gemini: jawaban kosong' }; };
-  assert.match(g.balasAI_('62852', 'halo', {}).teks, /^Silakan pilih/);
+  assert.match(g.balasAI_('62852', 'mau pesan', {}).teks, /^Silakan pilih/);
 });
 
 test('balasAI_: daftar tidak terbawa ke pesan berikutnya', () => {
@@ -152,7 +152,7 @@ test('sapaan "Halo" → daftar jenis paket ikut terkirim walau AI tidak memanggi
   const g = siapkan();
   g.balasAIGemini_ = () => { g.AI_RIWAYAT_ = [{ role: 'user', content: 'x' }, { role: 'assistant', content: 'y' }]; return { teks: 'Halo Pak Nefrizal! Mau pesan seperti biasa? 😊', info: '' }; };
   const r = g.balasAI_('62852', 'Halo', {});
-  assert.match(r.teks, /^Halo Pak Nefrizal! Mau pesan seperti biasa\? 😊\n\nSilakan pilih jenis paket/);
+  assert.match(r.teks, /^Halo Kak[^\n]*Vika di sini, Virtual Asisten KSM Katering[\s\S]*hemat Rp500\/pax[\s\S]*\n\nSilakan pilih jenis paket/);
   assert.match(r.teks, /1\. Nasi Kotak\n2\. Prasmanan\n3\. Custom/);
 });
 

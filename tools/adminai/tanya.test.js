@@ -54,7 +54,7 @@ test('jumlah → hari/tanggal → jam → alamat → ringkasan & draft tercatat'
   assert.match(r, /Paket Nasi Kotak Ayam\n0 Qty 100 kotak/);
   assert.match(r, /📅 Sabtu, 26 Desember 2026\n\d+ ⏰ Jam 15\.00/);
   assert.match(r, /📍 Pjb2/);
-  assert.match(r, /💰 Total Rp\. 2\.700\.000,-/);
+  assert.match(r, /💰 Total Rp\. 2\.650\.000,-/);
   assert.equal(baris.length, 1);
   assert.equal(baris[0][0].lauk_utama, 'Ayam bakar padang');
 });
@@ -142,11 +142,11 @@ function ringkasDengan(paketInfo, jumlah) {
 }
 test('ringkasan: "Total Rp. 2.700.000,-" + Delivery charge Rp. 0,- bila jumlah ≥ min gratis', () => {
   const r = ringkasDengan({ min_free_delivery: 50, delivery_charge: 60000 }, 100);
-  assert.match(r, /💰 Total Rp\. 2\.700\.000,-\n🚚 Delivery charge: Rp\. 0,-/);
+  assert.match(r, /💰 Total Rp\. 2\.650\.000,-\n🚚 Delivery charge: Rp\. 0,-/);
   assert.doesNotMatch(r, /Perkiraan|belum termasuk/);
 });
 test('ringkasan: jumlah < min gratis → Delivery charge sesuai kolom IDR', () => {
-  assert.match(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60000 }, 30), /💰 Total Rp\. 810\.000,-\n🚚 Delivery charge: Rp\. 60\.000,-/);
+  assert.match(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60000 }, 30), /💰 Total Rp\. 795\.000,-\n🚚 Delivery charge: Rp\. 60\.000,-/);
 });
 test('ringkasan: paket dengan service charge (prasmanan/coffee break) → baris "Service charge"', () => {
   const r = ringkasDengan({ min_free_service: 50, service_charge: 150000 }, 40);
@@ -155,7 +155,7 @@ test('ringkasan: paket dengan service charge (prasmanan/coffee break) → baris 
 });
 test('ringkasan: paket tanpa kolom charge (aqiqah) → tanpa baris charge', () => {
   const r = ringkasDengan({}, 2);
-  assert.match(r, /💰 Total Rp\. 54\.000,-/);
+  assert.match(r, /💰 Total Rp\. 53\.000,-/);
   assert.doesNotMatch(r, /charge/i);
 });
 
@@ -168,8 +168,8 @@ test('Min. Qty ada tapi nilai charge kosong → tanpa baris charge', () => {
 });
 
 test('baris Total bayar gabungan (Total + charge) setelah baris charge', () => {
-  assert.match(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60 }, 30), /💰 Total Rp\. 810\.000,-\n🚚 Delivery charge: Rp\. 60\.000,-\n💵 Total bayar: Rp\. 870\.000,-/);
-  assert.match(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60 }, 100), /🚚 Delivery charge: Rp\. 0,-\n💵 Total bayar: Rp\. 2\.700\.000,-/);
+  assert.match(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60 }, 30), /💰 Total Rp\. 795\.000,-\n🚚 Delivery charge: Rp\. 60\.000,-\n💵 Total bayar: Rp\. 855\.000,-/);
+  assert.match(ringkasDengan({ min_free_delivery: 50, delivery_charge: 60 }, 100), /🚚 Delivery charge: Rp\. 0,-\n💵 Total bayar: Rp\. 2\.650\.000,-/);
   assert.doesNotMatch(ringkasDengan({}, 2), /Total bayar/);   // tanpa charge → tidak perlu
 });
 
@@ -236,7 +236,7 @@ test('ringkasan akhir: ketik 0 → ubah Qty → ringkasan baru (total ikut berub
   assert.match(balas(g, '0'), /Berapa jumlah kotak/);
   const r = balas(g, '40');
   assert.match(r, /0 Qty 40 kotak/);
-  assert.match(r, /💰 Total Rp\. 1\.080\.000,-/);
+  assert.match(r, /💰 Total Rp\. 1\.060\.000,-/);
 });
 test('ringkasan akhir: ketik nomor ⏰ → hanya jam diubah', () => {
   const { g } = ringkasanAkhir();
@@ -248,7 +248,7 @@ test('setelah balasan 🙏, pesan berikutnya → order baru (sapaan + daftar jen
   const { g, baris } = ringkasanAkhir();
   balas(g, 'ok'); assert.equal(balas(g, 'ok'), '🙏');
   const r = balas(g, 'halo');
-  assert.match(r, /pesanan baru/i);
+  assert.match(r, /Vika di sini, Virtual Asisten KSM Katering/);
   assert.match(r, /1\. Nasi Kotak/i);
   assert.match(balas(g, '1'), /1. Nasi Kotak Ayam — Rp27.000/);   // navigasi order baru jalan
   assert.equal(baris.length, 1);                       // draft lama tetap

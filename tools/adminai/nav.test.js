@@ -163,7 +163,7 @@ test('format ringkasan: "Paket …", garis pemisah antarbagian, petunjuk "angka 
     'Paket Nasi Kotak Ayam', '0 Qty 50 kotak', G,
     '1 Nasi putih', '2 Ayam bakar padang', '3 Sambal terasi', G,
     '4 📅 Sabtu, 26 Desember 2026', '5 ⏰ Jam 11.00', '6 📍 Pjb2', '7 👤 Penerima: Nefrizal · 62852', G,
-    '💰 Total Rp. 1.350.000,-', G,
+    '🎁 Hemat Vika Rp500/pax: -Rp. 25.000,-', '💰 Total Rp. 1.325.000,-', G,
     'mohon di cek dengan seksama setiap baris',
     '*ketik* angka di kiri baris untuk merubah baris tersebut', '',
     'ketik *OK* jika pesanan sudah sesuai, ketik *B* jika batal',
@@ -174,7 +174,7 @@ test('ketik OK setelah ringkasan → "Pesanan sudah kami catat. Mohon transfer D
   const { g } = sampaiForm1(kebL);
   g.balasAI_('62852', '50\n26 des\n11', kebL);
   // (pemilik, 25/12) nilai DP disebut; nominal & no rekening di baris sendiri (monospace) supaya mudah disalin
-  assert.equal(g.balasAI_('62852', 'ok', kebL).teks, 'Pesanan sudah kami catat.\n\nMohon transfer DP 50% sebesar Rp675.000:\n```675000```\n\n' +
+  assert.equal(g.balasAI_('62852', 'ok', kebL).teks, 'Pesanan sudah kami catat.\n\nMohon transfer DP 50% sebesar Rp662.500:\n```662500```\n\n' +
     'ke rekening Bank Mandiri:\n```1090031113798```\na.n. PT. Katering Sukses Mandiri\n\nMohon share bukti transfer. Terima kasih 🙏');
 });
 
