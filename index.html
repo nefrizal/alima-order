@@ -1791,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-29-selisih-nominal';
+const FE_BUILD_ = '2026-12-30-menu-custom';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -2590,10 +2590,11 @@ async function loadMasterFromGAS(){
         renderProdukDropdownKeepSelection();
         renderQProdukDropdownKeepSelection();
       }
+      if(j?.success && j.menu_tab){ MENU_TAB_ = j.menu_tab; cSet('alima_menu_tab', j.menu_tab); }
       if(j?.success && j.menu && Object.keys(j.menu).length){
         MENU_DATA=j.menu;
         cSet('alima_menu', j.menu);
-        renderMenuGridKeepSelection(MENU_DATA);
+        if(menuCustomAktif_()) gridMenuSesuaiPaket_(); else renderMenuGridKeepSelection(MENU_DATA);
       }
     }).catch(()=>{
       if(!cachedPaket){
@@ -2605,7 +2606,7 @@ async function loadMasterFromGAS(){
     });
 }
 
-function renderMenuGrid(menuData){
+function renderMenuGrid(menuData, labels){
   const grid=document.getElementById('menu-dynamic-grid');
   const pGrid=document.getElementById('pilihan-lain-grid');
   const stat=document.getElementById('menu-status');
@@ -2630,7 +2631,7 @@ function renderMenuGrid(menuData){
     if(!opts) return;
     const fk=MENU_KEY_MAP[key]||key.replace(/\s+/g,'_');
     if(shown.has(fk))return;shown.add(fk);
-    const lbl=key.charAt(0).toUpperCase()+key.slice(1);
+    const lbl=(labels && labels[key]) || (key.charAt(0).toUpperCase()+key.slice(1)); // label group tab Menu utk paket custom (30/12)
     const sid='mdyn-'+fk;
     const ops=['—',...opts].map(o=>`<option value="${o==='—'?'':o}">${o}</option>`).join('');
     // Semua field komposisi menu pakai kotak pencarian custom (bukan native select),
@@ -2694,9 +2695,9 @@ function syncPilihanSearchLabels(){
 // Render ulang grid menu dengan data terbaru (mis. dari sheet ListMenu) TANPA menghapus
 // pilihan yang sudah dipilih user — pilihan yang sudah tidak ada di sheet otomatis hilang
 // dari dropdown (sesuai perilaku yang diharapkan), pilihan lain tetap dipertahankan.
-function renderMenuGridKeepSelection(menuData){
+function renderMenuGridKeepSelection(menuData, labels){
   const prev = collectMenuValues(); // {field: value, ...} dari selects sebelum dirender ulang
-  renderMenuGrid(menuData);
+  renderMenuGrid(menuData, labels);
   Object.entries(prev).forEach(([fk, val]) => {
     if(!val) return;
     const sel = document.getElementById('mdyn-'+fk);
@@ -2800,15 +2801,43 @@ function findProdukByPaket(paketNama){
   }
   return '';
 }
+// ── Produk / paket CUSTOM (pemilik, 30/12): grid menu = SEMUA group tab Menu (kolom A), dropdown item (kolom B) ──
+// Group → kolom Orders: air minum → Air mineral, packaging → Kemasan; group tanpa kolom (mis. pondokan) → Pilihan lain 1–5
+let MENU_TAB_ = (typeof cGet === 'function' && cGet('alima_menu_tab')) || null;
+let MENU_GRID_CUSTOM_ = false;
+function menuCustomAktif_(){
+  const pr = (document.getElementById('f-produk') || {}).value || '', pk = (document.getElementById('f-paket') || {}).value || '';
+  return /custom/i.test(pr) || /custom/i.test(pk);
+}
+function menuDataCustom_(){
+  const KOLOM = { 'nasi':'nasi', 'lauk utama':'lauk utama', 'tambahan':'tambahan', 'sayur':'sayur', 'sambal':'sambal', 'kerupuk':'kerupuk', 'buah':'buah',
+    'air minum':'air mineral', 'air mineral':'air mineral', 'packaging':'packaging', 'kemasan':'packaging', 'puding':'puding', 'minuman':'minuman', 'snack':'snack' };
+  const data = {}, label = {}; let lain = 1;
+  Object.keys(MENU_TAB_ || {}).forEach(g => {
+    const items = MENU_TAB_[g] || []; if(!items.length) return;
+    let key = KOLOM[g];
+    if(!key){ if(lain > 5) return; key = 'pilihan ' + (lain++); }
+    data[key] = (data[key] || []).concat(items.filter(x => !(data[key] || []).includes(x)));
+    label[key] = g.charAt(0).toUpperCase() + g.slice(1);
+  });
+  return { data, label };
+}
+function gridMenuSesuaiPaket_(){
+  const custom = menuCustomAktif_() && MENU_TAB_ && Object.keys(MENU_TAB_).length;
+  if(custom){ const m = menuDataCustom_(); renderMenuGridKeepSelection(m.data, m.label); MENU_GRID_CUSTOM_ = true; }
+  else if(MENU_GRID_CUSTOM_){ renderMenuGridKeepSelection(MENU_DATA || EMBEDDED_MENU); MENU_GRID_CUSTOM_ = false; }
+}
 function onProduk(){
   const produk=document.getElementById('f-produk').value;
   const psel=document.getElementById('f-paket');
+  setTimeout(gridMenuSesuaiPaket_, 0);
   if(!produk){psel.innerHTML='<option value="">— Pilih Produk dulu —</option>';return;}
   const list=PAKET_DATA[produk]||[];
   psel.innerHTML='<option value="">— Pilih Paket —</option>'+list.map(p=>`<option value="${p.nama}" data-h="${p.harga_default||0}">${p.nama}${p.harga_default?' — Rp '+p.harga_default+'rb/pax':''}</option>`).join('');
 }
 function onPaket(){
   const sel=document.getElementById('f-paket');
+  gridMenuSesuaiPaket_();
   const h=sel.options[sel.selectedIndex]?.dataset?.h;
   if(h){document.getElementById('f-hjual').value=h;recalc();}
 }
