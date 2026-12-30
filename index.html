@@ -1791,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-30-porsi-rinci-belanja';
+const FE_BUILD_ = '2026-12-30-selisih-lauk-atas';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -5383,7 +5383,7 @@ function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
   const kel = [lihatLauk ? data.filter(d => LAUK_.includes(d.nama)) : [], lihatLain ? data.filter(d => !LAUK_.includes(d.nama)) : []].map(a => a.sort((x, y) => y.pct - x.pct));
   if(!kel[0].length && !kel[1].length) return '';
   const JEDA_ = kel[0].length && kel[1].length ? 1 : 0; // 1 slot kosong pemisah antarkelompok
-  const n = kel[0].length + kel[1].length + JEDA_, W = 360, step = W / n, bw = Math.max(8, step - 4), H = 120, top = 22, maks = Math.max(1, ...data.map(d => d.pct));
+  const n = kel[0].length + kel[1].length + JEDA_, W = 360, step = W / n, bw = Math.max(8, step - 4), H = 120, top = kel[0].length ? 52 : 22 /* ruang angka selisih vertikal di atas batang lauk */, maks = Math.max(1, ...data.map(d => d.pct));
   const slot = []; kel[0].forEach(d => slot.push(d)); if(JEDA_) slot.push(null); kel[1].forEach(d => slot.push(d));
   const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   // Rp/porsi dalam RIBU (mis. 8,5 = Rp 8.500) agar muat di atas/bawah batang yang sempit
@@ -5411,16 +5411,18 @@ function porsiPeringkatSvg_(D, daftar, totBl, rp, fPct){
     // target: di DALAM batang bagian atas (putih); batang terlalu pendek → di atas angka aktual (hijau)
     if(d.tg) svg += hh >= 13 ? `<text x="${cx}" y="${y + 9}" font-size="7" font-weight="700" fill="#fff" text-anchor="middle">${rb(d.tg)}</text>`
       : `<text x="${cx}" y="${y - (d.rpp !== null ? 11 : 3)}" font-size="7" font-weight="700" fill="#1B7A4A" text-anchor="middle">${rb(d.tg)}</text>`;
-    // Lauk utama: selisih NOMINAL = qty porsi × (target − aktual), dalam JUTA Rp, vertikal di dalam batang (pemilik, 29/12)
+    // Lauk utama: selisih NOMINAL = qty porsi × (target − aktual), dalam JUTA Rp, vertikal (pemilik, 29/12)
+    // DI LUAR batang, paling atas: di atas angka aktual (& target bila target ikut di atas) → batang pendek pun tampil (pemilik, 30/12)
     // qty porsi bulan berjalan = belanja ÷ Rp/porsi aktual. Plus = hemat (di bawah target), minus = boros.
-    if(LAUK_.includes(d.nama) && d.tg && d.rpp > 0 && hh >= 26) {
+    if(LAUK_.includes(d.nama) && d.tg && d.rpp > 0) {
       const sel = (d.bl / d.rpp) * (d.tg - d.rpp) / 1e6;
       const t = (sel > 0 ? '+' : sel < 0 ? '−' : '±') + Math.abs(sel).toLocaleString('id-ID', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' jt';
-      svg += `<text transform="translate(${cx + 2.5},${top + H - 3}) rotate(-90)" font-size="7.5" font-weight="700" fill="#fff" text-anchor="start">${t}</text>`;
+      const yAtas = y - (hh >= 13 ? 11 : 19); // di atas angka aktual (+ angka target hijau bila batang pendek)
+      svg += `<text transform="translate(${cx + 2.5},${yAtas}) rotate(-90)" font-size="7.5" font-weight="700" fill="${sel < 0 ? '#C0392B' : '#1B7A4A'}" text-anchor="start">${t}</text>`;
     }
     svg += `<text transform="translate(${cx + 2.5},${top + H + 5}) rotate(-90)" font-size="8.5" fill="#5C4A3A" text-anchor="end">${esc(d.nama)}</text></g>`;
   });
-  return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · 2 kelompok (akses tab terpisah): lauk utama (kiri; angka vertikal di batang = selisih nominal = qty porsi × (target − aktual), juta Rp; + hemat, − boros) &amp; komponen lain (kanan), masing-masing urut terbesar → terkecil · tinggi batang = porsi belanja · angka di atas batang = Rp/porsi aktual (merah = di atas target), angka putih di dalam batang = target; dalam ribu Rp (8,5 = Rp 8.500) · batang <b style="color:#C0392B">merah</b> = aktual &gt; 20% di atas target, <b style="color:#2a78d6">biru</b> = masih dalam batas, <b style="color:#9C8F84">abu-abu</b> = belum ada target</span></div>
+  return `<div style="font-size:12.5px;font-weight:700;margin-top:14px;">% belanja per komponen — ${formatBulanLabel_(b)} <span style="font-weight:400;font-size:10px;color:var(--inks);">· bulan berjalan s.d. hari ini · 2 kelompok (akses tab terpisah): lauk utama (kiri; angka vertikal paling atas, di luar batang = selisih nominal = qty porsi × (target − aktual), juta Rp; + hemat, − boros) &amp; komponen lain (kanan), masing-masing urut terbesar → terkecil · tinggi batang = porsi belanja · angka di atas batang = Rp/porsi aktual (merah = di atas target), angka putih di dalam batang = target; dalam ribu Rp (8,5 = Rp 8.500) · batang <b style="color:#C0392B">merah</b> = aktual &gt; 20% di atas target, <b style="color:#2a78d6">biru</b> = masih dalam batas, <b style="color:#9C8F84">abu-abu</b> = belum ada target</span></div>
     <svg width="100%" viewBox="-4 -8 ${W + 8} ${top + H + 92}" style="display:block;margin-top:4px;">${svg}</svg>
     <div style="font-size:10px;color:var(--inks);">% = belanja komponen ÷ total belanja semua komponen bulan ini (${rp(totBl[i])}; termasuk sambal lain yang tidak ditampilkan di sini). Sentuh batang = rincian; klik = grafik per bulan komponen itu.</div>`;
 }
