@@ -1791,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-31-pinjaman-pihak-lain';
+const FE_BUILD_ = '2026-12-31-pinjaman-warna';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4210,6 +4210,7 @@ let GF_AMBIL_ = false;
 
 // ── KAS BANK & TUNAI: diisi finance/admin lewat klik batang kanan grafik Hutang, Piutang, Kas & Perkiraan Laba Kotor
 // (server: action simpanSaldoAwal → Script Properties, bulan berjalan + bulan sebelumnya; ikut terkirim di getCashflow sbg j.kas).
+const PINJAM_WARNA_ = '#F1948A'; // pinjaman pihak lain (bagian dari piutang) — salem, beda dari piutang order (merah)
 const SALDO_WARNA_ = { bank: '#0097A7', tunai: '#F2C12E' }; // beda jelas dari DP (biru) & laba (hijau) di grafik Hutang/Piutang
 function bisaIsiSaldoAwal_(){ return !!CURRENT_USER && ['finance','admin'].includes(CURRENT_USER.role); }
 
@@ -6248,7 +6249,7 @@ function renderHutangTagihan_(){
   const rinci_ = rows => rows.map(([l,v,w]) => `<div style="display:flex;justify-content:space-between;gap:6px;font-size:10px;color:var(--inks);"><span><span style="color:${w};">■</span> ${l}</span><span>${v}</span></div>`).join('');
   const ringkas = `<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
     <div onclick="bukaHutangTagihan_('hutang','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Pasiva</div><div style="font-size:15px;font-weight:700;color:#1D6FA5;margin-bottom:3px;">${cfRp_(tH)}</div>${rinci_([['DP',cfRp_(tDP),'#1D6FA5'],['Gaji',cfRp_(gaji),'#7FB5DB'],['Supplier',cfRp_(tNota),'#E08A00']])}</div>
-    <div onclick="bukaHutangTagihan_('tagihan','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Aktiva</div><div style="font-size:15px;font-weight:700;color:#2E7D32;margin-bottom:3px;">${cfRp_(tA)}</div>${rinci_([['Kas bank',kasH?cfRp_(kBk):'belum diisi',SALDO_WARNA_.bank],['Kas tunai',kasH?cfRp_(kTn):'belum diisi',SALDO_WARNA_.tunai],['Piutang (' + tagihan.length + ' order' + (kPj ? ' + pinjaman pihak lain ' + cfRp_(kPj) : '') + ')',cfRp_(tT + kPj),'#C0392B'],['Laba kotor order belum dieksekusi (' + belumEks.length + ')',cfRp_(tLaba),'#2E7D32']])}</div></div>`;
+    <div onclick="bukaHutangTagihan_('tagihan','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Aktiva</div><div style="font-size:15px;font-weight:700;color:#2E7D32;margin-bottom:3px;">${cfRp_(tA)}</div>${rinci_([['Kas bank',kasH?cfRp_(kBk):'belum diisi',SALDO_WARNA_.bank],['Kas tunai',kasH?cfRp_(kTn):'belum diisi',SALDO_WARNA_.tunai],['Piutang (' + tagihan.length + ' order)',cfRp_(tT),'#C0392B'],...(kPj ? [['Pinjaman pihak lain (piutang)',cfRp_(kPj),PINJAM_WARNA_]] : []),['Laba kotor order belum dieksekusi (' + belumEks.length + ')',cfRp_(tLaba),'#2E7D32']])}</div></div>`;
   if(tH<=0 && tT<=0){ el.innerHTML = ringkas + '<div class="empty"><div class="eico">✅</div><p>Tidak ada hutang maupun piutang.</p></div>'; return; }
   CF_HT_.belumEks = belumEks;
   CF_HT_.today = j.today;
@@ -6299,7 +6300,8 @@ function renderHutangTagihan_(){
     svg += stack(gx, [[x.dp,'#1D6FA5'],[x.gj,'#7FB5DB'],[x.nt,'#E08A00']], `${x.d} · Hutang ${cfRp_(x.h)} (DP ${cfRp_(x.dp)} · gaji ${cfRp_(x.gj)} · supplier ${cfRp_(x.nt)})`, klik, 'klik = rincian');
     // batang kanan: piutang (bawah) → kas bank → kas tunai → perkiraan laba (atas); klik = isi kas bank & tunai tanggal itu
     svg += `<rect x="${gx + bW + 1}" y="20" width="${bW}" height="${barMaxH}" fill="transparent" ${klikK}><title>${x.d} · klik = isi kas bank & tunai</title></rect>`;
-    svg += stack(gx + bW + 1, [[x.pt,'#C0392B'],[x.bk + x.tn,SALDO_WARNA_.bank],[x.lb,'#2E7D32']], `${x.d} · Piutang + kas + laba ${cfRp_(x.k)} (piutang ${cfRp_(x.pt)} · kas ${x.kasIsi ? cfRp_(x.bk + x.tn) + ' = bank ' + cfRp_(x.bk) + ' + tunai ' + cfRp_(x.tn) : 'belum diisi'} · perkiraan laba ${cfRp_(x.lb)})`, klikK, 'klik = isi kas bank & tunai');
+    // pinjaman pihak lain: segmen sendiri (warna salem) tepat di atas piutang order (pemilik, 31/12)
+    svg += stack(gx + bW + 1, [[x.pt - x.pj,'#C0392B'],[x.pj,PINJAM_WARNA_],[x.bk + x.tn,SALDO_WARNA_.bank],[x.lb,'#2E7D32']], `${x.d} · Piutang + kas + laba ${cfRp_(x.k)} (piutang ${cfRp_(x.pt)}${x.pj ? ' = order ' + cfRp_(x.pt - x.pj) + ' + pinjaman pihak lain ' + cfRp_(x.pj) : ''} · kas ${x.kasIsi ? cfRp_(x.bk + x.tn) + ' = bank ' + cfRp_(x.bk) + ' + tunai ' + cfRp_(x.tn) : 'belum diisi'} · perkiraan laba ${cfRp_(x.lb)})`, klikK, 'klik = isi kas bank & tunai');
     svg += `<text x="${gx + bW}" y="${barMaxH+38}" font-size="9" fill="${isT?'#C8521A':'#5C4A35'}" font-weight="${isT?'700':'400'}" text-anchor="middle">${x.d.slice(8)}${(i===0 || x.d.slice(8)==='01') ? '/' + x.d.slice(5,7) : ''}</text>`;
   });
   const pts = seri.map((x,i) => x.r == null ? null : [leftM + 8 + i*gW + bW, yP(Math.min(x.r, topP)), x]).filter(Boolean);
@@ -6310,7 +6312,7 @@ function renderHutangTagihan_(){
   }
   const rAwal = seri.length ? seri[0].r : null, rAkhir = seri.length ? seri[seri.length-1].r : null;
   const tren = (rAwal != null && rAkhir != null) ? (rAkhir > rAwal + 5 ? '📈 naik' : rAkhir < rAwal - 5 ? '📉 turun' : '➡️ relatif tetap') : '';
-  el.innerHTML = ringkas + `<div style="font-size:11px;margin-bottom:4px;"><span style="color:#1D6FA5;">■</span> DP &nbsp;<span style="color:#7FB5DB;">■</span> gaji terutang &nbsp;<span style="color:#E08A00;">■</span> supplier &nbsp;<span style="color:#C0392B;">■</span> piutang &nbsp;<span style="color:${SALDO_WARNA_.bank};">■</span> kas (bank + tunai) &nbsp;<span style="color:#2E7D32;">■</span> perkiraan laba kotor &nbsp;<span style="color:#7E57C2;">━●</span> (piutang + kas + laba) ÷ hutang, % &nbsp;<span style="color:var(--inks);">· klik batang kanan = isi kas</span></div>
+  el.innerHTML = ringkas + `<div style="font-size:11px;margin-bottom:4px;"><span style="color:#1D6FA5;">■</span> DP &nbsp;<span style="color:#7FB5DB;">■</span> gaji terutang &nbsp;<span style="color:#E08A00;">■</span> supplier &nbsp;<span style="color:#C0392B;">■</span> piutang &nbsp;<span style="color:${PINJAM_WARNA_};">■</span> pinjaman pihak lain &nbsp;<span style="color:${SALDO_WARNA_.bank};">■</span> kas (bank + tunai) &nbsp;<span style="color:#2E7D32;">■</span> perkiraan laba kotor &nbsp;<span style="color:#7E57C2;">━●</span> (piutang + kas + laba) ÷ hutang, % &nbsp;<span style="color:var(--inks);">· klik batang kanan = isi kas</span></div>
     <div id="cf-hut-scroll" style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);padding:12px;"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg></div>
     ${tren ? `<div style="font-size:12px;margin-top:6px;">Kemampuan bayar 15 hari terakhir: <b>${tren}</b> (${rAwal.toLocaleString('id-ID',{maximumFractionDigits:0})}% → ${rAkhir.toLocaleString('id-ID',{maximumFractionDigits:0})}%). Di atas 100% = piutang + kas + perkiraan laba cukup menutup hutang.</div>` : ''}
     <div style="font-size:10px;color:var(--inks);margin-top:4px;">15 hari berjalan (hari ini di sisi kanan). Per tanggal: batang kiri = Hutang (DP acara yang belum dieksekusi + gaji terutang + nota supplier berstatus Hutang); batang kanan = Piutang (sisa bayar acara yang sudah lewat) + Kas = bank + tunai (diisi finance/admin: klik batang kanan) + perkiraan laba kotor (${Math.round(LABA_KOTOR_PCT_*100)}% × order bulan yang sama yang belum dieksekusi). Garis = (Piutang + kas + perkiraan laba) ÷ Hutang × 100%, sumbu kanan. Titik tanggal sebelum hari ini direkonstruksi dari data order sekarang (pembayaran yang sudah lunas tidak punya jejak tanggal, jadi piutang hari lampau cenderung terhitung lebih kecil); titik hari ini = angka kartu di atas. Klik kartu untuk rincian.</div>`;
