@@ -675,6 +675,10 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
       </div>
       <div id="bn-status" style="font-size:11px;color:var(--inks);margin-top:6px;"></div>
       <div id="bn-hasil" class="hide" style="margin-top:8px;">
+       <!-- foto nota di samping rincian (nota dibuka dari daftar); layar sempit → foto di atas -->
+       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;">
+        <div id="bn-foto" class="hide" style="flex:1 1 260px;max-width:480px;"></div>
+        <div style="flex:2 1 320px;min-width:0;">
         <div id="bn-edit-head" class="hide" style="background:#FFF3E0;border:1px solid #F0C48A;border-radius:8px;padding:8px;font-size:12px;margin-bottom:8px;"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <input type="date" id="bn-tgl" style="padding:6px 8px;font-size:12px;">
@@ -691,13 +695,16 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
           <button class="bico" style="flex:1;" onclick="simpanNotaKeSheet()" id="bn-simpan-btn">💾 Simpan ke PermintaanBahan</button>
           <button class="bico" onclick="resetBacaNota_()">Batal</button>
         </div>
+        </div>
+       </div>
       </div>
 
       <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--bdr);">
         <div class="stitle" style="font-size:13px;">📋 Daftar Nota</div>
-        <div style="display:flex;gap:6px;align-items:center;margin:6px 0;">
-          <input type="text" id="bn-no-cari" inputmode="numeric" maxlength="6" placeholder="🔎 No. nota (6 digit) utk revisi / lihat foto" style="flex:1;padding:6px 8px;font-size:12px;" onkeydown="if(event.key==='Enter')bukaNota()">
-          <button class="bico" onclick="bukaNota()">Buka</button>
+        <div style="display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap;">
+          <label for="bn-tgl-daftar" style="font-size:12px;color:var(--inks);">📅 Tanggal nota</label>
+          <input type="date" id="bn-tgl-daftar" style="padding:6px 8px;font-size:12px;" onchange="loadDaftarNota()">
+          <button class="bico" id="bn-f-40" onclick="document.getElementById('bn-tgl-daftar').value='';loadDaftarNota()" title="Tampilkan 40 nota terakhir (semua tanggal)">40 terakhir</button>
         </div>
         <div style="display:flex;gap:6px;margin-bottom:6px;font-size:11px;">
           <button class="bico" id="bn-f-semua" onclick="filterDaftarNota_('')">Semua</button>
@@ -1791,7 +1798,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-31-nota-header-pic';
+const FE_BUILD_ = '2026-12-31-nota-tgl-foto';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4433,6 +4440,7 @@ async function bacaNotaFoto(fileLangsung){
   const st = document.getElementById('bn-status'), btn = document.getElementById('bn-baca-btn');
   if(!f){ toast('Pilih foto nota dulu','err'); return; }
   btn.disabled = true; st.textContent = '⏳ Membaca nota… (±5–15 detik)';
+  { const fo = document.getElementById('bn-foto'); if(fo){ fo.classList.add('hide'); fo.innerHTML = ''; } } // foto nota lama (dari daftar) jangan ikut tampil
   let raw = '', tahap = 'kompres foto';
   try{
     const b64 = await kompresFoto_(f);
@@ -4483,6 +4491,7 @@ function resetBacaNota_(){
   BN_ITEMS_ = []; BN_B64_ = ''; BN_EDIT_NO_ = ''; setStatusBayarForm_('Lunas');
   document.getElementById('bn-edit-head').classList.add('hide');
   document.getElementById('bn-hasil').classList.add('hide');
+  const fo = document.getElementById('bn-foto'); if(fo){ fo.classList.add('hide'); fo.innerHTML = ''; }
   document.getElementById('bn-file').value = '';
   document.getElementById('bn-cam').value = '';
   document.getElementById('bn-status').textContent = '';
@@ -4516,10 +4525,16 @@ async function simpanNotaKeSheet(paksa){
   btn.disabled = false;
 }
 
+// Daftar nota per tanggal (pemilik, 31/12): default hari ini; kosong = 40 nota terakhir
+let BN_TGL_AWAL_ = false;
 async function loadDaftarNota(){
-  const el = document.getElementById('bn-daftar');
+  const el = document.getElementById('bn-daftar'), inp = document.getElementById('bn-tgl-daftar');
+  if(inp && !BN_TGL_AWAL_){ BN_TGL_AWAL_ = true; const d = new Date(); inp.value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+  const tgl = inp ? inp.value : '';
+  const b40 = document.getElementById('bn-f-40'); if(b40) b40.style.opacity = tgl ? '.45' : '1';
+  el.innerHTML = '<span style="color:var(--inks);">⏳ Memuat…</span>';
   try{
-    const j = await gasFetch(APP.GAS_URL + '?action=getDaftarNota&t=' + Date.now());
+    const j = await gasFetch(APP.GAS_URL + '?action=getDaftarNota' + (tgl ? '&tanggal=' + tgl : '') + '&t=' + Date.now());
     if(!j.success){ el.textContent = j.message; return; }
     BN_DAFTAR_ = j.data || [];
     renderDaftarNota_();
@@ -4530,13 +4545,15 @@ function renderDaftarNota_(){
   const el = document.getElementById('bn-daftar');
   [['bn-f-semua',''],['bn-f-hutang','Hutang'],['bn-f-lunas','Lunas']].forEach(([id,v])=>{ const b=document.getElementById(id); if(b) b.style.opacity = (BN_FILTER_===v)?'1':'.45'; });
   const data = BN_DAFTAR_.filter(n=> !BN_FILTER_ || n.status_bayar===BN_FILTER_);
-  if(!data.length){ el.innerHTML = '<span style="color:var(--inks);">Tidak ada nota.</span>'; return; }
+  const tgl = (document.getElementById('bn-tgl-daftar') || {}).value || '';
+  if(!data.length){ el.innerHTML = '<span style="color:var(--inks);">Tidak ada nota' + (tgl ? ' tanggal ' + tgl : '') + '.</span>'; return; }
   const totHutang = BN_DAFTAR_.filter(n=>n.status_bayar==='Hutang').reduce((s,n)=>s+(Number(n.total)||0),0);
+  const lingkup = tgl ? 'tanggal ' + tgl + ' · ' + BN_DAFTAR_.length + ' nota' : '40 nota terakhir';
   // Tabel ber-header (pemilik, 31/12): No · Tanggal · Supplier · Total · PIC (yang menyimpan, akun login di HP) · Status
   const esc = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const th = 'padding:5px 4px;border-bottom:2px solid var(--bdr);text-align:left;white-space:nowrap;color:var(--inkm);font-weight:700;background:var(--card);position:sticky;top:0;';
   const td = 'padding:5px 4px;border-bottom:1px solid var(--bdr);vertical-align:middle;';
-  el.innerHTML = (totHutang ? `<div style="margin-bottom:4px;color:#C8521A;font-weight:700;">Total hutang (40 nota terakhir): Rp ${totHutang.toLocaleString('id-ID')}</div>` : '') +
+  el.innerHTML = `<div style="margin-bottom:4px;color:var(--inks);">${lingkup} · klik nomor nota = rincian + foto</div>` + (totHutang ? `<div style="margin-bottom:4px;color:#C8521A;font-weight:700;">Total hutang (${lingkup}): Rp ${totHutang.toLocaleString('id-ID')}</div>` : '') +
     `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;">
       <tr><th style="${th}">No</th><th style="${th}">Tanggal</th><th style="${th}">Supplier</th><th style="${th}text-align:right;">Total (Rp)</th><th style="${th}">PIC</th><th style="${th}text-align:center;">Status</th></tr>` +
     data.map(n=>{
@@ -4571,9 +4588,9 @@ async function toggleStatusNota_(nomor, sekarang){
   }catch(e){ toast('Gagal ubah status: ' + e.message,'err'); }
 }
 async function bukaNota(nomor){
-  nomor = String(nomor || document.getElementById('bn-no-cari').value || '').trim();
+  nomor = String(nomor || '').trim();
   const st = document.getElementById('bn-status');
-  if(!nomor){ toast('Isi nomor nota dulu','err'); return; }
+  if(!nomor){ toast('Pilih nota dari daftar','err'); return; }
   st.textContent = '⏳ Membuka nota ' + nomor + '…';
   try{
     const j = await gasFetch(APP.GAS_URL + '?action=getNotaDetail&nomor=' + encodeURIComponent(nomor) + '&t=' + Date.now());
@@ -4589,7 +4606,31 @@ async function bukaNota(nomor){
     renderBnTable_();
     document.getElementById('bn-hasil').classList.remove('hide');
     st.textContent = '';
+    tampilFotoNota_(j.nomor, j.link_foto);
+    document.getElementById('bn-hasil').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }catch(e){ st.textContent = '⚠️ ' + e.message; }
+}
+// Perbesar foto: data URL → blob URL di tab baru (browser memblokir pembukaan data: URL langsung)
+function bukaFotoBesar_(src){
+  try{ const [h, b] = src.split(','), bin = atob(b), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    window.open(URL.createObjectURL(new Blob([u], { type: (h.match(/data:([^;]+)/) || [])[1] || 'image/jpeg' })), '_blank'); }catch(e){ toast('Foto tidak bisa dibuka.', 'err'); }
+}
+// Foto nota di samping rincian (pemilik, 31/12): diambil lewat server (getNotaFoto) → <img>; klik = buka ukuran penuh
+async function tampilFotoNota_(nomor, link){
+  const el = document.getElementById('bn-foto'); if(!el) return;
+  const ada = link && link.indexOf('http') === 0;
+  el.classList.remove('hide');
+  const bingkai = isi => `<div style="border:1px solid var(--bdr);border-radius:8px;background:var(--card);padding:6px;"><div style="font-size:11px;font-weight:700;margin-bottom:4px;">📷 Foto nota ${nomor}${ada ? ` · <a href="${link.replace(/"/g,'&quot;')}" target="_blank" rel="noopener" style="font-weight:400;">buka di Drive</a>` : ''}</div>${isi}</div>`;
+  if(!ada){ el.innerHTML = bingkai('<div style="font-size:11px;color:var(--inks);padding:20px 0;text-align:center;">Tidak ada foto untuk nota ini.</div>'); return; }
+  el.innerHTML = bingkai('<div style="font-size:11px;color:var(--inks);padding:20px 0;text-align:center;">⏳ Memuat foto…</div>');
+  try{
+    const j = await gasFetch(APP.GAS_URL + '?action=getNotaFoto&nomor=' + encodeURIComponent(nomor) + '&t=' + Date.now());
+    if(BN_EDIT_NO_ !== nomor) return; // sudah pindah ke nota lain
+    if(!j.success) throw new Error(j.message);
+    if(!j.base64){ el.innerHTML = bingkai('<div style="font-size:11px;color:var(--inks);padding:20px 0;text-align:center;">Foto terlalu besar untuk ditampilkan — klik "buka di Drive".</div>'); return; }
+    const src = 'data:' + (j.mime || 'image/jpeg') + ';base64,' + j.base64;
+    el.innerHTML = bingkai(`<img src="${src}" alt="Foto nota ${nomor}" onclick="bukaFotoBesar_(this.src)" style="width:100%;max-height:70vh;object-fit:contain;display:block;border-radius:4px;cursor:zoom-in;background:#F7F3EE;" title="Klik = perbesar">`);
+  }catch(e){ if(BN_EDIT_NO_ === nomor) el.innerHTML = bingkai('<div style="font-size:11px;color:#C0392B;padding:20px 0;text-align:center;">Gagal memuat foto: ' + String(e.message).replace(/</g,'&lt;') + '</div>'); }
 }
 
 let GF_JUAL_ = null, GF_BELI_ = null;
