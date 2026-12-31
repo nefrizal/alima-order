@@ -1791,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-31-pinjaman-warna';
+const FE_BUILD_ = '2026-12-31-nota-header-pic';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4532,16 +4532,24 @@ function renderDaftarNota_(){
   const data = BN_DAFTAR_.filter(n=> !BN_FILTER_ || n.status_bayar===BN_FILTER_);
   if(!data.length){ el.innerHTML = '<span style="color:var(--inks);">Tidak ada nota.</span>'; return; }
   const totHutang = BN_DAFTAR_.filter(n=>n.status_bayar==='Hutang').reduce((s,n)=>s+(Number(n.total)||0),0);
+  // Tabel ber-header (pemilik, 31/12): No · Tanggal · Supplier · Total · PIC (yang menyimpan, akun login di HP) · Status
+  const esc = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const th = 'padding:5px 4px;border-bottom:2px solid var(--bdr);text-align:left;white-space:nowrap;color:var(--inkm);font-weight:700;background:var(--card);position:sticky;top:0;';
+  const td = 'padding:5px 4px;border-bottom:1px solid var(--bdr);vertical-align:middle;';
   el.innerHTML = (totHutang ? `<div style="margin-bottom:4px;color:#C8521A;font-weight:700;">Total hutang (40 nota terakhir): Rp ${totHutang.toLocaleString('id-ID')}</div>` : '') +
+    `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;">
+      <tr><th style="${th}">No</th><th style="${th}">Tanggal</th><th style="${th}">Supplier</th><th style="${th}text-align:right;">Total (Rp)</th><th style="${th}">PIC</th><th style="${th}text-align:center;">Status</th></tr>` +
     data.map(n=>{
       const warna = n.status_bayar==='Hutang' ? '#C8521A' : (n.status_bayar==='Lunas' ? '#2E7D32' : '#999');
-      const label = n.status_bayar || '—';
-      return `<div style="padding:5px 6px;border-bottom:1px solid var(--bdr);display:flex;gap:8px;align-items:center;">
-        <b onclick="bukaNota('${n.nomor}')" style="cursor:pointer;">${n.nomor}</b>
-        <span onclick="bukaNota('${n.nomor}')" style="flex:1;cursor:pointer;">${n.tanggal} · ${n.supplier||'-'}<br>Rp ${Number(n.total).toLocaleString('id-ID')}</span>
-        ${n.status_bayar === 'Lunas' && /^https:\/\//.test(n.bukti || '') ? `<a href="${String(n.bukti).replace(/"/g,'&quot;')}" target="_blank" rel="noopener" title="Lihat bukti transfer" style="text-decoration:none;font-size:14px;">📎</a>` : ''}
-        <button onclick="toggleStatusNota_('${n.nomor}','${n.status_bayar||''}')" style="border:1px solid ${warna};color:${warna};background:none;border-radius:12px;padding:2px 8px;font-size:11px;cursor:pointer;">${label}</button>
-      </div>`; }).join('');
+      const label = n.status_bayar || '—', buka = `onclick="bukaNota('${n.nomor}')" style="${td}cursor:pointer;`;
+      return `<tr>
+        <td ${buka}font-weight:700;">${n.nomor}</td>
+        <td ${buka}white-space:nowrap;">${esc(n.tanggal)}</td>
+        <td ${buka}">${esc(n.supplier)||'-'}</td>
+        <td ${buka}text-align:right;white-space:nowrap;">${Number(n.total).toLocaleString('id-ID')}</td>
+        <td ${buka}color:var(--inks);">${esc(n.pic)||'—'}</td>
+        <td style="${td}text-align:center;white-space:nowrap;">${n.status_bayar === 'Lunas' && /^https:\/\//.test(n.bukti || '') ? `<a href="${String(n.bukti).replace(/"/g,'&quot;')}" target="_blank" rel="noopener" title="Lihat bukti transfer" style="text-decoration:none;font-size:13px;">📎</a> ` : ''}<button onclick="toggleStatusNota_('${n.nomor}','${n.status_bayar||''}')" style="border:1px solid ${warna};color:${warna};background:none;border-radius:12px;padding:2px 8px;font-size:11px;cursor:pointer;">${label}</button></td>
+      </tr>`; }).join('') + `</table></div>`;
 }
 async function toggleStatusNota_(nomor, sekarang){
   const baru = sekarang==='Hutang' ? 'Lunas' : 'Hutang';
