@@ -1791,7 +1791,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-30-selisih-lauk-atas';
+const FE_BUILD_ = '2026-12-31-pinjaman-pihak-lain';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -6243,11 +6243,12 @@ function renderHutangTagihan_(){
   // Laba kotor di Aktiva = laba kotor dari order BULAN BERJALAN yang BELUM dieksekusi = 15% × nilai order tsb
   const tLaba = tBelum * LABA_KOTOR_PCT_;
   // Kotak ringkas: Pasiva (DP + gaji + supplier) & Aktiva (kas bank + kas tunai + piutang + perkiraan laba kotor bulan berjalan) — posisi HARI INI
-  const kasH = (j.kas || {})[j.today], kBk = kasH ? (Number(kasH.bank)||0) : 0, kTn = kasH ? (Number(kasH.tunai)||0) : 0, tA = kBk + kTn + tT + tLaba;
+  // pinjaman pihak lain (isian kas hari ini) dihitung sebagai piutang (pemilik, 31/12)
+  const kasH = (j.kas || {})[j.today], kBk = kasH ? (Number(kasH.bank)||0) : 0, kTn = kasH ? (Number(kasH.tunai)||0) : 0, kPj = kasH ? (Number(kasH.pinjaman)||0) : 0, tA = kBk + kTn + tT + kPj + tLaba;
   const rinci_ = rows => rows.map(([l,v,w]) => `<div style="display:flex;justify-content:space-between;gap:6px;font-size:10px;color:var(--inks);"><span><span style="color:${w};">■</span> ${l}</span><span>${v}</span></div>`).join('');
   const ringkas = `<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
     <div onclick="bukaHutangTagihan_('hutang','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Pasiva</div><div style="font-size:15px;font-weight:700;color:#1D6FA5;margin-bottom:3px;">${cfRp_(tH)}</div>${rinci_([['DP',cfRp_(tDP),'#1D6FA5'],['Gaji',cfRp_(gaji),'#7FB5DB'],['Supplier',cfRp_(tNota),'#E08A00']])}</div>
-    <div onclick="bukaHutangTagihan_('tagihan','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Aktiva</div><div style="font-size:15px;font-weight:700;color:#2E7D32;margin-bottom:3px;">${cfRp_(tA)}</div>${rinci_([['Kas bank',kasH?cfRp_(kBk):'belum diisi',SALDO_WARNA_.bank],['Kas tunai',kasH?cfRp_(kTn):'belum diisi',SALDO_WARNA_.tunai],['Piutang (' + tagihan.length + ' order)',cfRp_(tT),'#C0392B'],['Laba kotor order belum dieksekusi (' + belumEks.length + ')',cfRp_(tLaba),'#2E7D32']])}</div></div>`;
+    <div onclick="bukaHutangTagihan_('tagihan','')" style="cursor:pointer;flex:1;min-width:140px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:8px 10px;"><div style="font-size:10px;color:var(--inks);">Aktiva</div><div style="font-size:15px;font-weight:700;color:#2E7D32;margin-bottom:3px;">${cfRp_(tA)}</div>${rinci_([['Kas bank',kasH?cfRp_(kBk):'belum diisi',SALDO_WARNA_.bank],['Kas tunai',kasH?cfRp_(kTn):'belum diisi',SALDO_WARNA_.tunai],['Piutang (' + tagihan.length + ' order' + (kPj ? ' + pinjaman pihak lain ' + cfRp_(kPj) : '') + ')',cfRp_(tT + kPj),'#C0392B'],['Laba kotor order belum dieksekusi (' + belumEks.length + ')',cfRp_(tLaba),'#2E7D32']])}</div></div>`;
   if(tH<=0 && tT<=0){ el.innerHTML = ringkas + '<div class="empty"><div class="eico">✅</div><p>Tidak ada hutang maupun piutang.</p></div>'; return; }
   CF_HT_.belumEks = belumEks;
   CF_HT_.today = j.today;
@@ -6273,6 +6274,7 @@ function renderHutangTagihan_(){
   });
   seri.forEach(x => {
     const e = KAS[x.d]; x.bk = e ? (Number(e.bank)||0) : 0; x.tn = e ? (Number(e.tunai)||0) : 0; x.kasIsi = !!e;
+    x.pj = e ? (Number(e.pinjaman)||0) : 0; x.pt += x.pj; // pinjaman pihak lain = piutang
     x.h = x.dp + x.gj + x.nt; x.k = x.pt + x.bk + x.tn + x.lb; x.r = x.h > 0 ? x.k / x.h * 100 : null;
   });
   const NICE_J = [1,2,5,10,20,25,50,100,200], maxBar = Math.max(1e6, ...seri.map(x => Math.max(x.h, x.k)));
@@ -6513,7 +6515,7 @@ function bukaHutPiutHari_(d, isiKas){
     <tr style="font-weight:700;"><td ${td} colspan="3">Total hutang supplier (status Hutang, Rp)</td><td ${tdr}>${r(tN)}</td></tr></table></div>`
     : '<div style="font-size:12px;color:var(--inks);padding:6px 0;">✅ Tidak ada nota supplier berstatus Hutang.</div>';
   const body = document.getElementById('cf-modal-body');
-  const K = (j.kas || {})[d], kBank = K ? (Number(K.bank)||0) : 0, kTunai = K ? (Number(K.tunai)||0) : 0;
+  const K = (j.kas || {})[d], kBank = K ? (Number(K.bank)||0) : 0, kTunai = K ? (Number(K.tunai)||0) : 0, kPinj = K ? (Number(K.pinjaman)||0) : 0;
   const oleh = K && K.oleh ? ` · diisi ${String(K.oleh).replace(/</g,'&lt;')}` : '';
   const kasForm = !isiKas ? '' : bisaIsiSaldoAwal_()
     ? `<div style="background:var(--orl);border:1px solid #f7d4bc;border-radius:10px;padding:10px 12px;margin-bottom:10px;">
@@ -6521,11 +6523,12 @@ function bukaHutPiutHari_(d, isiKas){
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
           <div class="fld" style="margin:0;flex:1;min-width:120px;"><label>Kas Bank (Rp)</label><input id="cf-kas-bank" type="number" inputmode="numeric" min="0" placeholder="0" value="${K ? kBank : ''}"></div>
           <div class="fld" style="margin:0;flex:1;min-width:120px;"><label>Kas Tunai (Rp)</label><input id="cf-kas-tunai" type="number" inputmode="numeric" min="0" placeholder="0" value="${K ? kTunai : ''}"></div>
+          <div class="fld" style="margin:0;flex:1;min-width:120px;"><label>Pinjaman pihak lain (Rp)</label><input id="cf-kas-pinjam" type="number" inputmode="numeric" min="0" placeholder="0" value="${K && kPinj ? kPinj : ''}" title="Uang KSM yang dipinjam pihak lain — dihitung sebagai piutang"></div>
           <button id="cf-kas-btn" class="bico" onclick="simpanKasHari_('${d}')" style="height:40px;padding:0 16px;">💾 Simpan</button></div></div>`
     : `<div style="font-size:11px;color:var(--inks);margin-bottom:8px;">🏦 Kas Bank &amp; Tunai hanya bisa diisi finance/admin.</div>`;
   body.innerHTML = kasForm + `<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
       <div style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;"><div style="font-size:10px;color:var(--inks);">Hutang supplier</div><div style="font-size:14px;font-weight:700;color:#E08A00;">${cfRp_(tN)}</div></div>
-      <div onclick="bukaCfOrder_('${d.slice(0,7)}','ke_depan','${d}',${isiKas ? 'true' : 'false'})" title="Klik = Sisa tagihan (acara hari ini/ke depan) — ${formatBulanLabel_(d.slice(0,7))}" style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;cursor:pointer;"><div style="font-size:10px;color:var(--inks);">Piutang <span style="color:var(--blu);">· klik ›</span></div><div style="font-size:14px;font-weight:700;color:#C0392B;">${cfRp_(tP)}</div></div>
+      <div onclick="bukaCfOrder_('${d.slice(0,7)}','ke_depan','${d}',${isiKas ? 'true' : 'false'})" title="Klik = Sisa tagihan (acara hari ini/ke depan) — ${formatBulanLabel_(d.slice(0,7))}" style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;cursor:pointer;"><div style="font-size:10px;color:var(--inks);">Piutang <span style="color:var(--blu);">· klik ›</span></div><div style="font-size:14px;font-weight:700;color:#C0392B;">${cfRp_(tP + kPinj)}</div>${kPinj ? `<div style="font-size:10px;color:var(--inks);">order ${cfRp_(tP)} · pinjaman pihak lain ${cfRp_(kPinj)}</div>` : ''}</div>
       <div style="flex:1;min-width:120px;border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;"><div style="font-size:10px;color:var(--inks);">Kas (bank + tunai)</div><div style="font-size:14px;font-weight:700;color:${SALDO_WARNA_.bank};">${K ? cfRp_(kBank + kTunai) : '—'}</div>${K ? `<div style="font-size:10px;color:var(--inks);">bank ${cfRp_(kBank)} · tunai ${cfRp_(kTunai)}</div>` : ''}</div></div>
     <div style="font-weight:700;font-size:12px;margin:4px 0;color:#E08A00;">🏭 Nota supplier <span style="font-weight:400;font-size:10px;color:var(--inks);">${isT ? '(Hutang + yang dilunasi hari ini · klik status untuk mengubah)' : '(status pada tanggal itu)'}</span></div>${supHtml}
     <div style="font-weight:700;font-size:12px;margin:12px 0 4px;color:#C0392B;">🧾 Piutang (acara sudah lewat, belum lunas)</div>${body.innerHTML}
@@ -6534,10 +6537,11 @@ function bukaHutPiutHari_(d, isiKas){
 async function simpanKasHari_(d){
   const btn = document.getElementById('cf-kas-btn'); if(!btn || btn.disabled) return;
   const bank = document.getElementById('cf-kas-bank').value.trim(), tunai = document.getElementById('cf-kas-tunai').value.trim();
+  const pinjaman = (document.getElementById('cf-kas-pinjam') || {value:''}).value.trim();
   if(bank === '' || tunai === '') return toast('Isi Kas Bank dan Kas Tunai (isi 0 kalau kosong).','err');
   btn.disabled = true;
   try{
-    const qs = new URLSearchParams({ action:'simpanSaldoAwal', tanggal:d, bank, tunai }).toString();
+    const qs = new URLSearchParams({ action:'simpanSaldoAwal', tanggal:d, bank, tunai, pinjaman }).toString();
     const j = await gasFetch(APP.GAS_URL + '?' + qs + '&t=' + Date.now());
     if(!j.success) throw new Error(j.message || 'Gagal menyimpan');
     CF_DATA_.kas = j.data || {};
