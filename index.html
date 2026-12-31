@@ -701,15 +701,13 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
 
       <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--bdr);">
         <div class="stitle" style="font-size:13px;">📋 Daftar Nota</div>
-        <div style="display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap;">
-          <label for="bn-tgl-daftar" style="font-size:12px;color:var(--inks);">📅 Tanggal nota</label>
-          <input type="date" id="bn-tgl-daftar" style="padding:6px 8px;font-size:12px;" onchange="loadDaftarNota()">
-          <button class="bico" id="bn-f-40" onclick="document.getElementById('bn-tgl-daftar').value='';loadDaftarNota()" title="Tampilkan 40 nota terakhir (semua tanggal)">40 terakhir</button>
-        </div>
-        <div style="display:flex;gap:6px;margin-bottom:6px;font-size:11px;">
-          <button class="bico" id="bn-f-semua" onclick="filterDaftarNota_('')">Semua</button>
-          <button class="bico" id="bn-f-hutang" onclick="filterDaftarNota_('Hutang')">🕓 Hutang</button>
-          <button class="bico" id="bn-f-lunas" onclick="filterDaftarNota_('Lunas')">✅ Lunas</button>
+        <div style="display:flex;gap:5px;margin:6px 0;align-items:stretch;">
+          <!-- pilihan tanggal: label di dalam kotak, sebaris dengan tombol filter (pemilik, 31/12) -->
+          <label class="bico" for="bn-tgl-daftar" style="display:inline-flex;align-items:center;gap:4px;margin:0;padding:6px 8px;font-size:11px;cursor:pointer;flex:0 1 auto;min-width:0;">Tanggal nota
+            <input type="date" id="bn-tgl-daftar" style="border:none;background:none;padding:0;flex:1 1 auto;min-width:0;width:100%;font-size:11px;font-weight:600;font-family:inherit;color:inherit;color-scheme:dark;" onchange="loadDaftarNota()"></label>
+          <button class="bico" id="bn-f-semua" onclick="filterDaftarNota_('')" style="padding:6px 8px;font-size:11px;">Semua</button>
+          <button class="bico" id="bn-f-hutang" onclick="filterDaftarNota_('Hutang')" style="padding:6px 8px;font-size:11px;">🕓 Hutang</button>
+          <button class="bico" id="bn-f-lunas" onclick="filterDaftarNota_('Lunas')" style="padding:6px 8px;font-size:11px;">✅ Lunas</button>
         </div>
         <div id="bn-daftar" style="font-size:11px;"></div>
       </div>
@@ -1798,7 +1796,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-31-nota-tgl-foto';
+const FE_BUILD_ = '2026-12-31-nota-tgl-sebaris';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4531,7 +4529,6 @@ async function loadDaftarNota(){
   const el = document.getElementById('bn-daftar'), inp = document.getElementById('bn-tgl-daftar');
   if(inp && !BN_TGL_AWAL_){ BN_TGL_AWAL_ = true; const d = new Date(); inp.value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
   const tgl = inp ? inp.value : '';
-  const b40 = document.getElementById('bn-f-40'); if(b40) b40.style.opacity = tgl ? '.45' : '1';
   el.innerHTML = '<span style="color:var(--inks);">⏳ Memuat…</span>';
   try{
     const j = await gasFetch(APP.GAS_URL + '?action=getDaftarNota' + (tgl ? '&tanggal=' + tgl : '') + '&t=' + Date.now());
