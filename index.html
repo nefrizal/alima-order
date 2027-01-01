@@ -1796,7 +1796,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2026-12-31-stok-setelah-order';
+const FE_BUILD_ = '2027-01-01-keb-min-stok';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -5523,12 +5523,12 @@ function belanjaPorsiRinci_(s, b, kembaliJs){
 // ayam 1 ekor = 8 · ayam fillet 1 kg = 15 · daging 1 kg = 20 · dendeng 1 kg = 20 · dendeng lada hitam 1 kg = 25 ·
 // ikan fillet 1 kg = 20 · ikan ekor 1 kg = 7 · sotong 1 kg = 20 · udang 1 kg = 15
 const KEB_PORSI_SAT_ = { ayam: 8, ayamfillet: 15, rendang: 20, dendeng: 20, ladahitam: 25, ikanfillet: 20, ikan: 7, sotong: 20, udang: 15 };
-// [nama, jenis, unit] — urutan = tabel pemilik (31/12); kolom Min. stok dihapus (pemilik, 31/12)
+// [nama, jenis, unit, minimum stok (unit)] — urutan & min. stok = tabel pemilik (31/12, 1/1)
 // Dendeng lada hitam = daging utk menu (daging) sapi lada hitam
 const KEB_BARIS_ = [
-  ['Ayam', ['ayam'], 'ekor'], ['Ayam fillet', ['ayamfillet'], 'kg'], ['Daging', ['rendang'], 'kg'], ['Dendeng', ['dendeng'], 'kg'],
-  ['Dendeng lada hitam', ['ladahitam'], 'kg'], ['Ikan fillet', ['ikanfillet'], 'kg'], ['Ikan ekor', ['ikan'], 'kg'],
-  ['Sotong', ['sotong'], 'kg'], ['Udang', ['udang'], 'kg']
+  ['Ayam', ['ayam'], 'ekor', 60], ['Ayam fillet', ['ayamfillet'], 'kg', 10], ['Daging', ['rendang'], 'kg', 10], ['Dendeng', ['dendeng'], 'kg', 10],
+  ['Dendeng lada hitam', ['ladahitam'], 'kg', 10], ['Ikan fillet', ['ikanfillet'], 'kg', 10], ['Ikan ekor', ['ikan'], 'kg', 0],
+  ['Sotong', ['sotong'], 'kg', 0], ['Udang', ['udang'], 'kg', 0]
 ];
 // jumlah dlm unit baris = Σ porsi ÷ porsi per unit
 function kebJumlah_(porsiPerJenis, ks, sat){ return ks.reduce((t, k) => t + (porsiPerJenis[k] || 0) / (KEB_PORSI_SAT_[k] || 1), 0); }
@@ -5565,7 +5565,7 @@ function renderKebLauk_(){
   const th = 'padding:5px 6px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;font-weight:700;color:var(--inkm);';
   const st = 'position:sticky;left:0;background:var(--card);z-index:1;';
   const td = 'padding:5px 6px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;';
-  const baris = KEB_BARIS_.map(([nama, ks, sat], bi) => {
+  const baris = KEB_BARIS_.map(([nama, ks, sat, minStok], bi) => {
     const nilai = hari.map(d => kebJumlah_(J.data[d] || {}, ks, sat));
     // warna per tanggal: kebutuhan kumulatif mulai hari ini ≤ stok sekarang → hitam (stok cukup utk eksekusi), > stok → merah (tidak cukup)
     const SK = kebStokSekarang_(nama, ks), stokNow = SK ? SK.v : undefined, adaStok = !!SK;
@@ -5576,7 +5576,7 @@ function renderKebLauk_(){
     const porsiHari = hari.map(d => ks.reduce((t, k) => t + ((J.data[d] || {})[k] || 0), 0)), totPorsi = porsiHari.reduce((t, p) => t + p, 0);
     const setelah = stokPorsi === null ? null : stokPorsi - totPorsi;
     const fp = v => Math.round(v).toLocaleString('id-ID');
-    return `<tr><td style="${td}${st}text-align:left;font-weight:700;">${nama}</td><td style="${td}text-align:left;color:var(--inks);">${sat}</td><td style="${td}color:var(--inks);" title="1 ${sat} = ${pu} porsi">${pu}</td>${kebSelStok_(nama, sat, td, ks)}<td style="${td}font-weight:700;${adaStok && stokNow < 0 ? 'color:#C0392B;' : ''}" title="${adaStok ? (Math.round(stokNow*10)/10).toLocaleString('id-ID') + ' ' + sat + ' × ' + pu + ' porsi' : 'isi stok (unit) dulu'}">${stokPorsi === null ? '—' : fp(stokPorsi)}</td><td style="${td}font-weight:700;background:#F3F8F4;${setelah !== null && setelah < 0 ? 'color:#C0392B;' : 'color:#1B7A4A;'}" title="${setelah === null ? 'isi stok (unit) dulu' : `Stok ${fp(stokPorsi)} porsi − order ${fp(totPorsi)} porsi (${lbl(hari[0])} s.d. ${lbl(hari[hari.length-1])}) = ${fp(setelah)} porsi ≈ ${(Math.round(setelah / (pu || 1) * 10) / 10).toLocaleString('id-ID')} ${sat}${setelah < 0 ? ' (KURANG)' : ''}`}">${setelah === null ? '—' : fp(setelah)}</td>${porsiHari.map((p, i) => {
+    return `<tr><td style="${td}${st}text-align:left;font-weight:700;">${nama}</td><td style="${td}text-align:left;color:var(--inks);">${sat}</td><td style="${td}color:var(--inks);" title="1 ${sat} = ${pu} porsi">${pu}</td><td style="${td}" title="Minimum stok ${(minStok || 0).toLocaleString('id-ID')} ${sat} (= ${Math.round((minStok || 0) * pu).toLocaleString('id-ID')} porsi)">${(minStok || 0).toLocaleString('id-ID')}</td>${kebSelStok_(nama, sat, td, ks)}<td style="${td}font-weight:700;${adaStok && stokNow < 0 ? 'color:#C0392B;' : ''}" title="${adaStok ? (Math.round(stokNow*10)/10).toLocaleString('id-ID') + ' ' + sat + ' × ' + pu + ' porsi' : 'isi stok (unit) dulu'}">${stokPorsi === null ? '—' : fp(stokPorsi)}</td><td style="${td}font-weight:700;background:#F3F8F4;${setelah !== null && setelah < 0 ? 'color:#C0392B;' : 'color:#1B7A4A;'}" title="${setelah === null ? 'isi stok (unit) dulu' : `Stok ${fp(stokPorsi)} porsi − order ${fp(totPorsi)} porsi (${lbl(hari[0])} s.d. ${lbl(hari[hari.length-1])}) = ${fp(setelah)} porsi ≈ ${(Math.round(setelah / (pu || 1) * 10) / 10).toLocaleString('id-ID')} ${sat}${setelah < 0 ? ' (KURANG)' : ''}`}">${setelah === null ? '—' : fp(setelah)}</td>${porsiHari.map((p, i) => {
       const rinci = ks.map(k => { const q = (J.data[hari[i]] || {})[k] || 0; return q ? `${KEB_NAMA_[k]} ${q.toLocaleString('id-ID')} porsi = ${(Math.round(q / (KEB_PORSI_SAT_[k] || 1) * 10) / 10).toLocaleString('id-ID')} ${sat}` : ''; }).filter(Boolean).join(' + ');
       const warna = p && adaStok ? (cukup[i] ? 'color:#1A1208;font-weight:700;' : 'color:#C0392B;font-weight:700;') : '';
       return `<td style="${td}${warna}${p ? 'cursor:pointer;' : ''}" ${p ? `onclick="bukaKebLauk_('${hari[i]}', ${bi})" title="${rinci}${adaStok ? (cukup[i] ? ' · stok cukup' : ' · stok TIDAK cukup') : ''}"` : ''}>${p ? fp(p) : ''}</td>`; }).join('')}</tr>`;
@@ -5584,7 +5584,7 @@ function renderKebLauk_(){
   const lain = (J.lain || []).slice(0, 12);
   el.innerHTML = `<div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);box-shadow:var(--sh);">
     <table style="border-collapse:collapse;font-size:11.5px;min-width:100%;">
-      <tr><th style="${th}${st}text-align:left;">Item</th><th style="${th}text-align:left;">Unit</th><th style="${th}">Porsi/unit</th><th style="${th}background:#FFF8E1;">Stok (unit) ✏️</th><th style="${th}">Stok (porsi)</th><th style="${th}background:#F3F8F4;white-space:normal;line-height:1.2;" title="Stok (porsi) − total porsi order semua tanggal di tabel">Stok setelah<br>order (porsi)</th>${hari.map(d => `<th style="${th}${d === hari[0] ? 'color:#E8600A;' : ''}">${lbl(d)}</th>`).join('')}</tr>
+      <tr><th style="${th}${st}text-align:left;">Item</th><th style="${th}text-align:left;">Unit</th><th style="${th}">Porsi/unit</th><th style="${th}white-space:normal;line-height:1.2;">Min. stok<br>(unit)</th><th style="${th}background:#FFF8E1;">Stok (unit) ✏️</th><th style="${th}">Stok (porsi)</th><th style="${th}background:#F3F8F4;white-space:normal;line-height:1.2;" title="Stok (porsi) − total porsi order semua tanggal di tabel">Stok setelah<br>order (porsi)</th>${hari.map(d => `<th style="${th}${d === hari[0] ? 'color:#E8600A;' : ''}">${lbl(d)}</th>`).join('')}</tr>
       ${baris}</table></div>
     <div style="font-size:10px;color:var(--inks);margin-top:4px;line-height:1.5;">Kolom tanggal = porsi order (tanggal kirim, bukan Batal); sentuh = setara unit (ayam 1 ekor = 8 porsi, lainnya per kg). Stok (porsi) = stok (unit) × porsi per unit. Stok setelah order (porsi) = stok (porsi) − total porsi order semua tanggal di tabel (hijau = cukup, merah = kurang). Daging = menu rendang dll · dendeng lada hitam = menu (daging) sapi lada hitam · ikan ekor = ikan utuh, bukan fillet · sotong termasuk cumi. Angka harian hitam = stok masih cukup (kumulatif dari hari ini), merah = tidak cukup. Stok (unit) = stok SEKARANG otomatis: isian manual terakhir (stok opname, klik selnya untuk mengisi hasil hitung fisik; disimpan di tab StokLauk) + pembelian lauk utama sesudah tanggal opname (PermintaanBahan sudah dibeli / Baca Nota, bukan Batal) − pemakaian order bertanggal kirim sesudah opname s.d. kemarin (porsi ÷ porsi/unit). Order hari ini tidak dikurangkan di stok karena sudah tampil di kolom hari ini. Transaksi pada tanggal opname dianggap sudah termasuk di isian manual. ⚠️ = ada pembelian yang satuannya tidak bisa dikonversi (mis. ayam bukan dalam ekor) — tidak dihitung. Jenis dibaca dari kolom lauk utama; 1 order berisi 2 lauk dihitung di keduanya. Klik angka = daftar order. Geser tabel ke kanan untuk tanggal berikutnya.</div>
     ${lain.length ? `<div style="font-size:10px;color:var(--inks);margin-top:4px;">⚠️ Tidak dihitung (jenis/gram belum ditentukan): ${lain.map(x => `${String(x.nama).replace(/</g,'&lt;')} (${x.porsi.toLocaleString('id-ID')} porsi)`).join(' · ')}${(J.lain || []).length > 12 ? ' · …' : ''}</div>` : ''}
