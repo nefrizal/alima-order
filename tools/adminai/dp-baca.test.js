@@ -81,12 +81,18 @@ test('PDF → tidak dibaca (Gemini tidak dipanggil), diteruskan ke finance denga
   assert.equal(r.teks, 'Terima kasih, bukti transfer sudah kami terima dan sedang dicek bagian finance 🙏');
 });
 
-test('tanpa link gambar dari Fonnte / gagal unduh → tetap diteruskan, tanpa baca', () => {
-  let s = siapkan(bukti());
-  s.g.dpSimpanMenunggu_('6281200', input, keb);
-  s.g.dpTerimaBukti_('6281200', {});
-  assert.match(s.kirim[0][2], /tidak ada link gambar dari Fonnte/);
-  s = siapkan(bukti(), { kode: 404 });
+test('foto WA tanpa link (Fonnte Regular) → pelanggan diminta upload lewat link; belum diteruskan ke finance', () => {
+  const s = siapkan(bukti());
+  const tok = s.g.dpSimpanMenunggu_('6281200', input, keb);
+  const r = s.g.dpTerimaBukti_('6281200', { message: 'non-text message' });
+  assert.match(r.teks, new RegExp('upload-bukti\\.html\\?k=' + tok));
+  assert.match(r.teks, /\*BATAL\*/);
+  assert.equal(s.kirim.length, 0);
+  assert.ok(s.g.dpMenunggu_('6281200'), 'masih menunggu bukti');
+});
+
+test('gagal unduh gambar → tetap diteruskan, tanpa baca', () => {
+  let s = siapkan(bukti(), { kode: 404 });
   s.g.dpSimpanMenunggu_('6281200', input, keb);
   s.g.dpTerimaBukti_('6281200', { url: 'https://fonnte/x.jpg' });
   assert.match(s.kirim[0][2], /gagal unduh gambar \(404\)/);
@@ -96,4 +102,52 @@ test('nominal dari Gemini berupa teks "Rp 435.000" → angka 435000', () => {
   const { g } = siapkan(bukti({ nominal: 'Rp 435.000' }));
   const b = g.dpBacaBukti_('https://fonnte/x.png', 'png');
   assert.equal(b.data.nominal, 435000);
+});
+
+// ── Link upload bukti (pemilik, 1/1) ──
+function siapUpload(jawab) {
+  const s = siapkan(jawab || bukti());
+  const drive = [];
+  s.g.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
+  s.g.Utilities = { base64Encode: () => 'B64', base64Decode: () => [1, 2, 3], newBlob: (b, m, n) => ({ n }), formatDate: () => '20270101_120000', getUuid: () => 'abcd-efgh-ijkl-mnop-qrst' };
+  s.g.DriveApp = { getFoldersByName: () => ({ hasNext: () => false }), createFolder: () => ({ createFile: b => { drive.push(b.n); return { setSharing() {}, getUrl: () => 'https://drive/file1' }; } }),
+    Access: { ANYONE_WITH_LINK: 1 }, Permission: { VIEW: 1 } };
+  s.g.tokenUntukDevice_ = d => 'TOK' + d;
+  s.g.sheetWaMasuk_ = () => ({ appendRow() {} });
+  s.drive = drive;
+  return s;
+}
+test('infoUploadDp: token valid → nama, paket, DP; token salah → ditolak', () => {
+  const s = siapUpload();
+  const tok = s.g.dpSimpanMenunggu_('6281200', input, keb);
+  const i = s.g.infoUploadDpObj({ k: tok });
+  assert.equal(i.success, true); assert.equal(i.nama, 'Pak Nefrizal'); assert.equal(i.dp, 435000); assert.equal(i.rekening, '1090031113798');
+  assert.equal(s.g.infoUploadDpObj({ k: 'salahsalahsalah1' }).success, false);
+});
+test('uploadBuktiDp: foto disimpan ke Drive, dibaca, grup dapat hasil baca + link Drive, pelanggan dikabari WA; link tidak bisa dipakai dua kali', () => {
+  const s = siapUpload();
+  const tok = s.g.dpSimpanMenunggu_('6281200', input, Object.assign({ device: '6282288175957' }, keb));
+  const r = s.g.uploadBuktiDpObj({ k: tok, image_base64: 'AAAA', mime: 'image/jpeg' });
+  assert.equal(r.success, true);
+  assert.equal(s.drive.length, 1);
+  const grup = s.kirim.find(k => k[1] === '1203@g.us'), pel = s.kirim.find(k => k[1] === '6281200');
+  assert.match(grup[2], /Bukti transfer: https:\/\/drive\/file1/);
+  assert.match(grup[2], /✅ cocok/);
+  assert.equal(pel[0], 'TOK6282288175957');
+  assert.match(pel[2], /Data yang terbaca dari bukti transfer:\n• Nominal: Rp\. 435\.000,-/);
+  assert.equal(r.teks, pel[2]);
+  assert.equal(s.g.uploadBuktiDpObj({ k: tok, image_base64: 'AAAA', mime: 'image/jpeg' }).success, false);
+});
+test('uploadBuktiDp: bukan gambar / kosong → ditolak', () => {
+  const s = siapUpload();
+  const tok = s.g.dpSimpanMenunggu_('6281200', input, keb);
+  assert.equal(s.g.uploadBuktiDpObj({ k: tok, image_base64: 'AAAA', mime: 'application/pdf' }).success, false);
+  assert.equal(s.g.uploadBuktiDpObj({ k: tok, image_base64: '' }).success, false);
+});
+test('BATAL saat menunggu DP → permintaan DP & token dihapus', () => {
+  const s = siapUpload();
+  const tok = s.g.dpSimpanMenunggu_('6281200', input, keb);
+  assert.equal(s.g.dpBatalMenunggu_('6281200'), true);
+  assert.equal(s.g.dpMenunggu_('6281200'), null);
+  assert.equal(s.g.infoUploadDpObj({ k: tok }).success, false);
 });

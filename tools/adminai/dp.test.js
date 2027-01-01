@@ -40,7 +40,7 @@ test('bukti transfer → kode 1, pesan ke grup KSM admin berisi total, DP 50% da
 test('OK 1 → order No 10501 di tab Orders, Order WA ditandai, pelanggan dikabari via device-nya', () => {
   const { g, kirim, orders, tandai } = siapkan();
   g.dpSimpanMenunggu_('6281200', input, keb);
-  g.dpTerimaBukti_('6281200', { device: '6282288175957' });
+  g.dpTerimaBukti_('6281200', { device: '6282288175957', url: 'https://x/b.jpg' });
   const r = g.dpOkFinance_('ok 1');
   assert.match(r.teks, /No\. Order 10501 \(pelanggan sudah dikabari\)/);
   assert.equal(orders[0].no_order, '10501');
@@ -59,7 +59,7 @@ test('OK 1 → order No 10501 di tab Orders, Order WA ditandai, pelanggan dikaba
 
 test('OK kode yang sama dua kali → tidak membuat order dobel', () => {
   const { g, orders } = siapkan();
-  g.dpSimpanMenunggu_('6281200', input, keb); g.dpTerimaBukti_('6281200', {});
+  g.dpSimpanMenunggu_('6281200', input, keb); g.dpTerimaBukti_('6281200', { url: 'https://x/b.jpg' });
   g.dpOkFinance_('OK 1');
   assert.match(g.dpOkFinance_('OK 1').teks, /sudah diproses sebelumnya → No\. Order 10501/);
   assert.equal(orders.length, 1);
@@ -75,7 +75,7 @@ test('grup belum terhubung → dikirim ke admin sales dengan petunjuk OK <kode>'
   const { g, kirim } = siapkan();
   g.cariGrupWa_ = () => null;
   g.dpSimpanMenunggu_('6281200', input, keb);
-  assert.match(g.dpTerimaBukti_('6281200', {}).info, /admin sales/);
+  assert.match(g.dpTerimaBukti_('6281200', { url: 'https://x/b.jpg' }).info, /admin sales/);
   assert.equal(kirim[0][1], '6281371790122');
 });
 

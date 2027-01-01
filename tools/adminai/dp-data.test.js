@@ -67,6 +67,6 @@ test('nama pelanggan di pesan grup berhuruf kapital', () => {
   g.kirimFonnteDenganToken_ = (t, pl) => { kirim.push(pl.message); return { status: true }; };
   g.infoPaketAI_ = () => ({ harga_default: 5 });
   g.dpSimpanMenunggu_('628', { produk: 'snack', paket: 'mika 1 kue', jumlah_kotak: 30, perkiraan_total: 150000 }, { sebutan: 'Bapak', nama: 'nefrizal' });
-  g.dpTerimaBukti_('628', {});
+  g.dpTerimaBukti_('628', { url: 'https://x/b.jpg' });
   assert.match(kirim[0], /Pak Nefrizal/);
 });

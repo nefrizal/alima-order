@@ -72,14 +72,14 @@ function sampaiForm1(k) {
 
 test('pilih paket → formulir 1: Paket + harga / Qty / Tggl / Jam', () => {
   const { form1 } = sampaiForm1(kebL);
-  assert.match(form1, /^Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27\.000\nQty : \nTggl : \nJam : \n\n_Atau ketik saja, mis\.: 50 kotak besok jam 11_\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
+  assert.match(form1, /^Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27\.000\nQty : \nTggl : \nJam : \n\n_Atau ketik saja, mis\.: 50 kotak besok jam 11_\n\n_Ketik \*BATAL\* untuk membatalkan pesanan · \*ADMIN\* untuk dibantu admin\._$/);
 });
 
 test('formulir 1 diisi (disalin, label Tggl) → langsung ringkasan, tanpa susunan menu terpisah', () => {
   const { g, baris } = sampaiForm1(kebL);
   const r = g.balasAI_('62852', 'Mohon copy pesan ini dan lengkapi datanya :\n\nPaket : Nasi Kotak Ayam — Rp27.000\nQty : 25\nTggl : 26 des\nJam : 11', kebL).teks;
   assert.match(r, /^Baik Pak Nefrizal, berikut ringkasan pesanannya:\n\nPaket Nasi Kotak Ayam\n0 Qty 25 kotak\n-----------------------------------------\n1 Nasi putih\n2 Ayam bakar padang\n3 Sambal terasi\n-----------------------------------------\n4 📅 Sabtu, 26 Desember 2026\n5 ⏰ Jam 11\.00\n6 📍 Pjb2\n7 👤 Penerima: Nefrizal · 62852/);
-  assert.match(r, /\nmohon di cek dengan seksama setiap baris\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal\n\n_Ketik \*ADMIN\* untuk dibantu langsung oleh admin\._$/);
+  assert.match(r, /\nmohon di cek dengan seksama setiap baris\n\*ketik\* angka di kiri baris untuk merubah baris tersebut\n\nketik \*OK\* jika pesanan sudah sesuai, ketik \*B\* jika batal\n\n_Ketik \*BATAL\* untuk membatalkan pesanan · \*ADMIN\* untuk dibantu admin\._$/);
   assert.doesNotMatch(r, /susunan menu/);
   assert.equal(baris.length, 1);
   assert.equal(baris[0][0].lauk_utama, 'Ayam bakar padang');   // lauk rekomendasi ikut tercatat
@@ -174,8 +174,15 @@ test('ketik OK setelah ringkasan → "Pesanan sudah kami catat. Mohon transfer D
   const { g } = sampaiForm1(kebL);
   g.balasAI_('62852', '50\n26 des\n11', kebL);
   // (pemilik, 25/12) nilai DP disebut; nominal & no rekening di baris sendiri (monospace) supaya mudah disalin
-  assert.equal(g.balasAI_('62852', 'ok', kebL).teks, 'Pesanan sudah kami catat.\n\nMohon transfer DP 50% sebesar Rp662.500:\n```662500```\n\n' +
-    'ke rekening Bank Mandiri:\n```1090031113798```\na.n. PT. Katering Sukses Mandiri\n\nMohon share bukti transfer. Terima kasih 🙏');
+  // (pemilik, 1/1) bukti transfer dikirim lewat link upload (token per pesanan) + footer BATAL/ADMIN
+  // DpBackend.js tidak dimuat di harness ini → token & link dari stub (di Apps Script semua file dimuat)
+  g.dpSimpanMenunggu_ = () => 'tok12345abcd';
+  g.dpLinkUpload_ = tok => 'https://nefrizal.github.io/alima-order/upload-bukti.html?k=' + tok;
+  const t = g.balasAI_('62852', 'ok', kebL).teks;
+  assert.ok(t.startsWith('Pesanan sudah kami catat.\n\nMohon transfer DP 50% sebesar Rp662.500:\n```662500```\n\n' +
+    'ke rekening Bank Mandiri:\n```1090031113798```\na.n. PT. Katering Sukses Mandiri\n\n📎 Setelah transfer, kirim foto bukti transfer lewat link ini (langsung terbaca):\n' +
+    'https://nefrizal.github.io/alima-order/upload-bukti.html?k='), t);
+  assert.match(t, /\?k=[\w-]{8,}\n\nTerima kasih 🙏\n\n_Ketik \*BATAL\* untuk membatalkan pesanan · \*ADMIN\* untuk dibantu admin\._$/);
 });
 
 // (pemilik, 24/12) Qty di bawah minimum order (kolom I tab Paket) → info + ubah qty atau B batal pesan
@@ -226,4 +233,12 @@ test('ubah alamat dari ringkasan → "Mohon ketik lengkap alamat baru."', () => 
   const { g } = sampaiForm1(kebL);
   g.balasAI_('62852', '50\n26 des\n11', kebL);
   assert.equal(g.balasAI_('62852', '6', kebL).teks, 'Mohon ketik lengkap alamat baru.');
+});
+
+// (pemilik, 1/1) BATAL bisa diketik kapan saja selama proses pesan; "b" di formulir = batal
+test('BATAL di tengah formulir → pesanan dibatalkan; "b" di formulir juga batal', () => {
+  for (const kata of ['BATAL', 'batal pesanan', 'gak jadi', 'b']) {
+    const { g } = sampaiForm1(kebL);
+    assert.equal(g.balasAI_('62852', kata, kebL).teks, 'Baik, pesanan dibatalkan.\nTerima kasih telah menghubungi KSM Catering 🙏', kata);
+  }
 });
