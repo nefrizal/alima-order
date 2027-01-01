@@ -263,3 +263,16 @@ test('formulir 1: biaya tanpa minimum gratis (mis. Sarapan antar Rp60rb, Prasman
   assert.equal(info({ min_free_service: 50, service_charge: 200 }, { produk: 'prasmanan', paket: 'prasmanan b' }), JSON.stringify(['🧾 Bebas service charge min. 50 porsi (di bawahnya Rp200.000)\n   _termasuk pengantaran, setting & bongkar alat, dan tenaga servant_']));
   assert.equal(info({ min_free_service: 75 }, { produk: 'pondokan', paket: 'siomay' }), '[]');
 });
+
+// (pemilik, 1/1) Wedding: setelah ringkasan di-OK → tanpa DP, diserahkan ke admin sales
+test('paket Wedding: OK setelah ringkasan → "admin kami akan mengontak bapak…", tanpa permintaan DP, chat diserahkan', () => {
+  const { g } = sampaiForm1(kebL);
+  const dipanggil = [];
+  g.serahkanKeAdminAI_ = (hp, k, p, alasan) => { dipanggil.push(alasan); return { teks: '', info: 'diserahkan' }; };
+  g.dpSimpanMenunggu_ = () => { throw new Error('DP tidak boleh diminta'); };
+  g.balasAI_('62852', '50\n26 des\n11', kebL);
+  const st = g.ambilUbahAI_('62852'); st.input.paket = 'Wedding (500 pax)'; g.simpanUbahAI_('62852', st);
+  const t = g.balasAI_('62852', 'ok', kebL).teks;
+  assert.equal(t, 'Pesanan sudah kami catat 🙏\n\nSelanjutnya admin kami akan mengontak bapak untuk koordinasi lebih lanjut. Terima kasih.');
+  assert.match(dipanggil[0], /Wedding/);
+});
