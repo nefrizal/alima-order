@@ -108,3 +108,74 @@ test('menu: Harga Modal / Harga Jual / gramasi = angka (bukan y1/y2); kolom per 
   const j = [...g.kmJenisKolom_('menu', ['Group', 'Item', 'Bahan Dasar', 'Harga Modal', 'Bidang', 'Petugas', 'Harga Jual', 'gramasi', 'nasi kotak ayam', '3 besar'])];
   assert.deepEqual(j, ['teks', 'teks', 'teks', 'angka', 'teks', 'teks', 'angka', 'angka', 'y', 'y']);
 });
+
+// ── Mode TRANSPOSE (pemilik, 2/1): kolom B tab Paket = TRANSPOSE(judul kolom tab Menu mulai kolom C) ──
+function siapTranspose() {
+  const g = muatGas('KelolaMasterBackend.js');
+  // Menu: A=Group, B=Item, C.. = kolom per paket (urutan = baris Paket 2..)
+  const M = [['Group', 'Item', 'nasi kotak ayam', 'nasi kotak ikan', 'prasmanan a'], ['lauk utama', 'Ayam bakar', 'y1', '', 'y1']];
+  const P = [JUDUL_P, ['nasi kotak', null, 'catering', 27, 50, '', 60, '', 20, 12], ['nasi kotak', null, 'catering', 28, 50, '', 60, '', 20, 12], ['prasmanan', null, 'catering', 34, '', 50, '', 200, 25, 24]];
+  const ketik = {}; // isian manual di kolom B (menghalangi rumus)
+  let rumus = "=TRANSPOSE(Menu!C1:E1)";
+  const spill = () => { const a = (rumus.match(/!([A-Z]+)1:([A-Z]+)1/) || []); const c0 = a[1].charCodeAt(0) - 64, c1 = a[2].charCodeAt(0) - 64;
+    const nama = M[0].slice(c0 - 1, c1); const hal = Object.keys(ketik).some(r => Number(r) - 2 < nama.length);
+    return P.map((row, i) => i === 0 ? row : Object.assign(row.slice(), { 1: hal ? (i === 1 ? '#REF!' : (ketik[i + 1] || '')) : (nama[i - 1] ?? (ketik[i + 1] || '')) })); };
+  const lebar = () => JUDUL_P.length;
+  const paket = {
+    getDataRange: () => ({ getValues: () => spill() }), getLastRow: () => P.length, getLastColumn: lebar,
+    getRange: (r, c, n = 1, m = 1) => ({
+      getValues: () => spill().slice(r - 1, r - 1 + n).map(x => x.slice(c - 1, c - 1 + m)),
+      getFormula: () => (r === 2 && c === 2 ? rumus : ''), getFormulas: () => Array.from({ length: n }, (_, k) => [r + k === 2 && c === 2 ? rumus : '']),
+      getDisplayValue: () => String(spill()[r - 1][c - 1]),
+      setFormula: f => { rumus = f; },
+      setValue: x => { if (c === 2) ketik[r] = x; else P[r - 1][c - 1] = x; },
+      setValues: vs => vs.forEach((row, k) => row.forEach((x, j) => { if (c + j === 2) ketik[r + k] = x; else P[r - 1 + k][c - 1 + j] = x; })),
+      clearContent: () => { delete ketik[r]; },
+    }),
+    insertRowBefore: r => P.splice(r - 1, 0, new Array(lebar()).fill('')), deleteRow: r => P.splice(r - 1, 1),
+  };
+  const geserRumus = (kol, d) => { rumus = rumus.replace(/!([A-Z]+)1:([A-Z]+)1/, (a, x, y) => { const X = x.charCodeAt(0) - 64, Y = y.charCodeAt(0) - 64; return '!' + x + '1:' + String.fromCharCode(64 + (kol <= Y ? Y + d : Y)) + '1'; }); };
+  const menu = {
+    getLastColumn: () => M[0].length,
+    getRange: (r, c) => ({ getValue: () => M[r - 1][c - 1], setValue: x => { M[r - 1][c - 1] = x; } }),
+    insertColumnBefore: c => { M.forEach(row => row.splice(c - 1, 0, '')); geserRumus(c, 1); },
+    insertColumnAfter: c => { M.forEach(row => row.splice(c, 0, '')); },
+    deleteColumn: c => { M.forEach(row => row.splice(c - 1, 1)); geserRumus(c, -1); },
+  };
+  g.SS_ID = 'X'; g.SHEET_PKT = 'Paket';
+  g.SpreadsheetApp = { openById: () => ({ getSheetByName: n => n === 'Paket' ? paket : n === 'Log Kelola Master' ? { appendRow() {} } : null }) };
+  g.sheetTabMenuGramasi_ = () => menu;
+  g.verifyAuth_ = () => ({ ok: true, role: 'admin', nama: 'A' }); g.bolehTab_ = () => true;
+  g.okObj = o => Object.assign({ success: true }, o); g.failObj = m => ({ success: false, message: m });
+  g.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
+  g.CacheService = { getScriptCache: () => ({ removeAll() {} }) };
+  g.Utilities = { formatDate: () => '' };
+  return { g, M, P, ketik, spill, get rumus() { return rumus; } };
+}
+test('transpose: tambah paket → kolom baru di tab Menu (posisi benar), kolom B tidak ditulis, nama tampil dari rumus', () => {
+  const s = siapTranspose();
+  const r = s.g.simpanBarisMasterPost_({ id_token: 't', tab: 'paket', r: 0, v: ['nasi kotak', 'Ramadhan', 'catering', '32', '50', '', '60', '', '20', '48'] });
+  assert.equal(r.success, true, r.message);
+  assert.deepEqual([...s.M[0]], ['Group', 'Item', 'nasi kotak ayam', 'nasi kotak ikan', 'Ramadhan', 'prasmanan a']);
+  assert.equal(Object.keys(s.ketik).length, 0, 'kolom B tidak diketik');
+  assert.deepEqual(s.spill().slice(1).map(x => x[1]), ['nasi kotak ayam', 'nasi kotak ikan', 'Ramadhan', 'prasmanan a']);
+  assert.equal(s.spill()[3][3], 32); assert.equal(s.spill()[4][3], 34, 'baris prasmanan tetap sejajar');
+});
+test('transpose: ganti nama → judul kolom Menu berubah; hapus → baris & kolom Menu hilang', () => {
+  const s = siapTranspose();
+  const lama = s.spill()[2].slice(), v = lama.slice(); v[1] = 'nasi kotak ikan fillet';
+  assert.equal(s.g.simpanBarisMasterPost_({ id_token: 't', tab: 'paket', r: 3, v, lama }).success, true);
+  assert.equal(s.M[0][3], 'nasi kotak ikan fillet');
+  const lama2 = s.spill()[2].slice();
+  assert.equal(s.g.simpanBarisMasterPost_({ id_token: 't', tab: 'paket', r: 3, lama: lama2, hapus: true }).success, true);
+  assert.deepEqual(s.spill().slice(1).map(x => x[1]), ['nasi kotak ayam', 'prasmanan a']);
+  assert.deepEqual([...s.M[0]], ['Group', 'Item', 'nasi kotak ayam', 'prasmanan a']);
+});
+test('transpose: perbaikan — nama diketik manual di B (rumus terhalang #REF!) → jadi kolom Menu, rumus pulih', () => {
+  const s = siapTranspose();
+  s.P.splice(3, 0, ['nasi kotak', '', 'catering', 32, 50, '', 60, '', 20, 48]); s.ketik[4] = 'Ramadhan'; // sisip baris 4 + ketik di B4
+  assert.equal(s.spill()[1][1], '#REF!');
+  const h = s.g.kmPerbaikiSpill_();
+  assert.equal(h.ok, true); assert.match(h.diperbaiki[0], /baris 4 "Ramadhan" → kolom E tab Menu/);
+  assert.deepEqual(s.spill().slice(1).map(x => x[1]), ['nasi kotak ayam', 'nasi kotak ikan', 'Ramadhan', 'prasmanan a']);
+});

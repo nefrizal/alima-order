@@ -1808,7 +1808,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2027-01-02-paket-semua-kolom';
+const FE_BUILD_ = '2027-01-02-paket-transpose';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4685,6 +4685,7 @@ function kmFormRender_(){
     let ket = '';
     if(E.tab === 'paket' && h[i] === 'harga') ket = ' <span style="text-transform:none;font-weight:400;color:var(--inks);">(ribuan, 27 = Rp27.000)</span>';
     if(E.tab === 'paket' && /charge idr/.test(h[i])) ket = ' <span style="text-transform:none;font-weight:400;color:var(--inks);">(ribuan)</span>';
+    if(E.tab === 'paket' && i === 1 && D.transpose) ket = ' <span style="text-transform:none;font-weight:400;color:var(--inks);">(= judul kolom di tab Menu; tambah/ganti nama/hapus ikut menyesuaikan tab Menu)</span>';
     const inp = t === 'y' ? `<select id="${id}">${['', 'y1', 'y2'].map(o => `<option value="${o}" ${String(v[i]).trim().toLowerCase().replace(/\s+/g, '') === o || (o === 'y1' && /^(y|ya)$/i.test(String(v[i]).trim())) ? 'selected' : ''}>${o || '— (tidak)'}</option>`).join('')}</select>`
       : t === 'angka' ? `<input id="${id}" type="number" inputmode="decimal" step="any" value="${nilai}">`
       : `<input id="${id}" type="text" value="${nilai}" ${kolomSaran.includes(i) ? `list="km-dl-${i}"` : ''}>${kolomSaran.includes(i) ? `<datalist id="km-dl-${i}">${saran(i).map(s => `<option value="${kmEsc_(s)}">`).join('')}</datalist>` : ''}`;
