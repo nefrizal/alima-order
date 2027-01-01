@@ -1808,7 +1808,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2027-01-02-kelola-paket-menu';
+const FE_BUILD_ = '2027-01-02-paket-semua-kolom';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4647,15 +4647,17 @@ function kmRender_(tab){
   const yKol = D.jenis.map((t, i) => t === 'y' && i !== i3 ? i : -1).filter(i => i >= 0);
   const th = 'padding:5px 4px;border-bottom:2px solid var(--bdr);text-align:left;color:var(--inkm);white-space:nowrap;';
   const td = 'padding:5px 4px;border-bottom:1px solid var(--bdr);vertical-align:top;';
+  // Paket: semua kolom angka sesudah Harga ikut tampil (Free Delivery/Service Min. Qty, Delivery/Service Charge IDR, Min. Order, Batas Waktu) (pemilik, 2/1)
+  const kolLain = tab === 'paket' ? D.judul.map((j, i) => i).filter(i => i > iHarga && D.jenis[i] === 'angka' && String(D.judul[i]).trim()) : [];
   const baris = tampil.map(({ b, i }) => tab === 'paket'
-    ? `<tr style="cursor:pointer;" onclick="kmBuka_('paket',${i})"><td style="${td}color:var(--inks);">${kmEsc_(b.v[0])}</td><td style="${td}font-weight:600;">${kmEsc_(b.v[1])}</td><td style="${td}text-align:right;white-space:nowrap;">${iHarga >= 0 && b.v[iHarga] !== '' ? 'Rp' + Math.round(Number(b.v[iHarga]) * (Number(b.v[iHarga]) < 1000 ? 1000 : 1)).toLocaleString('id-ID') : '—'}</td><td style="${td}text-align:right;">${iMin >= 0 ? kmEsc_(b.v[iMin]) : ''}</td></tr>`
+    ? `<tr style="cursor:pointer;" onclick="kmBuka_('paket',${i})"><td style="${td}color:var(--inks);white-space:nowrap;">${kmEsc_(b.v[0])}</td><td style="${td}font-weight:600;min-width:140px;">${kmEsc_(b.v[1])}</td><td style="${td}text-align:right;white-space:nowrap;">${iHarga >= 0 && b.v[iHarga] !== '' ? 'Rp' + Math.round(Number(b.v[iHarga]) * (Number(b.v[iHarga]) < 1000 ? 1000 : 1)).toLocaleString('id-ID') : '—'}</td>${kolLain.map(k => `<td style="${td}text-align:right;">${kmEsc_(b.v[k])}</td>`).join('')}</tr>`
     : `<tr style="cursor:pointer;" onclick="kmBuka_('menu',${i})"><td style="${td}color:var(--inks);">${kmEsc_(b.v[kA])}</td><td style="${td}font-weight:600;">${kmEsc_(b.v[kB])}</td><td style="${td}text-align:center;">${i3 >= 0 ? kmEsc_(b.v[i3]) : ''}</td><td style="${td}font-size:10.5px;color:var(--inks);">${yKol.filter(k => String(b.v[k]).trim()).map(k => kmEsc_(D.judul[k]) + ' ' + kmEsc_(b.v[k])).join(' · ')}</td></tr>`).join('');
   const kepala = tab === 'paket'
-    ? `<tr><th style="${th}">Produk</th><th style="${th}">Paket</th><th style="${th}text-align:right;">Harga</th><th style="${th}text-align:right;">Min. order</th></tr>`
+    ? `<tr><th style="${th}">Produk</th><th style="${th}">Paket</th><th style="${th}text-align:right;">Harga</th>${kolLain.map(k => `<th style="${th}text-align:right;white-space:normal;min-width:70px;line-height:1.2;">${kmEsc_(D.judul[k])}</th>`).join('')}</tr>`
     : `<tr><th style="${th}">Group</th><th style="${th}">Item</th><th style="${th}text-align:center;">3 besar</th><th style="${th}">Rekomendasi per paket</th></tr>`;
   const masalah = (D.masalah || []).length ? `<details style="background:#FFF3E0;border:1px solid #F0C48A;border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:11px;"><summary style="cursor:pointer;font-weight:700;color:#C8521A;">⚠️ ${D.masalah.length} hal perlu dicek di tab ${tab === 'paket' ? 'Paket' : 'Menu'}</summary><ul style="margin:4px 0 0 16px;padding:0;">${D.masalah.map(m => '<li>' + kmEsc_(m) + '</li>').join('')}</ul></details>` : '';
   const daftarHtml = `<div style="font-size:11px;color:var(--inks);margin-bottom:4px;">${tampil.length} dari ${D.baris.length} baris · klik baris untuk mengubah / menghapus</div>
-    <div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);"><table style="width:100%;border-collapse:collapse;font-size:12px;">${kepala}${baris || `<tr><td colspan="4" style="${td}color:var(--inks);">Tidak ada baris.</td></tr>`}</table></div>`;
+    <div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);"><table style="width:100%;border-collapse:collapse;font-size:12px;">${kepala}${baris || `<tr><td colspan="20" style="${td}color:var(--inks);">Tidak ada baris.</td></tr>`}</table></div>`;
   // ketik di kotak cari / ganti filter → hanya daftar yang diperbarui (kotak cari & form edit tidak hilang)
   const ada = document.getElementById('km-daftar-' + tab);
   if(ada && el.dataset.kmVer === String(D.__ver || 0)){ ada.innerHTML = daftarHtml; return; }
