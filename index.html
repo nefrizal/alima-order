@@ -173,6 +173,8 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
   <button class="tbtn hide" id="tab-keuangan" onclick="goTab('keuangan',this)">💰 Keuangan</button>
   <button class="tbtn hide" id="tab-belanja" onclick="goTab('belanja',this)">🛒 Belanja Otomatis</button>
   <button class="tbtn hide" id="tab-nota" onclick="goTab('nota',this)">🧾 Baca Nota</button>
+  <button class="tbtn hide" id="tab-kelola_paket" onclick="goTab('kelola_paket',this)">📋 Paket</button>
+  <button class="tbtn hide" id="tab-kelola_menu" onclick="goTab('kelola_menu',this)">🍱 Menu</button>
 </div>
 <div class="ovl hide" id="ovl"><div class="sp"></div><span id="ovl-msg">Memproses…</span></div>
 <div class="toast" id="toast"></div>
@@ -661,6 +663,16 @@ input[readonly]{background:#f5f0ea;color:var(--inks);cursor:default;}
 <div class="panel" id="panel-stok">
   <div class="stitle" style="font-size:13px;" id="stok-judul">📦 Stok Opname</div>
   <div id="stok-body"><div class="empty"><div class="eico">📦</div><p>Memuat…</p></div></div>
+</div>
+
+<!-- ═══ KELOLA PAKET & MENU (pemilik, 2/1/2027) — isi tab Paket / Menu di Google Sheet; akses: AksesTab "kelola paket" / "kelola menu" ═══ -->
+<div class="panel" id="panel-kelola_paket">
+  <div class="stitle" style="font-size:13px;">📋 Kelola Paket <span style="font-weight:400;font-size:10px;color:var(--inks);font-family:'Inter',sans-serif;">· tab <b>Paket</b> di Google Sheet · dipakai bot WA & form order</span></div>
+  <div id="km-paket"><div class="empty"><div class="eico">📋</div><p>Memuat…</p></div></div>
+</div>
+<div class="panel" id="panel-kelola_menu">
+  <div class="stitle" style="font-size:13px;">🍱 Kelola Menu <span style="font-weight:400;font-size:10px;color:var(--inks);font-family:'Inter',sans-serif;">· tab <b>Menu</b> di Google Sheet · dipakai bot WA & resep</span></div>
+  <div id="km-menu"><div class="empty"><div class="eico">🍱</div><p>Memuat…</p></div></div>
 </div>
 
 <div class="panel" id="panel-nota">
@@ -1796,7 +1808,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2027-01-01-keb-topup-h1';
+const FE_BUILD_ = '2027-01-02-kelola-paket-menu';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -2050,7 +2062,7 @@ async function handleGoogleCredential(resp){
 // "masuk langsung pakai sesi tersimpan" (masukLangsungDenganSesiTersimpan_), tanpa duplikasi.
 // Matriks akses tab dari sheet "AksesTab" (dikirim backend lewat checkAuth → CURRENT_USER.aksesTab).
 // Dijalankan SETELAH logika role lama, lalu menimpa: tab yg tidak dicentang disembunyikan, yg dicentang tampil.
-const TAB_KUNCI_URUT_ = ['form','jadwal','masak','stok','grafik','analisis','absensi','laporan','keuangan','belanja','nota','akses'];
+const TAB_KUNCI_URUT_ = ['form','jadwal','masak','stok','grafik','analisis','absensi','laporan','keuangan','belanja','nota','kelola_paket','kelola_menu','akses'];
 let MATRIKS_INIT_FORM_ = false;
 // Urutan tab: khusus admin, Grafik paling kiri (lalu Order, Jadwal, dst). Role lain tetap urutan standar.
 // Tab Analisis selalu tepat di kanan tab Monitor (tab-grafik). Hak akses: baris "analisis: …" di AksesTab (tanpa matriks → ikut Monitor).
@@ -4606,6 +4618,106 @@ async function bukaNota(nomor){
     tampilFotoNota_(j.nomor, j.link_foto);
     document.getElementById('bn-hasil').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }catch(e){ st.textContent = '⚠️ ' + e.message; }
+}
+// ══ KELOLA PAKET & MENU (pemilik, 2/1/2027): tambah / ubah / hapus baris tab Paket & Menu dari aplikasi ══
+// Server: getTabMaster (baca) & simpanBarisMaster (POST; validasi + cek bentrok + cache bot dibuang). Dijaga KawalMaster.
+const KM_ = { paket: null, menu: null }, KM_F_ = { paket: { a: '', q: '' }, menu: { a: '', q: '' } };
+let KM_EDIT_ = null; // { tab, i (indeks baris; -1 = baru) }
+const kmEsc_ = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const kmKolA_ = tab => tab === 'paket' ? 0 : Math.max(0, (KM_[tab].judul || []).map(x => x.toLowerCase()).indexOf('group'));
+const kmKolB_ = tab => tab === 'paket' ? 1 : Math.max(0, (KM_[tab].judul || []).map(x => x.toLowerCase()).indexOf('item'));
+async function kmMuat_(tab, paksa){
+  const el = document.getElementById('km-' + tab); if(!el) return;
+  if(KM_[tab] && !paksa){ kmRender_(tab); return; }
+  if(!KM_[tab]) el.innerHTML = '<div class="swrap"><div class="sp"></div>Memuat…</div>';
+  try{
+    const j = await gasFetch(APP.GAS_URL + '?action=getTabMaster&tab=' + tab + '&t=' + Date.now());
+    if(!j || !j.success) throw new Error((j && j.message) || 'gagal');
+    KM_[tab] = j; kmRender_(tab);
+  }catch(e){ el.innerHTML = '<div class="empty"><div class="eico">⚠️</div><p>Gagal memuat: ' + kmEsc_(e.message) + '</p></div>'; }
+}
+function kmRender_(tab){
+  const el = document.getElementById('km-' + tab), D = KM_[tab]; if(!el || !D) return;
+  const f = KM_F_[tab], kA = kmKolA_(tab), kB = kmKolB_(tab), labelA = tab === 'paket' ? 'Produk' : 'Group';
+  const kelompok = [...new Set(D.baris.map(b => String(b.v[kA] || '').trim()).filter(Boolean))];
+  const q = f.q.trim().toLowerCase();
+  const tampil = D.baris.map((b, i) => ({ b, i })).filter(({ b }) => (!f.a || String(b.v[kA]).trim() === f.a) && (!q || b.v.some(x => String(x).toLowerCase().includes(q))));
+  const h = D.judul.map(x => x.toLowerCase());
+  const iHarga = h.indexOf('harga'), iMin = h.findIndex(x => /minimum order/.test(x)), i3 = h.indexOf('3 besar');
+  const yKol = D.jenis.map((t, i) => t === 'y' && i !== i3 ? i : -1).filter(i => i >= 0);
+  const th = 'padding:5px 4px;border-bottom:2px solid var(--bdr);text-align:left;color:var(--inkm);white-space:nowrap;';
+  const td = 'padding:5px 4px;border-bottom:1px solid var(--bdr);vertical-align:top;';
+  const baris = tampil.map(({ b, i }) => tab === 'paket'
+    ? `<tr style="cursor:pointer;" onclick="kmBuka_('paket',${i})"><td style="${td}color:var(--inks);">${kmEsc_(b.v[0])}</td><td style="${td}font-weight:600;">${kmEsc_(b.v[1])}</td><td style="${td}text-align:right;white-space:nowrap;">${iHarga >= 0 && b.v[iHarga] !== '' ? 'Rp' + Math.round(Number(b.v[iHarga]) * (Number(b.v[iHarga]) < 1000 ? 1000 : 1)).toLocaleString('id-ID') : '—'}</td><td style="${td}text-align:right;">${iMin >= 0 ? kmEsc_(b.v[iMin]) : ''}</td></tr>`
+    : `<tr style="cursor:pointer;" onclick="kmBuka_('menu',${i})"><td style="${td}color:var(--inks);">${kmEsc_(b.v[kA])}</td><td style="${td}font-weight:600;">${kmEsc_(b.v[kB])}</td><td style="${td}text-align:center;">${i3 >= 0 ? kmEsc_(b.v[i3]) : ''}</td><td style="${td}font-size:10.5px;color:var(--inks);">${yKol.filter(k => String(b.v[k]).trim()).map(k => kmEsc_(D.judul[k]) + ' ' + kmEsc_(b.v[k])).join(' · ')}</td></tr>`).join('');
+  const kepala = tab === 'paket'
+    ? `<tr><th style="${th}">Produk</th><th style="${th}">Paket</th><th style="${th}text-align:right;">Harga</th><th style="${th}text-align:right;">Min. order</th></tr>`
+    : `<tr><th style="${th}">Group</th><th style="${th}">Item</th><th style="${th}text-align:center;">3 besar</th><th style="${th}">Rekomendasi per paket</th></tr>`;
+  const masalah = (D.masalah || []).length ? `<details style="background:#FFF3E0;border:1px solid #F0C48A;border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:11px;"><summary style="cursor:pointer;font-weight:700;color:#C8521A;">⚠️ ${D.masalah.length} hal perlu dicek di tab ${tab === 'paket' ? 'Paket' : 'Menu'}</summary><ul style="margin:4px 0 0 16px;padding:0;">${D.masalah.map(m => '<li>' + kmEsc_(m) + '</li>').join('')}</ul></details>` : '';
+  const daftarHtml = `<div style="font-size:11px;color:var(--inks);margin-bottom:4px;">${tampil.length} dari ${D.baris.length} baris · klik baris untuk mengubah / menghapus</div>
+    <div style="overflow-x:auto;background:var(--card);border:1px solid var(--bdr);border-radius:var(--r);"><table style="width:100%;border-collapse:collapse;font-size:12px;">${kepala}${baris || `<tr><td colspan="4" style="${td}color:var(--inks);">Tidak ada baris.</td></tr>`}</table></div>`;
+  // ketik di kotak cari / ganti filter → hanya daftar yang diperbarui (kotak cari & form edit tidak hilang)
+  const ada = document.getElementById('km-daftar-' + tab);
+  if(ada && el.dataset.kmVer === String(D.__ver || 0)){ ada.innerHTML = daftarHtml; return; }
+  el.dataset.kmVer = String(D.__ver = (D.__ver || 0) + 1);
+  el.innerHTML = masalah + `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+      <select onchange="KM_F_['${tab}'].a=this.value;kmRender_('${tab}')" style="flex:1;min-width:130px;"><option value="">Semua ${labelA}</option>${kelompok.map(k => `<option ${k === f.a ? 'selected' : ''}>${kmEsc_(k)}</option>`).join('')}</select>
+      <input type="search" placeholder="🔍 Cari…" value="${kmEsc_(f.q)}" oninput="KM_F_['${tab}'].q=this.value;clearTimeout(window.__kmT);window.__kmT=setTimeout(()=>kmRender_('${tab}'),250)" style="flex:1;min-width:130px;">
+      <button class="bico" onclick="kmBuka_('${tab}',-1)">➕ Tambah</button>
+      <button class="bico" onclick="kmMuat_('${tab}',true)" title="Muat ulang dari Google Sheet">↻</button>
+    </div>
+    <div id="km-edit-${tab}"></div>
+    <div id="km-daftar-${tab}">${daftarHtml}</div>`;
+  if(KM_EDIT_ && KM_EDIT_.tab === tab) kmFormRender_();
+}
+function kmBuka_(tab, i){ KM_EDIT_ = { tab, i }; kmFormRender_(); const e = document.getElementById('km-edit-' + tab); if(e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function kmTutup_(){ const t = KM_EDIT_ && KM_EDIT_.tab; KM_EDIT_ = null; const e = t && document.getElementById('km-edit-' + t); if(e) e.innerHTML = ''; }
+function kmFormRender_(){
+  const E = KM_EDIT_; if(!E) return; const D = KM_[E.tab], box = document.getElementById('km-edit-' + E.tab); if(!D || !box) return;
+  const baru = E.i < 0, v = baru ? D.judul.map(() => '') : D.baris[E.i].v.slice();
+  if(baru && KM_F_[E.tab].a) v[kmKolA_(E.tab)] = KM_F_[E.tab].a; // baris baru ikut Produk/Group yang sedang difilter
+  const h = D.judul.map(x => x.toLowerCase()), saran = i => [...new Set(D.baris.map(b => String(b.v[i] || '').trim()).filter(Boolean))].slice(0, 80);
+  const kolomSaran = E.tab === 'paket' ? [0, 2] : [kmKolA_('menu'), h.indexOf('bahan dasar'), h.indexOf('bidang'), h.indexOf('petugas')].filter(i => i >= 0);
+  const fld = i => {
+    const t = D.jenis[i], id = 'km-f-' + i, nilai = kmEsc_(v[i]);
+    let ket = '';
+    if(E.tab === 'paket' && h[i] === 'harga') ket = ' <span style="text-transform:none;font-weight:400;color:var(--inks);">(ribuan, 27 = Rp27.000)</span>';
+    if(E.tab === 'paket' && /charge idr/.test(h[i])) ket = ' <span style="text-transform:none;font-weight:400;color:var(--inks);">(ribuan)</span>';
+    const inp = t === 'y' ? `<select id="${id}">${['', 'y1', 'y2'].map(o => `<option value="${o}" ${String(v[i]).trim().toLowerCase().replace(/\s+/g, '') === o || (o === 'y1' && /^(y|ya)$/i.test(String(v[i]).trim())) ? 'selected' : ''}>${o || '— (tidak)'}</option>`).join('')}</select>`
+      : t === 'angka' ? `<input id="${id}" type="number" inputmode="decimal" step="any" value="${nilai}">`
+      : `<input id="${id}" type="text" value="${nilai}" ${kolomSaran.includes(i) ? `list="km-dl-${i}"` : ''}>${kolomSaran.includes(i) ? `<datalist id="km-dl-${i}">${saran(i).map(s => `<option value="${kmEsc_(s)}">`).join('')}</datalist>` : ''}`;
+    return `<div class="fld" style="margin:0;"><label for="${id}">${kmEsc_(D.judul[i] || ('Kolom ' + (i + 1)))}${ket}</label>${inp}</div>`;
+  };
+  const idx = D.judul.map((_, i) => i).filter(i => String(D.judul[i]).trim());
+  const utama = idx.filter(i => D.jenis[i] !== 'y'), yk = idx.filter(i => D.jenis[i] === 'y');
+  const nama = baru ? (E.tab === 'paket' ? 'Paket baru' : 'Item menu baru') : String(v[kmKolB_(E.tab)] || '');
+  box.innerHTML = `<div style="background:var(--orl);border:1px solid #f7d4bc;border-radius:10px;padding:10px 12px;margin-bottom:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="font-size:13px;">${baru ? '➕' : '✏️'} ${kmEsc_(nama)}</b>${baru ? '' : `<span style="font-size:10px;color:var(--inks);">baris ${D.baris[E.i].r} di Google Sheet</span>`}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;">${utama.map(fld).join('')}</div>
+    ${yk.length ? `<div style="font-size:11px;font-weight:700;color:var(--inkm);margin:10px 0 4px;">Rekomendasi (y1 = utama/default, y2 = cadangan, kosong = tidak ditawarkan)</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;">${yk.map(fld).join('')}</div>` : ''}
+    <div id="km-err" style="font-size:12px;color:#C0392B;margin-top:8px;"></div>
+    <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">
+      <button class="bico" id="km-simpan" onclick="kmSimpan_(false)" style="flex:1;">💾 Simpan</button>
+      ${baru ? '' : `<button class="bico" onclick="kmSimpan_(true)" style="background:#C0392B;">🗑️ Hapus</button>`}
+      <button class="bico" onclick="kmTutup_()" style="background:#9C8672;">Batal</button>
+    </div></div>`;
+}
+async function kmSimpan_(hapus){
+  const E = KM_EDIT_; if(!E) return; const D = KM_[E.tab], baru = E.i < 0, lama = baru ? null : D.baris[E.i];
+  const v = D.judul.map((_, i) => { const x = document.getElementById('km-f-' + i); return x ? x.value.trim() : (lama ? lama.v[i] : ''); });
+  const err = document.getElementById('km-err'), btn = document.getElementById('km-simpan');
+  if(hapus && !confirm('Hapus "' + (lama.v[kmKolB_(E.tab)] || '') + '" dari tab ' + (E.tab === 'paket' ? 'Paket' : 'Menu') + '?\nBaris ini juga hilang dari bot WA & form order.')) return;
+  if(btn) btn.disabled = true; if(err) err.textContent = '⏳ Menyimpan…';
+  try{
+    await pastikanTokenSegar_();
+    const res = await fetch(APP.GAS_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'simpanBarisMaster', id_token: ID_TOKEN, tab: E.tab, r: lama ? lama.r : 0, v, lama: lama ? lama.v : null, hapus: !!hapus }) });
+    const t = await res.text(); if(t.trim().startsWith('<')) throw new Error('Server membalas HTML');
+    const j = JSON.parse(t);
+    if(!j.success){ if(j.bentrok){ toast(j.message, 'err'); KM_EDIT_ = null; await kmMuat_(E.tab, true); return; } throw new Error(j.message || 'ditolak server'); }
+    toast((hapus ? 'Dihapus' : baru ? 'Ditambahkan' : 'Tersimpan') + ' ✓ — bot WA langsung memakai data baru', 'ok');
+    KM_EDIT_ = null; await kmMuat_(E.tab, true); // muat ulang: nomor baris bisa bergeser setelah tambah/hapus
+  }catch(e){ if(err) err.textContent = '⚠️ ' + e.message; if(btn) btn.disabled = false; }
 }
 // Perbesar foto: data URL → blob URL di tab baru (browser memblokir pembukaan data: URL langsung)
 function bukaFotoBesar_(src){
@@ -9462,6 +9574,8 @@ function goTab(id,btn){
   if(id==='absensi'){ initAbsensiTab(); if(CURRENT_USER && isFullAccessRole(CURRENT_USER.role)) loadStatusTim(); }
   if(id==='laporan'){ document.querySelectorAll('#panel-laporan .lap-kelola-only').forEach(e => e.style.display = bisaKelolaLaporan_() ? '' : 'none'); loadLaporanList(); }
   if(id==='nota'){ loadDaftarNota(); }
+  if(id==='kelola_paket'){ kmMuat_('paket'); }
+  if(id==='kelola_menu'){ kmMuat_('menu'); }
   if(id==='stok'){ loadStok_(); }
   if(id==='akses'){ loadAksesTab_(); }
   if(id==='keuangan'){
