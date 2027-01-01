@@ -151,3 +151,38 @@ test('BATAL saat menunggu DP → permintaan DP & token dihapus', () => {
   assert.equal(s.g.dpMenunggu_('6281200'), null);
   assert.equal(s.g.infoUploadDpObj({ k: tok }).success, false);
 });
+
+// ── Konfirmasi OK untuk bukti ⚠️ (pemilik, 1/1) ──
+function siapOk(jawab) {
+  const s = siapkan(jawab);
+  const orders = [];
+  s.g.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
+  s.g.cariNoTertinggi_ = () => 10500;
+  s.g.addOrderObj = d => { orders.push(d); return { success: true }; };
+  s.g.dpTandaiOrderWa_ = () => {};
+  s.g.tokenUntukDevice_ = d => 'TOK' + d;
+  s.orders = orders;
+  return s;
+}
+test('bukti ⚠️ → "OK 1" minta konfirmasi (order belum dibuat); "OK 1 YA" → order dibuat', () => {
+  const s = siapOk(bukti({ nominal: 400000 }));
+  s.g.dpSimpanMenunggu_('6281200', input, keb);
+  s.g.dpTerimaBukti_('6281200', { url: 'https://fonnte/x.jpg' });
+  const r1 = s.g.dpOkFinance_('OK 1');
+  assert.match(r1.teks, /⚠️ Bukti kode 1 TIDAK cocok: nominal Rp\. 400\.000,- ≠ DP Rp\. 435\.000,-/);
+  assert.match(r1.teks, /\*OK 1 YA\*/);
+  assert.equal(s.orders.length, 0);
+  const r2 = s.g.dpOkFinance_('ok 1 ya');
+  assert.match(r2.teks, /No\. Order 10501/);
+  assert.equal(s.orders.length, 1);
+});
+test('bukti ✅ cocok / tidak dibaca → "OK 1" langsung diproses tanpa konfirmasi', () => {
+  let s = siapOk(bukti());
+  s.g.dpSimpanMenunggu_('6281200', input, keb);
+  s.g.dpTerimaBukti_('6281200', { url: 'https://fonnte/x.jpg' });
+  assert.match(s.g.dpOkFinance_('OK 1').teks, /No\. Order 10501/);
+  s = siapOk(bukti());
+  s.g.dpSimpanMenunggu_('6281200', input, keb);
+  s.g.dpTerimaBukti_('6281200', { url: 'https://fonnte/x.pdf', extension: 'pdf' });
+  assert.match(s.g.dpOkFinance_('OK 1').teks, /No\. Order 10501/);
+});
