@@ -242,3 +242,24 @@ test('BATAL di tengah formulir → pesanan dibatalkan; "b" di formulir juga bata
     assert.equal(g.balasAI_('62852', kata, kebL).teks, 'Baik, pesanan dibatalkan.\nTerima kasih telah menghubungi KSM Catering 🙏', kata);
   }
 });
+
+// (pemilik, 1/1) formulir 1 memuat info minimum bebas biaya antar / service charge (kolom tab Paket)
+test('formulir 1: info "Bebas biaya antar min. …" & "Bebas service charge min. …"; disalin utuh tetap terbaca', () => {
+  const s = siapkan();
+  const asli = s.g.infoPaketAI_;
+  s.g.infoPaketAI_ = (pr, pk) => Object.assign({}, asli(pr, pk), { min_free_delivery: 50, delivery_charge: 60, min_free_service: 100, service_charge: 200 });
+  s.g.balasAI_('62852', 'Halo', kebL); tanpaAI(s.g); s.g.balasAI_('62852', '1', kebL); s.g.balasAI_('62852', '1', kebL);
+  const f = s.g.balasAI_('62852', '1', kebL).teks;
+  assert.match(f, /Jam : \n\n🚚 Bebas biaya antar min\. 50 kotak \(di bawahnya Rp60\.000\)\n   _hanya biaya pengantaran_\n🧾 Bebas service charge min\. 100 kotak \(di bawahnya Rp200\.000\)\n   _termasuk pengantaran, setting & bongkar alat, dan tenaga servant_\n\n_Atau ketik saja/);
+  // pelanggan menyalin formulir beserta baris info → Qty tetap 120 (bukan 50/100 dari baris info)
+  const salin = f.replace('Qty : ', 'Qty : 120').replace('Tggl : ', 'Tggl : 26 des').replace('Jam : ', 'Jam : 11');
+  const r = s.g.balasAI_('62852', salin, kebL).teks;
+  assert.match(r, /0 Qty 120 kotak/);
+});
+test('formulir 1: biaya tanpa minimum gratis (mis. Sarapan antar Rp60rb, Prasmanan service Rp800rb) → baris tanpa "Bebas"; nilai kosong → tidak tampil', () => {
+  const s = siapkan(), info = (pk, inp) => { s.g.infoPaketAI_ = () => pk; return JSON.stringify(s.g.infoBiayaFormAI_(inp)); };
+  assert.equal(info({ delivery_charge: 60, min_free_service: 75 }, { produk: 'sarapan', paket: 'nasi lemak' }), JSON.stringify(['🚚 Biaya antar Rp60.000\n   _hanya biaya pengantaran_']));
+  assert.equal(info({ service_charge: 800 }, { produk: 'prasmanan', paket: 'prasmanan a' }), JSON.stringify(['🧾 Service charge Rp800.000\n   _termasuk pengantaran, setting & bongkar alat, dan tenaga servant_']));
+  assert.equal(info({ min_free_service: 50, service_charge: 200 }, { produk: 'prasmanan', paket: 'prasmanan b' }), JSON.stringify(['🧾 Bebas service charge min. 50 porsi (di bawahnya Rp200.000)\n   _termasuk pengantaran, setting & bongkar alat, dan tenaga servant_']));
+  assert.equal(info({ min_free_service: 75 }, { produk: 'pondokan', paket: 'siomay' }), '[]');
+});
