@@ -179,3 +179,25 @@ test('transpose: perbaikan — nama diketik manual di B (rumus terhalang #REF!) 
   assert.equal(h.ok, true); assert.match(h.diperbaiki[0], /baris 4 "Ramadhan" → kolom E tab Menu/);
   assert.deepEqual(s.spill().slice(1).map(x => x[1]), ['nasi kotak ayam', 'nasi kotak ikan', 'Ramadhan', 'prasmanan a']);
 });
+
+// ── Status publish / setting (pemilik, 2/1) ──
+test('kolom Status = dropdown; selain publish/setting ditolak', () => {
+  const { g } = siapkan();
+  const J = JUDUL_P.concat(['Status']);
+  assert.equal(g.kmJenisKolom_('paket', J)[10], 'status');
+  assert.match(g.kmValidasi_('paket', J, ['nasi kotak', 'x', 'catering', 27, '', '', '', '', 20, 24, 'draft']), /Status harus dipilih/);
+  assert.equal(g.kmValidasi_('paket', J, ['nasi kotak', 'x', 'catering', 27, '', '', '', '', 20, 24, 'setting']), '');
+});
+test('bot: paket "setting" disembunyikan dari customer, tampil untuk nomor uji', () => {
+  const g = muatGas('KataKunciBackend.js');
+  const cache = {};
+  g.CacheService = { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; } }) };
+  g.getMasterData = () => ({ paket: { 'nasi kotak': [{ nama: 'nasi kotak ayam', status: 'publish' }, { nama: 'nasi kotak ramadhan', status: 'setting' }], 'uji': [{ nama: 'x', status: 'setting' }] } });
+  g.KK_LIHAT_SETTING_ = false;
+  let m = g.masterUntukBalasan_();
+  assert.deepEqual(m.paket['nasi kotak'].map(x => x.nama), ['nasi kotak ayam']);
+  assert.equal(m.paket['uji'], undefined, 'produk yang semua paketnya setting tidak muncul');
+  g.KK_LIHAT_SETTING_ = true;
+  m = g.masterUntukBalasan_();
+  assert.equal(m.paket['nasi kotak'].length, 2);
+});

@@ -1808,7 +1808,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2027-01-02-paket-sembunyi-kolom';
+const FE_BUILD_ = '2027-01-02-paket-status';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4646,14 +4646,14 @@ function kmRender_(tab){
   const q = f.q.trim().toLowerCase();
   const tampil = D.baris.map((b, i) => ({ b, i })).filter(({ b }) => (!f.a || String(b.v[kA]).trim() === f.a) && (!q || b.v.some(x => String(x).toLowerCase().includes(q))));
   const h = D.judul.map(x => x.toLowerCase());
-  const iHarga = h.indexOf('harga'), iMin = h.findIndex(x => /minimum order/.test(x)), i3 = h.indexOf('3 besar');
+  const iHarga = h.indexOf('harga'), iMin = h.findIndex(x => /minimum order/.test(x)), i3 = h.indexOf('3 besar'), iSt = D.jenis.indexOf('status');
   const yKol = D.jenis.map((t, i) => t === 'y' && i !== i3 ? i : -1).filter(i => i >= 0);
   const th = 'padding:5px 4px;border-bottom:2px solid var(--bdr);text-align:left;color:var(--inkm);white-space:nowrap;';
   const td = 'padding:5px 4px;border-bottom:1px solid var(--bdr);vertical-align:top;';
   // Paket: semua kolom angka sesudah Harga ikut tampil (Free Delivery/Service Min. Qty, Delivery/Service Charge IDR, Min. Order, Batas Waktu) (pemilik, 2/1)
   const kolLain = tab === 'paket' ? D.judul.map((j, i) => i).filter(i => i > iHarga && D.jenis[i] === 'angka' && kmTampil_(tab, i)) : [];
   const baris = tampil.map(({ b, i }) => tab === 'paket'
-    ? `<tr style="cursor:pointer;" onclick="kmBuka_('paket',${i})"><td style="${td}color:var(--inks);white-space:nowrap;">${kmEsc_(b.v[0])}</td><td style="${td}font-weight:600;min-width:140px;">${kmEsc_(b.v[1])}</td><td style="${td}text-align:right;white-space:nowrap;">${iHarga >= 0 && b.v[iHarga] !== '' ? 'Rp' + Math.round(Number(b.v[iHarga]) * (Number(b.v[iHarga]) < 1000 ? 1000 : 1)).toLocaleString('id-ID') : '—'}</td>${kolLain.map(k => `<td style="${td}text-align:right;">${kmEsc_(b.v[k])}</td>`).join('')}</tr>`
+    ? `<tr style="cursor:pointer;" onclick="kmBuka_('paket',${i})"><td style="${td}color:var(--inks);white-space:nowrap;">${kmEsc_(b.v[0])}</td><td style="${td}font-weight:600;min-width:140px;">${kmEsc_(b.v[1])}${iSt >= 0 && String(b.v[iSt]).trim().toLowerCase() === 'setting' ? ' <span style="font-size:9.5px;font-weight:700;color:#C8521A;border:1px solid #C8521A;border-radius:8px;padding:0 5px;white-space:nowrap;" title="Status setting: uji coba internal, belum ditawarkan ke customer">setting</span>' : ''}</td><td style="${td}text-align:right;white-space:nowrap;">${iHarga >= 0 && b.v[iHarga] !== '' ? 'Rp' + Math.round(Number(b.v[iHarga]) * (Number(b.v[iHarga]) < 1000 ? 1000 : 1)).toLocaleString('id-ID') : '—'}</td>${kolLain.map(k => `<td style="${td}text-align:right;">${kmEsc_(b.v[k])}</td>`).join('')}</tr>`
     : `<tr style="cursor:pointer;" onclick="kmBuka_('menu',${i})"><td style="${td}color:var(--inks);">${kmEsc_(b.v[kA])}</td><td style="${td}font-weight:600;">${kmEsc_(b.v[kB])}</td><td style="${td}text-align:center;">${i3 >= 0 ? kmEsc_(b.v[i3]) : ''}</td><td style="${td}font-size:10.5px;color:var(--inks);">${yKol.filter(k => String(b.v[k]).trim()).map(k => kmEsc_(D.judul[k]) + ' ' + kmEsc_(b.v[k])).join(' · ')}</td></tr>`).join('');
   const kepala = tab === 'paket'
     ? `<tr><th style="${th}">Produk</th><th style="${th}">Paket</th><th style="${th}text-align:right;">Harga</th>${kolLain.map(k => `<th style="${th}text-align:right;white-space:normal;min-width:70px;line-height:1.2;">${kmEsc_(D.judul[k])}</th>`).join('')}</tr>`
@@ -4681,6 +4681,7 @@ function kmFormRender_(){
   const E = KM_EDIT_; if(!E) return; const D = KM_[E.tab], box = document.getElementById('km-edit-' + E.tab); if(!D || !box) return;
   const baru = E.i < 0, v = baru ? D.judul.map(() => '') : D.baris[E.i].v.slice();
   if(baru && KM_F_[E.tab].a) v[kmKolA_(E.tab)] = KM_F_[E.tab].a; // baris baru ikut Produk/Group yang sedang difilter
+  if(baru) D.jenis.forEach((t, i) => { if(t === 'status') v[i] = 'setting'; }); // paket baru: uji coba internal dulu (pemilik, 2/1)
   const h = D.judul.map(x => x.toLowerCase()), saran = i => [...new Set(D.baris.map(b => String(b.v[i] || '').trim()).filter(Boolean))].slice(0, 80);
   const kolomSaran = E.tab === 'paket' ? [0, 2] : [kmKolA_('menu'), h.indexOf('bahan dasar'), h.indexOf('bidang'), h.indexOf('petugas')].filter(i => i >= 0);
   const fld = i => {
@@ -4689,7 +4690,8 @@ function kmFormRender_(){
     if(E.tab === 'paket' && h[i] === 'harga') ket = ' <span style="text-transform:none;font-weight:400;color:var(--inks);">(ribuan, 27 = Rp27.000)</span>';
     if(E.tab === 'paket' && /charge idr/.test(h[i])) ket = ' <span style="text-transform:none;font-weight:400;color:var(--inks);">(ribuan)</span>';
     if(E.tab === 'paket' && i === 1 && D.transpose) ket = ' <span style="text-transform:none;font-weight:400;color:var(--inks);">(= judul kolom di tab Menu; tambah/ganti nama/hapus ikut menyesuaikan tab Menu)</span>';
-    const inp = t === 'y' ? `<select id="${id}">${['', 'y1', 'y2'].map(o => `<option value="${o}" ${String(v[i]).trim().toLowerCase().replace(/\s+/g, '') === o || (o === 'y1' && /^(y|ya)$/i.test(String(v[i]).trim())) ? 'selected' : ''}>${o || '— (tidak)'}</option>`).join('')}</select>`
+    const inp = t === 'status' ? `<select id="${id}">${[['publish', 'publish — boleh ditawarkan ke customer'], ['setting', 'setting — uji coba internal']].map(([o, l]) => `<option value="${o}" ${String(v[i]).trim().toLowerCase() === o ? 'selected' : ''}>${l}</option>`).join('')}</select>`
+      : t === 'y' ? `<select id="${id}">${['', 'y1', 'y2'].map(o => `<option value="${o}" ${String(v[i]).trim().toLowerCase().replace(/\s+/g, '') === o || (o === 'y1' && /^(y|ya)$/i.test(String(v[i]).trim())) ? 'selected' : ''}>${o || '— (tidak)'}</option>`).join('')}</select>`
       : t === 'angka' ? `<input id="${id}" type="number" inputmode="decimal" step="any" value="${nilai}">`
       : `<input id="${id}" type="text" value="${nilai}" ${kolomSaran.includes(i) ? `list="km-dl-${i}"` : ''}>${kolomSaran.includes(i) ? `<datalist id="km-dl-${i}">${saran(i).map(s => `<option value="${kmEsc_(s)}">`).join('')}</datalist>` : ''}`;
     return `<div class="fld" style="margin:0;"><label for="${id}">${kmEsc_(D.judul[i] || ('Kolom ' + (i + 1)))}${ket}</label>${inp}</div>`;
