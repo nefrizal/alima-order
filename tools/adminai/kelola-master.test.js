@@ -102,3 +102,9 @@ test('role tanpa akses kelola → simpan ditolak', () => {
   const { g } = siapkan('dapur');
   assert.match(simpan(g, { tab: 'paket', r: 0, v: ['a', 'b', '', '1'] }).message, /Tidak punya akses/);
 });
+
+test('menu: Harga Modal / Harga Jual / gramasi = angka (bukan y1/y2); kolom per paket = y', () => {
+  const { g } = siapkan();
+  const j = [...g.kmJenisKolom_('menu', ['Group', 'Item', 'Bahan Dasar', 'Harga Modal', 'Bidang', 'Petugas', 'Harga Jual', 'gramasi', 'nasi kotak ayam', '3 besar'])];
+  assert.deepEqual(j, ['teks', 'teks', 'teks', 'angka', 'teks', 'teks', 'angka', 'angka', 'y', 'y']);
+});
