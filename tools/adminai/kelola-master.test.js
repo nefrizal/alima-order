@@ -11,6 +11,7 @@ function sheetTiruan(data) {
     getLastRow: () => d.length, getLastColumn: () => d[0].length,
     getRange: (r, c, n, m) => ({
       getValues: () => d.slice(r - 1, r - 1 + n).map(x => x.slice(c - 1, c - 1 + m)),
+      setValue: x => { d[r - 1][c - 1] = x; },
       setValues: vs => vs.forEach((row, k) => { while (d.length < r + k) d.push(new Array(d[0].length).fill('')); row.forEach((x, j) => { d[r - 1 + k][c - 1 + j] = x; }); }),
     }),
     insertRowAfter: r => d.splice(r, 0, new Array(d[0].length).fill('')),
@@ -208,4 +209,15 @@ test('isi menu per paket (pop up tab Paket): y1 & y2 per kolom paket dari tab Me
   assert.deepEqual(JSON.parse(JSON.stringify(isi['nasi kotak'])), { y1: [['lauk utama', 'Ayam bakar']], y2: [['sayur', 'Capcay']] });
   assert.deepEqual(JSON.parse(JSON.stringify(isi['prasmanan'])), { y1: [['sayur', 'Capcay']], y2: [] });
   assert.equal(isi['3 besar'], undefined);
+});
+
+test('setMenuPaket (pop up tab Paket): ganti tanda item di kolom paket; nilai salah / item tak ada ditolak', () => {
+  const { g, menu } = siapkan();
+  const r = g.setMenuPaketPost_({ id_token: 't', paket: 'nasi kotak', group: 'lauk utama', item: 'Ayam bakar', nilai: 'y2' });
+  assert.equal(r.success, true); assert.equal(menu.d[1][4], 'y2');
+  assert.equal(g.setMenuPaketPost_({ id_token: 't', paket: 'nasi kotak', group: 'sayur', item: 'Capcay', nilai: '' }).success, true);
+  assert.equal(menu.d[2][4], '');
+  assert.match(g.setMenuPaketPost_({ id_token: 't', paket: 'nasi kotak', group: 'sayur', item: 'Capcay', nilai: 'y3' }).message, /hanya y1, y2/);
+  assert.match(g.setMenuPaketPost_({ id_token: 't', paket: 'nasi kotak', group: 'sayur', item: 'Sop', nilai: 'y1' }).message, /tidak ditemukan/);
+  assert.match(g.setMenuPaketPost_({ id_token: 't', paket: 'tidak ada', group: 'sayur', item: 'Capcay', nilai: 'y1' }).message, /tidak ada di tab Menu/);
 });
