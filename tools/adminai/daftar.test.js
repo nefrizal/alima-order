@@ -51,14 +51,23 @@ test('tampilkan_daftar Nasi Kotak + jumlah_lauk → paket sesuai jumlah lauk (hi
   assert.match(g.teksDaftarAI_(), /1\. Nasi Kotak Ayam\+ikan Fillet\+daging — Rp35\.000/i);
 });
 
-test('jumlah lauk dihitung dari bagian yg berisi lauk; paket tanpa lauk ("C+ + Aqua") → "Paket lainnya"', () => {
+test('jumlah lauk dihitung dari bagian yg berisi lauk; paket tanpa lauk langsung bernomor lanjutan (tanpa "Paket lainnya")', () => {
   const g = siapkan();
   g.masterUntukBalasan_ = () => ({ paket: { 'prasmanan': [
     { nama: 'prasmanan ayam', harga_default: 34 }, { nama: 'prasmanan ayam+ikan fillet', harga_default: 45 },
-    { nama: 'prasmanan C+ + Aqua Botol Kaca', harga_default: 66 }] } });
+    { nama: 'prasmanan C+ + Aqua Botol Kaca', harga_default: 66 }, { nama: 'Takjil', harga_default: 35 }] } });
   g.daftarProduk_ = () => ['prasmanan'];
+  const cache = {}; g.CacheService = { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) };
   g.jalankanToolAI_('tampilkan_daftar', { produk: 'prasmanan', jumlah_lauk: 0 }, '62852', {});
-  assert.match(g.teksDaftarAI_(), /1\. Satu lauk utama\n2\. Dua lauk utama\n3\. Paket lainnya/);
+  // (pemilik, 2/1) tak perlu dipisah: paket tanpa lauk utama langsung jadi nomor 3, 4, …
+  assert.match(g.teksDaftarAI_(), /1\. Satu lauk utama\n2\. Dua lauk utama\n3\. Prasmanan C\+ \+ Aqua Botol Kaca — Rp66\.000\n4\. Takjil — Rp35\.000\n\nSilakan pilih nomornya\./);
+  assert.doesNotMatch(g.teksDaftarAI_(), /Paket lainnya/);
+  // ketik 4 → langsung formulir paket Takjil
+  const st = g.ambilUbahAI_('62852');
+  assert.equal(st.tahap, 'jumlahlauk');
+  const r = g.prosesNavAI_('62852', st, '4', {});
+  assert.match(r.info, /paket Takjil → formulir 1/);
+  assert.match(r.teks, /Paket : Takjil/);
   g.jalankanToolAI_('tampilkan_daftar', { produk: 'prasmanan', jumlah_lauk: 2 }, '62852', {});
   assert.doesNotMatch(g.teksDaftarAI_(), /Aqua/);
   g.jalankanToolAI_('tampilkan_daftar', { produk: 'prasmanan', jumlah_lauk: 3 }, '62852', {});
