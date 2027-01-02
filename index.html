@@ -1808,7 +1808,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2027-01-02-paket-urut-hapus';
+const FE_BUILD_ = '2027-01-02-wa-tanpa-group';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4736,7 +4736,8 @@ function kmKirimWaPaket_(){
   const grup = kmUrutGroup_((P.isi && P.isi.y1) || []);
   const judulG = g => String(g).charAt(0).toUpperCase() + String(g).slice(1);
   const teks = ['*' + P.nama.replace(/\b\w/g, c => c.toUpperCase()) + '*' + (P.harga ? ' — ' + P.harga + '/pax' : ''), '',
-    ...(grup.length ? ['Isi menu:'].concat(grup.map(x => '• ' + judulG(x.nama) + ': ' + x.it.join(', '))).concat(['']) : []),
+    // pesan WA: cukup nama item (tanpa sebutan group), tetap urut karbo → minuman (pemilik, 2/1)
+    ...(grup.length ? ['Isi menu:'].concat([].concat(...grup.map(x => x.it)).map(it => '• ' + it)).concat(['']) : []),
     ...(P.K.length ? P.K.concat(['']) : []),
     'Info & pemesanan: KSM Catering 🙏'].join('\n');
   window.open('https://wa.me/' + hp + '?text=' + encodeURIComponent(teks), '_blank');
