@@ -1808,7 +1808,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2027-01-02-paket-kirim-wa';
+const FE_BUILD_ = '2027-01-02-paket-urut-hapus';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4680,7 +4680,7 @@ function kmPopupPaket_(i){
   const D = KM_.paket; if(!D || !D.baris[i]) return;
   const v = D.baris[i].v, nama = String(v[1] || ''), isi = (D.isiMenu || {})[nama.trim().toLowerCase().replace(/\s+/g, ' ')];
   const h = D.judul.map(x => x.toLowerCase()), iH = h.indexOf('harga'), iSt = D.jenis.indexOf('status');
-  const kelompok = daftar => { const g = {}; daftar.forEach(([grp, it]) => { (g[grp] = g[grp] || []).push(it); }); return Object.keys(g).map(k => `<tr><td style="padding:4px;border-bottom:1px solid var(--bdr);vertical-align:top;color:var(--inks);white-space:nowrap;text-transform:capitalize;">${kmEsc_(k)}</td><td style="padding:4px;border-bottom:1px solid var(--bdr);">${g[k].map(kmEsc_).join('<br>')}</td></tr>`).join(''); };
+  const kelompok = daftar => kmUrutGroup_(daftar).map(x => `<tr><td style="padding:4px;border-bottom:1px solid var(--bdr);vertical-align:top;color:var(--inks);white-space:nowrap;text-transform:capitalize;">${kmEsc_(x.nama)}</td><td style="padding:4px;border-bottom:1px solid var(--bdr);">${x.it.map(kmEsc_).join('<br>')}</td></tr>`).join('');
   CF_SUMBER_ = '<b>Menu</b> (kolom "' + kmEsc_(nama) + '": y1 / y2) · <b>Paket</b>';
   tampilCfModal_('🍱 ' + nama, []);
   const harga = iH >= 0 && v[iH] !== '' ? 'Rp' + Math.round(Number(v[iH]) * (Number(v[iH]) < 1000 ? 1000 : 1)).toLocaleString('id-ID') : '';
@@ -4698,9 +4698,22 @@ function kmPopupPaket_(i){
       <label for="km-wa-hp" style="margin-bottom:4px;">No. WA customer <span style="text-transform:none;font-weight:400;color:var(--inks);">(kosongkan = pilih kontak di WhatsApp)</span></label>
       <div style="display:flex;gap:6px;"><input id="km-wa-hp" type="tel" inputmode="tel" placeholder="08xx…" style="flex:1;">
       <button class="bico" style="background:#25D366;white-space:nowrap;" onclick="kmKirimWaPaket_()">📤 Kirim ke WA</button></div></div>
-    <div style="display:flex;gap:6px;margin-top:8px;"><button class="bico" style="flex:1;background:#9C8672;" onclick="document.getElementById('cf-modal').classList.add('hide');kmBuka_('paket',${i})">✏️ Ubah paket</button></div>`;
+    <div style="display:flex;gap:6px;margin-top:8px;"><button class="bico" style="flex:1;background:#9C8672;" onclick="document.getElementById('cf-modal').classList.add('hide');kmBuka_('paket',${i})">✏️ Ubah paket</button>
+      <button class="bico" style="background:#C0392B;" onclick="kmHapusDariPopup_(${i})">🗑️ Hapus paket</button></div>`;
 }
 let KM_POPUP_ = null;
+// Urutan group di pop up & pesan WA (pemilik, 2/1): karbo (nasi, snack), lauk utama, lauk tambahan, sayur, sambal, kerupuk, buah, air mineral, puding, minuman; lainnya di belakang
+const KM_URUT_GROUP_ = ['nasi', 'snack', 'lauk utama', 'tambahan', 'lauk tambahan', 'sayur', 'sambal', 'kerupuk', 'buah', 'air mineral', 'puding', 'minuman'];
+function kmUrutGroup_(daftar){
+  const g = {}; daftar.forEach(([grp, it]) => { const k = String(grp).trim().toLowerCase(); (g[k] = g[k] || { nama: grp, it: [] }).it.push(it); });
+  const pos = k => { const i = KM_URUT_GROUP_.indexOf(k); return i < 0 ? 999 : i; };
+  return Object.keys(g).sort((a, b) => pos(a) - pos(b)).map(k => g[k]);
+}
+// Hapus paket langsung dari pop up (lewat server yang sama dgn form: cek bentrok + kolom tab Menu ikut dihapus)
+function kmHapusDariPopup_(i){
+  document.getElementById('cf-modal').classList.add('hide');
+  KM_EDIT_ = { tab: 'paket', i }; kmFormRender_(); kmSimpan_(true);
+}
 // Ketentuan paket dari kolom tab Paket: biaya antar / service charge (gratis mulai …), min. order, batas waktu order (jam)
 function kmKetentuanPaket_(D, v){
   const h = D.judul.map(x => String(x).trim().toLowerCase()), ambil = re => { const i = h.findIndex(x => re.test(x)); return i >= 0 ? String(v[i] == null ? '' : v[i]).trim() : ''; };
@@ -4720,10 +4733,10 @@ function kmKetentuanPaket_(D, v){
 function kmKirimWaPaket_(){
   const P = KM_POPUP_; if(!P) return;
   const hpIn = (document.getElementById('km-wa-hp') || {}).value || '', hp = hpIn.replace(/\D/g, '') ? normalizeWA(hpIn) : '';
-  const grup = {}; ((P.isi && P.isi.y1) || []).forEach(([g, it]) => { (grup[g] = grup[g] || []).push(it); });
-  const judulG = g => g.charAt(0).toUpperCase() + g.slice(1);
+  const grup = kmUrutGroup_((P.isi && P.isi.y1) || []);
+  const judulG = g => String(g).charAt(0).toUpperCase() + String(g).slice(1);
   const teks = ['*' + P.nama.replace(/\b\w/g, c => c.toUpperCase()) + '*' + (P.harga ? ' — ' + P.harga + '/pax' : ''), '',
-    ...(Object.keys(grup).length ? ['Isi menu:'].concat(Object.keys(grup).map(g => '• ' + judulG(g) + ': ' + grup[g].join(', '))).concat(['']) : []),
+    ...(grup.length ? ['Isi menu:'].concat(grup.map(x => '• ' + judulG(x.nama) + ': ' + x.it.join(', '))).concat(['']) : []),
     ...(P.K.length ? P.K.concat(['']) : []),
     'Info & pemesanan: KSM Catering 🙏'].join('\n');
   window.open('https://wa.me/' + hp + '?text=' + encodeURIComponent(teks), '_blank');
