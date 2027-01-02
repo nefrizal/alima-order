@@ -1808,7 +1808,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2027-01-02-popup-ganti-y';
+const FE_BUILD_ = '2027-01-02-popup-tambah-item';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4696,12 +4696,22 @@ function kmPopupPaket_(i){
       : `<div style="font-weight:700;font-size:12px;margin-bottom:4px;">✅ Item menu y1 (utama / default) — ${isi.y1.length} item</div>` +
         (isi.y1.length ? `<table style="width:100%;font-size:12px;border-collapse:collapse;">${kelompok(isi.y1, 'y1')}</table>` : '<div style="font-size:12px;color:#C8521A;">Belum ada item y1 — isi lewat tab 🍱 Menu (pilih y1 di kolom paket ini).</div>') +
         (isi.y2.length ? `<details style="margin-top:10px;font-size:12px;"><summary style="cursor:pointer;font-weight:700;">Cadangan y2 — ${isi.y2.length} item</summary><table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:4px;">${kelompok(isi.y2, 'y2')}</table></details>` : '')) +
+    (isi ? `<div style="margin-top:10px;background:#F7F3EE;border-radius:8px;padding:8px;">
+      <div style="font-weight:700;font-size:12px;margin-bottom:6px;">➕ Tambah item ke paket ini</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <select id="km-ti-g" onchange="kmTambahItemIsi_()" style="flex:1;min-width:110px;">${kmUrutGroup_((D.semuaItem || []).map(x => [x[0], '']))
+          .map(x => `<option value="${kmEsc_(x.nama)}">${kmEsc_(x.nama.charAt(0).toUpperCase() + x.nama.slice(1))}</option>`).join('')}</select>
+        <select id="km-ti-it" style="flex:2;min-width:140px;"></select>
+        <select id="km-ti-y" style="width:auto;"><option value="y1">y1</option><option value="y2">y2</option></select>
+        <button class="bico" onclick="kmTambahItem_(${i})">Tambah</button>
+      </div></div>` : '') +
     `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--bdr);">
       <label for="km-wa-hp" style="margin-bottom:4px;">No. WA customer <span style="text-transform:none;font-weight:400;color:var(--inks);">(kosongkan = pilih kontak di WhatsApp)</span></label>
       <div style="display:flex;gap:6px;"><input id="km-wa-hp" type="tel" inputmode="tel" placeholder="08xx…" style="flex:1;">
       <button class="bico" style="background:#25D366;white-space:nowrap;" onclick="kmKirimWaPaket_()">📤 Kirim ke WA</button></div></div>
     <div style="display:flex;gap:6px;margin-top:8px;"><button class="bico" style="flex:1;background:#9C8672;" onclick="document.getElementById('cf-modal').classList.add('hide');kmBuka_('paket',${i})">✏️ Ubah paket</button>
       <button class="bico" style="background:#C0392B;" onclick="kmHapusDariPopup_(${i})">🗑️ Hapus paket</button></div>`;
+  kmTambahItemIsi_(); // isi pilihan item untuk group pertama
 }
 let KM_POPUP_ = null;
 // Urutan group di pop up & pesan WA (pemilik, 2/1): karbo (nasi, snack), lauk utama, lauk tambahan, sayur, sambal, kerupuk, buah, air mineral, puding, minuman; lainnya di belakang
@@ -4727,6 +4737,20 @@ async function kmGantiItem_(i, k, nilai){
   }catch(e){ toast('Gagal mengubah: ' + e.message, 'err'); }
   kmPopupPaket_(i); // tampilkan ulang (isi terbaru)
   const inp = document.getElementById('km-wa-hp'); if(inp) inp.value = hp;
+}
+// ➕ Tambah item: isi pilihan Item sesuai Group (hanya item yang belum ada di paket ini)
+function kmTambahItemIsi_(){
+  const P = KM_POPUP_, D = KM_.paket, gSel = document.getElementById('km-ti-g'), itSel = document.getElementById('km-ti-it'); if(!P || !D || !gSel || !itSel) return;
+  const g = gSel.value, sudah = new Set([].concat((P.isi && P.isi.y1) || [], (P.isi && P.isi.y2) || []).map(x => String(x[0]).toLowerCase() + '|' + String(x[1]).toLowerCase()));
+  const daftar = (D.semuaItem || []).filter(x => x[0] === g && !sudah.has(String(x[0]).toLowerCase() + '|' + String(x[1]).toLowerCase()));
+  itSel.innerHTML = daftar.length ? daftar.map(x => `<option value="${kmEsc_(x[1])}">${kmEsc_(x[1])}</option>`).join('') : '<option value="">(semua item group ini sudah ada)</option>';
+}
+async function kmTambahItem_(i){
+  const P = KM_POPUP_; if(!P) return;
+  const g = (document.getElementById('km-ti-g') || {}).value, it = (document.getElementById('km-ti-it') || {}).value, y = (document.getElementById('km-ti-y') || {}).value || 'y1';
+  if(!g || !it){ toast('Pilih group & item dulu', 'err'); return; }
+  const k = P.itemRef.push({ g, it }) - 1; // pakai jalur yang sama dgn ganti y1/y2
+  await kmGantiItem_(i, k, y);
 }
 // Hapus paket langsung dari pop up (lewat server yang sama dgn form: cek bentrok + kolom tab Menu ikut dihapus)
 function kmHapusDariPopup_(i){

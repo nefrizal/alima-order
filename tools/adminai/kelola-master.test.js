@@ -221,3 +221,8 @@ test('setMenuPaket (pop up tab Paket): ganti tanda item di kolom paket; nilai sa
   assert.match(g.setMenuPaketPost_({ id_token: 't', paket: 'nasi kotak', group: 'sayur', item: 'Sop', nilai: 'y1' }).message, /tidak ditemukan/);
   assert.match(g.setMenuPaketPost_({ id_token: 't', paket: 'tidak ada', group: 'sayur', item: 'Capcay', nilai: 'y1' }).message, /tidak ada di tab Menu/);
 });
+
+test('semua item tab Menu (pilihan Tambah item di pop up)', () => {
+  const { g } = siapkan();
+  assert.deepEqual(JSON.parse(JSON.stringify(g.kmSemuaItemMenu_())), [['lauk utama', 'Ayam bakar'], ['sayur', 'Capcay']]);
+});
