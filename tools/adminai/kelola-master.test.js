@@ -201,3 +201,11 @@ test('bot: paket "setting" disembunyikan dari customer, tampil untuk nomor uji',
   m = g.masterUntukBalasan_();
   assert.equal(m.paket['nasi kotak'].length, 2);
 });
+
+test('isi menu per paket (pop up tab Paket): y1 & y2 per kolom paket dari tab Menu', () => {
+  const { g } = siapkan();
+  const isi = g.kmIsiMenuPerPaket_();
+  assert.deepEqual(JSON.parse(JSON.stringify(isi['nasi kotak'])), { y1: [['lauk utama', 'Ayam bakar']], y2: [['sayur', 'Capcay']] });
+  assert.deepEqual(JSON.parse(JSON.stringify(isi['prasmanan'])), { y1: [['sayur', 'Capcay']], y2: [] });
+  assert.equal(isi['3 besar'], undefined);
+});
