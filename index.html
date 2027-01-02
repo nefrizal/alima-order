@@ -1808,7 +1808,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 // ══ CEK VERSI APP: HP yang membiarkan app terbuka lama tetap menjalankan versi lama → setiap app dibuka lagi
 // (kembali dari WhatsApp/kamera/app lain) atau tiap 10 menit, halaman terbaru dicek; bila FE_BUILD_ beda → banner "Muat ulang".
 // UBAH FE_BUILD_ setiap ada perubahan fitur penting agar semua HP diminta memuat ulang.
-const FE_BUILD_ = '2027-01-02-paket-popup-menu';
+const FE_BUILD_ = '2027-01-02-paket-kirim-wa';
 let FE_CEK_TERAKHIR_ = 0;
 function cekVersiApp_(){
   if(Date.now() - FE_CEK_TERAKHIR_ < 120000) return; FE_CEK_TERAKHIR_ = Date.now();
@@ -4685,13 +4685,48 @@ function kmPopupPaket_(i){
   tampilCfModal_('🍱 ' + nama, []);
   const harga = iH >= 0 && v[iH] !== '' ? 'Rp' + Math.round(Number(v[iH]) * (Number(v[iH]) < 1000 ? 1000 : 1)).toLocaleString('id-ID') : '';
   const st = iSt >= 0 ? String(v[iSt] || '').trim().toLowerCase() : '';
+  const K = kmKetentuanPaket_(D, v);
+  KM_POPUP_ = { nama, harga, K, isi }; // dipakai tombol Kirim ke WA
   document.getElementById('cf-modal-body').innerHTML =
     `<div style="font-size:12px;color:var(--inks);margin-bottom:8px;">${kmEsc_(v[0])}${harga ? ' · <b style="color:var(--ink);">' + harga + '</b>' : ''}${st ? ' · status <b style="color:' + (st === 'setting' ? '#C8521A' : '#1B7A4A') + ';">' + kmEsc_(st) + '</b>' : ''}</div>` +
+    (K.length ? `<div style="background:#F7F3EE;border-radius:8px;padding:6px 8px;margin-bottom:10px;font-size:12px;">${K.map(x => '<div>' + kmEsc_(x) + '</div>').join('')}</div>` : '') +
     (!isi ? `<div class="empty"><div class="eico">🍱</div><p>Kolom "${kmEsc_(nama)}" belum ada di tab Menu.</p></div>`
       : `<div style="font-weight:700;font-size:12px;margin-bottom:4px;">✅ Item menu y1 (utama / default) — ${isi.y1.length} item</div>` +
         (isi.y1.length ? `<table style="width:100%;font-size:12px;border-collapse:collapse;">${kelompok(isi.y1)}</table>` : '<div style="font-size:12px;color:#C8521A;">Belum ada item y1 — isi lewat tab 🍱 Menu (pilih y1 di kolom paket ini).</div>') +
         (isi.y2.length ? `<details style="margin-top:10px;font-size:12px;"><summary style="cursor:pointer;font-weight:700;">Cadangan y2 — ${isi.y2.length} item</summary><table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:4px;">${kelompok(isi.y2)}</table></details>` : '')) +
-    `<div style="display:flex;gap:6px;margin-top:12px;"><button class="bico" style="flex:1;" onclick="document.getElementById('cf-modal').classList.add('hide');kmBuka_('paket',${i})">✏️ Ubah paket</button></div>`;
+    `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--bdr);">
+      <label for="km-wa-hp" style="margin-bottom:4px;">No. WA customer <span style="text-transform:none;font-weight:400;color:var(--inks);">(kosongkan = pilih kontak di WhatsApp)</span></label>
+      <div style="display:flex;gap:6px;"><input id="km-wa-hp" type="tel" inputmode="tel" placeholder="08xx…" style="flex:1;">
+      <button class="bico" style="background:#25D366;white-space:nowrap;" onclick="kmKirimWaPaket_()">📤 Kirim ke WA</button></div></div>
+    <div style="display:flex;gap:6px;margin-top:8px;"><button class="bico" style="flex:1;background:#9C8672;" onclick="document.getElementById('cf-modal').classList.add('hide');kmBuka_('paket',${i})">✏️ Ubah paket</button></div>`;
+}
+let KM_POPUP_ = null;
+// Ketentuan paket dari kolom tab Paket: biaya antar / service charge (gratis mulai …), min. order, batas waktu order (jam)
+function kmKetentuanPaket_(D, v){
+  const h = D.judul.map(x => String(x).trim().toLowerCase()), ambil = re => { const i = h.findIndex(x => re.test(x)); return i >= 0 ? String(v[i] == null ? '' : v[i]).trim() : ''; };
+  const rb = x => { const n = Number(x) || 0; return 'Rp' + Math.round(n > 0 && n < 1000 ? n * 1000 : n).toLocaleString('id-ID'); };
+  const sat = /prasmanan/i.test(v[0]) ? 'porsi' : /nampah/i.test(v[0]) ? 'nampah' : /tumpeng/i.test(v[0]) ? 'unit' : /aqiqah/i.test(v[0]) ? 'ekor' : 'kotak';
+  const out = [], minDel = ambil(/free delivery.*min/), del = ambil(/^delivery charge/), minSvc = ambil(/free service.*min/), svc = ambil(/^service charge/);
+  if(Number(del) > 0) out.push('🚚 Biaya antar ' + rb(del) + (Number(minDel) > 0 ? ' — GRATIS mulai ' + minDel + ' ' + sat : ''));
+  else if(Number(minDel) > 0) out.push('🚚 Gratis biaya antar mulai ' + minDel + ' ' + sat);
+  if(Number(svc) > 0) out.push('🧾 Service charge ' + rb(svc) + (Number(minSvc) > 0 ? ' — GRATIS mulai ' + minSvc + ' ' + sat : '') + ' (termasuk pengantaran, setting & bongkar alat, tenaga servant)');
+  else if(Number(minSvc) > 0) out.push('🧾 Gratis service charge mulai ' + minSvc + ' ' + sat);
+  const min = ambil(/minimum order/), jam = ambil(/batas waktu/);
+  if(Number(min) > 0) out.push('📦 Minimum order ' + min + ' ' + sat);
+  if(Number(jam) > 0) out.push('⏰ Pesan paling lambat ' + jam + ' jam sebelum acara');
+  return out;
+}
+// Kirim isi paket ke WA customer (wa.me + teks siap kirim)
+function kmKirimWaPaket_(){
+  const P = KM_POPUP_; if(!P) return;
+  const hpIn = (document.getElementById('km-wa-hp') || {}).value || '', hp = hpIn.replace(/\D/g, '') ? normalizeWA(hpIn) : '';
+  const grup = {}; ((P.isi && P.isi.y1) || []).forEach(([g, it]) => { (grup[g] = grup[g] || []).push(it); });
+  const judulG = g => g.charAt(0).toUpperCase() + g.slice(1);
+  const teks = ['*' + P.nama.replace(/\b\w/g, c => c.toUpperCase()) + '*' + (P.harga ? ' — ' + P.harga + '/pax' : ''), '',
+    ...(Object.keys(grup).length ? ['Isi menu:'].concat(Object.keys(grup).map(g => '• ' + judulG(g) + ': ' + grup[g].join(', '))).concat(['']) : []),
+    ...(P.K.length ? P.K.concat(['']) : []),
+    'Info & pemesanan: KSM Catering 🙏'].join('\n');
+  window.open('https://wa.me/' + hp + '?text=' + encodeURIComponent(teks), '_blank');
 }
 function kmBuka_(tab, i){ KM_EDIT_ = { tab, i }; kmFormRender_(); const e = document.getElementById('km-edit-' + tab); if(e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function kmTutup_(){ const t = KM_EDIT_ && KM_EDIT_.tab; KM_EDIT_ = null; const e = t && document.getElementById('km-edit-' + t); if(e) e.innerHTML = ''; }
